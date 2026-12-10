@@ -14,6 +14,11 @@ import html
 import re
 from pathlib import Path
 
+# The tab-icon markup is shared with the storefront, the 404 page and the admin
+# console, so it is described once rather than pasted into each <head>. See
+# server/page_icons.py for why that matters when there are five of them.
+from page_icons import head_links
+
 # The two directories this module reads. server/blog.py -> server/ -> repo root.
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / 'public'
@@ -530,6 +535,10 @@ def shell(head, body, lang='fa', base='', slug='', default_theme=''):
     fx_version = asset_version('effects.css')
     blog_version = asset_version('blog.css', 'blog')
     root = base.rstrip('/')
+    # The icon and manifest links, at this deployment's prefix. Shared with the
+    # storefront, the 404 page and the console so the five <head> blocks cannot
+    # disagree about where the favicon lives.
+    icons = head_links(base)
     blog_home = f'{root}/blog/'
     # The language switch points at the same page in the other language. Its
     # label and its href are not built here: the shared header in app.js draws
@@ -603,6 +612,7 @@ def shell(head, body, lang='fa', base='', slug='', default_theme=''):
   </script>
   <script type="application/json" id="blog-header">{header_json}</script>
   <link rel="preload" href="{root}/fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  {icons}
   <link rel="stylesheet" href="{root}/styles.css?v={css_version}">
   <link rel="stylesheet" href="{root}/effects.css?v={fx_version}">
   <link rel="stylesheet" href="{root}/blog.css?v={blog_version}">
