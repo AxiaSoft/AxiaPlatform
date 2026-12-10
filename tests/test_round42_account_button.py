@@ -139,10 +139,19 @@ class NothingElseInTheHeaderUsesAHуshRoute(unittest.TestCase):
     to a bare hash is caught.
     """
 
-    def test_nav_destination_is_root_prefixed(self):
+    def test_nav_destination_comes_from_the_page_that_owns_the_addresses(self):
+        """The drawer does not spell a route itself.
+
+        It reads window.AXIA_NAV, which headerHTML() fills with the addresses
+        this page actually uses - root-prefixed on the blog, hash routes on the
+        storefront. Round 48 made the storefront's blog a hash route, so the
+        old "must call assetUrl" assertion pins a prefix that is only right on
+        a server-rendered page. The invariant is that the drawer asks the
+        header rather than building hrefs of its own.
+        """
         body = APP[APP.index('const navDestination='):]
         body = body[:body.index(';')]
-        self.assertIn("assetUrl", body)
+        self.assertIn('window.AXIA_NAV', body)
 
 
 if __name__ == '__main__':

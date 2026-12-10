@@ -191,8 +191,12 @@ class TiltIsBounded(unittest.TestCase):
 class AurionTab(unittest.TestCase):
 
     def test_there_is_a_tab(self):
+        # Round 48 replaced the row of pills with a drawer. What this test
+        # protects is not "there is a button with this attribute" - that was
+        # the row's shape - but that AURION is offered as a filter the visitor
+        # can pick, wherever the picker lives.
         self.assertIn('AURION_TAB', APP)
-        self.assertIn("data-filter=\"${AURION_TAB}\"", APP)
+        self.assertRegex(APP, r"id:\s*AURION_TAB|data-filter=\"\$\{AURION_TAB\}")
 
     def test_it_is_declared_before_it_is_read(self):
         # A module-scope const is hoisted but uninitialised, so reading it from

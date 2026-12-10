@@ -12,6 +12,11 @@
    `--blog-measure` keeps the long-form reading width for prose only; the
    landing page and the article header use the storefront's 1120px. */
 .blog-body { --blog-measure: 68ch; }
+/* The in-app blog has no .blog-body: it renders inside the storefront's
+   document. The measure is declared on :root with the same value so both
+   paths resolve it and an article does not collapse to the full 1120px when
+   it is reached from the catalog. */
+:root { --blog-measure: 68ch; }
 .blog-main { width: min(1120px, 89vw); margin: 0 auto; padding: 0 0 90px; }
 /* The storefront's .container is the same measure, so the two line up exactly
    rather than within a few pixels of each other. */
@@ -37,7 +42,11 @@
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   transition: transform .25s, border-color .25s;
 }
-.blog-card:hover { transform: translateY(-4px); border-color: rgba(100, 163, 255, .36); }
+.blog-card:hover { border-color: rgba(100, 163, 255, .36); }
+/* The -4px lift is gone: app.js gives these cards the same 3D tilt as a product
+   card, and two transforms on one element means the second wins - so the card
+   either rose out of the grid or tipped, never both. The tilt is the one the
+   rest of the site uses, so the blog keeps that and drops the lift. */
 /* A weak device gets the solid surface for the same reason the storefront
    does: a blur behind every card is the expensive part of the page. */
 html[data-perf="low"] .blog-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg2); }
@@ -54,6 +63,17 @@ html[data-perf="low"] .blog-card { backdrop-filter: none; -webkit-backdrop-filte
   border: 1px solid var(--line); background: var(--blueglow); color: var(--blue);
 }
 
+/* ---- the same pages, inside the single-page app -----------------------
+   #/blog and #/blog/<slug> render into #app, so they use the storefront's
+   .container and .page-head instead of .blog-main and .blog-hero. Everything
+   below is the small amount of glue that needs to know it is in the app rather
+   than in the server-rendered document. */
+.blog-head h1 { max-width: 15ch; }
+/* Inside #app the article is inside .container already; the server-rendered
+   page centres it against .blog-main. Both end up at the same measure. */
+#app .blog-article, #app .blog-crumbs, #app .blog-back { max-width: var(--blog-measure, 68ch); }
+#app .blog-crumbs { padding-top: 34px; }
+#app .blog-cta { display: none; }
 .blog-empty {
   border: 1px dashed var(--line); border-radius: var(--radius); padding: 54px 26px;
   text-align: center; color: var(--muted); font-size: 14px; line-height: 1.9;

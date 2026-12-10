@@ -184,6 +184,241 @@ function faqItem(q, a){
     + `<div class="faq-a" hidden><p>${esc(a)}</p></div></div>`;
 }
 
+/* The blog's own words, in both languages.
+
+   These are the strings server/blog.py renders its static pages with, copied
+   once so the in-app route and the crawler-facing page say the same thing. A
+   test compares the two tables entry for entry, because a copy that silently
+   drifts is exactly how the two headers diverged in the first place. Kept
+   here rather than in i18n.js because these are the blog's vocabulary - the
+   rest of the site has no use for "min read". */
+const BLOG_COPY={
+ fa:{min_read:'دقیقه مطالعه',back:'بازگشت به همهٔ مقاله‌ها',feed:'وبلاگ',
+     empty:'هنوز مقاله‌ای منتشر نشده است. نخستین یادداشت‌ها به‌زودی از پنل مدیریت منتشر می‌شوند.',
+     source_note:'این مقاله هنوز ترجمه نشده و به زبان اصلی منتشر شده است.',
+     blog_title:'وبلاگ AXIASOFT',blog_h1a:'یادداشت‌هایی دربارهٔ ساختن',blog_h1b:'محصول دیجیتال',
+     blog_lede:'از طراحی و مهندسی تا جزئیاتی که یک وب‌سایت یا اپلیکیشن را قابل‌اعتماد می‌کند.',
+     loading:'در حال خواندن مقاله‌ها…',
+     not_found:'این مقاله پیدا نشد.',not_found_hint:'شاید نشانی اشتباه باشد یا مقاله از انتشار خارج شده باشد.'},
+ en:{min_read:'min read',back:'Back to all articles',feed:'Blog',
+     empty:'No articles have been published yet. The first notes will appear here from the console.',
+     source_note:'This article has not been translated yet and is shown in the language it was written in.',
+     blog_title:'AXIASOFT Blog',blog_h1a:'Notes on building',blog_h1b:'digital products',
+     blog_lede:'From design and engineering to the details that make a website or application trustworthy.',
+     loading:'Loading articles…',
+     not_found:'That article was not found.',not_found_hint:'The address may be wrong, or the post may have been unpublished.'}
+};
+
+/* ---- the blog, inside the site -----------------------------------------
+   The blog used to be a separate document: /blog/ was server-rendered HTML
+   with its own stylesheet, so pressing the header's Blog link left the
+   single-page app entirely. In practice that meant a white flash, a scroll
+   position reset to the top of a page you had never seen, and a header that
+   had to be rebuilt by a second code path - it only looked like the same site
+   because both drew from the same tokens.
+
+   The list and the article are routes now, rendered into #app like every other
+   page. The server-rendered /blog/ pages stay for crawlers, RSS and shared
+   links; they are generated from the same article records by server/blog.py.
+   What follows is the client-side reader of those records.
+
+   The copy is not duplicated: the Persian and English strings used here are
+   the same ones server/blog.py's COPY table holds for the static pages, kept
+   in BLOG_COPY below so the two can be compared. A test does compare them. */
+
+let blogPosts=null;        // the list, once loaded
+let blogPostsPromise=null; // de-duplicates the request while it is in flight
+
+function blogCopy(){
+  const fa=document.documentElement.lang==='fa';
+  return fa?BLOG_COPY.fa:BLOG_COPY.en;
+}
+
+/* Articles come from three places depending on where this build runs:
+   the API on the Python server, the snapshot the static build writes into
+   data/products.js, or - if neither is there - the committed
+   data/articles.json, which is the same file the static build starts from.
+   A reader of the built site therefore sees posts with no network at all. */
+async function loadBlogPosts(){
+  if(blogPosts)return blogPosts;
+  if(blogPostsPromise)return blogPostsPromise;
+  blogPostsPromise=(async()=>{
+    const snap=window.AXIA_STATIC;
+    if(snap&&Array.isArray(snap.articles)&&snap.articles.length){
+      blogPosts=snap.articles.filter(a=>a&&a.slug&&(!a.status||a.status==='published'));
+      return blogPosts;
+    }
+    try{
+      const r=await api('/api/articles');
+      blogPosts=Array.isArray(r)?r:(r.articles||[]);
+    }catch(err){
+      try{
+        const r=await fetch(assetUrl('data/articles.json'));
+        blogPosts=r.ok?await r.json():[];
+      }catch(err2){blogPosts=[]}
+    }
+    return blogPosts;
+  })();
+  return blogPostsPromise;
+}
+/* One article, with its body rendered to HTML. The list response carries no
+   body on purpose - the index does not need 30KB of prose per card - so the
+   article route asks for the slug it is showing. On a build with no server the
+   same record is already in the snapshot, body and all. */
+async function loadBlogPost(slug){
+  const snap=window.AXIA_STATIC;
+  const local=(snap&&Array.isArray(snap.articles)?snap.articles:[]).find(a=>a&&a.slug===slug);
+  if(local&&(local.html||local.body))return withArticleHtml(local);
+  try{
+    return withArticleHtml(await api('/api/articles/'+encodeURIComponent(slug)));
+  }catch(err){
+    if(local)return withArticleHtml(local);
+    return null;
+  }
+}
+/* render_markdown lives in server/blog.py, which a browser does not have. The
+   static build ships each article's `html` already rendered; only a body with
+   no html needs converting here, and that case is a plain paragraph/heading/
+   list subset - enough for the posts the console writes. */
+function withArticleHtml(a){
+  /* An empty object is not an article. The API answers 404 by throwing, but a
+     static adapter or a proxy that returns `{}` with a 200 would otherwise be
+     rendered as a post with no title, no date and no words - a blank article
+     page that looks like a bug in the layout rather than a missing address. */
+  if(!a||!a.title||!a.slug)return null;
+  if(!a.html&&a.body)a.html=blogMarkdown(a.body);
+  if(a.reading_minutes==null)a.reading_minutes=Math.max(1,Math.round(String(a.body||'').split(/\s+/).length/200));
+  return a;
+}
+function blogMarkdown(src){
+  const esc2=esc;
+  const lines=String(src||'').replace(/\r\n?/g,'\n').split('\n');
+  const out=[];let para=[],list=null;
+  const flushP=()=>{if(para.length){out.push('<p>'+para.join(' ')+'</p>');para=[]}};
+  const flushL=()=>{if(list){out.push(`<${list.tag}>`+list.items.map(x=>`<li>${x}</li>`).join('')+`</${list.tag}>`);list=null}};
+  for(const raw of lines){
+    const line=raw.trim();
+    if(!line){flushP();flushL();continue}
+    const h=line.match(/^(#{1,4})\s+(.*)$/);
+    if(h){flushP();flushL();const n=Math.min(4,h[1].length+1);out.push(`<h${n}>${inlineMd(h[2])}</h${n}>`);continue}
+    const ul=line.match(/^[-*]\s+(.*)$/);
+    if(ul){flushP();if(!list||list.tag!=='ul'){flushL();list={tag:'ul',items:[]}}list.items.push(inlineMd(ul[1]));continue}
+    const ol=line.match(/^\d+[.)]\s+(.*)$/);
+    if(ol){flushP();if(!list||list.tag!=='ol'){flushL();list={tag:'ol',items:[]}}list.items.push(inlineMd(ol[1]));continue}
+    if(/^>\s?/.test(line)){flushP();flushL();out.push(`<blockquote><p>${inlineMd(line.replace(/^>\s?/,''))}</p></blockquote>`);continue}
+    para.push(inlineMd(line));
+  }
+  flushP();flushL();
+  return out.join('\n');
+}
+/* Bold, italic, code and links, in that order of precedence. Everything is
+   escaped before any of it runs, so a title written with an angle bracket
+   cannot open a tag. */
+function inlineMd(text){
+  return esc(text)
+    .replace(/`([^`]+)`/g,'<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*]+)\*/g,'$1<em>$2</em>')
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+function blogDate(value){
+  if(!value)return '';
+  const d=new Date(String(value).replace(' ','T'));
+  if(isNaN(d))return String(value).slice(0,10).replace(/-/g,'/');
+  const p=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())}`;
+}
+function blogCard(a){
+  const t=blogCopy();
+  const tags=(a.tags||[]).slice(0,3).map(x=>`<span class="blog-tag">${esc(x)}</span>`).join('');
+  return `<article class="blog-card"><a class="blog-card-link" href="#/blog/${esc(a.slug)}">
+    <div class="blog-card-meta"><time datetime="${esc(String(a.published_at||'').slice(0,10))}">${esc(blogDate(a.published_at))}</time><span>${esc(a.reading_minutes||1)} ${esc(t.min_read)}</span></div>
+    <h2>${esc(a.title)}</h2>
+    <p>${esc(a.summary||'')}</p>
+    ${tags?`<div class="blog-tags">${tags}</div>`:''}
+  </a></article>`;
+}
+/* The index. Same frame as the catalog: .container, a .page-head, then the
+   grid - so arriving here from the products tab looks like changing tabs and
+   not like changing websites. */
+function blogIndex(){
+  const t=blogCopy();
+  const list=blogPosts||[];
+  return `<div class="container">
+    <section class="page-head blog-head"><div class="eyebrow">${esc(t.blog_title)}</div>
+      <h1>${esc(t.blog_h1a)} <span class="gradient">${esc(t.blog_h1b)}</span></h1>
+      <p>${esc(t.blog_lede)}</p></section>
+    <section class="blog-grid section-sm" style="padding-top:0">${list.map(blogCard).join('')||`<div class="blog-empty"><p>${esc(t.empty)}</p></div>`}</section>
+  </div>`;
+}
+/* One article, rendered where the list was. The prose wrapper carries the
+   article's own direction: an English post shown inside the Persian site must
+   read left to right without turning the chrome around. */
+function blogArticle(a){
+  const t=blogCopy();
+  const tags=(a.tags||[]).map(x=>`<span class="blog-tag">${esc(x)}</span>`).join('');
+  const dir=String(a.language||'fa')==='fa'?'rtl':'ltr';
+  const cover=a.cover?`<img class="blog-cover" src="${esc(a.cover)}" alt="${esc(a.title)}" loading="lazy" decoding="async">`:'';
+  const notice=a.translated===false?`<p class="blog-notice" lang="${esc(a.language||'fa')}">${esc(t.source_note)}</p>`:'';
+  return `<div class="container">
+    <div class="blog-crumbs"><a href="#/blog">${esc(t.feed)}</a><span>/</span><span>${esc(a.title)}</span></div>
+    <article class="blog-article">
+      <header class="blog-article-head">
+        <div class="blog-card-meta"><time datetime="${esc(String(a.published_at||'').slice(0,10))}">${esc(blogDate(a.published_at))}</time><span>${esc(a.reading_minutes||1)} ${esc(t.min_read)}</span></div>
+        <h1>${esc(a.title)}</h1>
+        <p class="blog-lede">${esc(a.summary||'')}</p>
+        ${tags?`<div class="blog-tags">${tags}</div>`:''}
+      </header>
+      ${cover}${notice}
+      <div class="blog-prose" dir="${dir}">${a.html||''}</div>
+    </article>
+    <p class="blog-back"><a href="#/blog">${ICON('back','dir-icon')} ${esc(t.back)}</a></p>
+  </div>`;
+}
+/* The routes. Both are async: they render a placeholder first so the header
+   does not sit on a blank page while the list loads, then replace it. The
+   placeholder is the page frame, not a spinner, because on the static build
+   the data is already in memory and the swap is a single frame. */
+/* The blog's reading layout lives in blog.css, which the storefront does not
+   link - a visitor who never opens a post should not download the rules for
+   prose, tables and pull quotes. It is attached the first time this route is
+   entered and then reused. Same file the server-rendered /blog/ pages link, so
+   an article reads identically whichever one you arrive on; a second copy of
+   these rules in styles.css is how the two would drift. */
+function ensureBlogStyles(){
+  if(ensureBlogStyles.done)return;
+  ensureBlogStyles.done=true;
+  if(document.querySelector('link[data-blog-css]'))return;
+  const link=document.createElement('link');
+  link.rel='stylesheet';
+  link.setAttribute('data-blog-css','');
+  link.href=assetUrl('blog.css');
+  document.head.append(link);
+}
+async function blogRoute(slug){
+  ensureBlogStyles();
+  const t=blogCopy();
+  if(slug){
+    app.innerHTML=`<div class="container"><section class="page-head"><div class="eyebrow">${esc(t.blog_title)}</div><h1>${esc(t.blog_h1a)}</h1></section></div>`;
+    const a=await loadBlogPost(slug);
+    if(currentPath!=='/blog/'+slug)return;     // the visitor moved on while it loaded
+    if(!a){
+      app.innerHTML=`<div class="container"><section class="page-head"><h1>${esc(t.not_found)}</h1><p>${esc(t.not_found_hint)}</p></section><p class="blog-back"><a href="#/blog">${esc(t.back)}</a></p></div>`;
+      return;
+    }
+    app.innerHTML=blogArticle(a);
+    /* The title is the page's, and the address is shareable, so the article
+       sets the document title the same way the server-rendered page does. */
+    document.title=`${a.title} · AXIASOFT`;
+    return;
+  }
+  app.innerHTML=`<div class="container"><section class="page-head"><div class="eyebrow">${esc(t.blog_title)}</div><h1>${esc(t.blog_h1a)} <span class="gradient">${esc(t.blog_h1b)}</span></h1><p>${esc(t.blog_lede)}</p></section><section class="blog-grid section-sm" style="padding-top:0"><div class="blog-empty"><p>${esc(t.loading)}</p></div></section></div>`;
+  await loadBlogPosts();
+  if(currentPath!=='/blog')return;
+  app.innerHTML=blogIndex();
+  document.title='AXIASOFT · '+t.blog_title;
+}
+
 function confirmDialog(opts){
   const o = Object.assign({title:'', body:'', confirm:'', cancel:'', danger:false}, opts || {});
   return new Promise(resolve => {
@@ -512,8 +747,26 @@ if(productFilter===AURION_TAB&&!rows.length&&hasAurion)rows=null;/* The tab row 
    dropped instead of showing a lone "All" button. A tab whose category holds no
    published product is filtered out too: a tab that opens an empty grid is
    worse than no tab. */
-const shownCats=cats.filter(c=>products.some(p=>p.category===c.id&&!isAurion(p)));const aurionTabHtml=hasAurion?`<button data-filter="${AURION_TAB}" class="tab ${productFilter===AURION_TAB?'active':''}">AURION</button>`:'';
-const tabsHtml=(shownCats.length||hasAurion)?`<div class="tabs"><button data-filter="All" class="tab ${productFilter==='All'?'active':''}">All</button>${shownCats.map(c=>`<button data-filter="${esc(c.id)}" class="tab ${productFilter===c.id?'active':''}">${esc(c.label)}</button>`).join('')}${aurionTabHtml}</div>`:'';return `<div class="container"><section class="page-head"><div class="eyebrow">The AXIASOFT catalog</div><h1>Made to move you <span class="gradient">forward.</span></h1><p>Explore our product concepts and development starting points. Every engagement can be shaped to fit your goals.</p></section>${brandStrip()}${tabsHtml}<div class="product-grid">${rows===null?aurionCard():rows.map(card).join('')}</div>${(rows===null?1:rows.length)?'':'<div class="empty-state catalog-empty">No products published yet. New products are added from the admin console, each with its own GitHub preview link.</div>'}<section class="section-sm"><div class="card cta-band"><div><h2>Need something more specific?</h2><p>Tell us about the custom product you have in mind.</p></div><a class="button button-primary" href="#/contact">Discuss your project${ICON('arrow','dir-icon')}</a></div></section></div>`}
+/* The categories are a drawer now, not a row of tabs.
+
+   A row of pills across the top of the grid only scales while the operator has
+   three or four categories: the fifth one wraps to a second line and the row
+   starts to look like a paragraph of buttons. Worse, it sat between the page
+   title and the products, pushing the first card down the page.
+
+   The drawer holds the same list - All, then one entry per category the
+   operator defined, then AURION - with the count beside each, so the visitor
+   can see what is behind a door before opening it. It is opened by the button
+   that replaces the row, and it is a real dialog: focus moves into it, Escape
+   and the backdrop close it, and the button says which category is showing.
+
+   Nothing about the grid changed. The cards, the product order, the brand
+   strip and the CTA are the same markup; only the way you pick a category did. */
+const shownCats=cats.filter(c=>products.some(p=>p.category===c.id&&!isAurion(p)));
+const activeLabel=productFilter===AURION_TAB?'AURION'
+  :productFilter==='All'?AXIA_T('All')
+  :(shownCats.find(c=>c.id===productFilter)||{}).label||String(productFilter);
+const drawerHtml=(shownCats.length||hasAurion)?`<div class="catalog-bar"><button type="button" class="catalog-drawer-btn" id="catalog-drawer-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="catalog-drawer">${ICON('layers','drawer-icon')}<span class="catalog-drawer-label">${esc(AXIA_T('Browse by category'))}</span><span class="catalog-drawer-current">${esc(activeLabel)}</span>${ICON('chevron','drawer-caret')}</button></div>`:'';return `<div class="container"><section class="page-head"><div class="eyebrow">The AXIASOFT catalog</div><h1>Made to move you <span class="gradient">forward.</span></h1><p>Explore our product concepts and development starting points. Every engagement can be shaped to fit your goals.</p></section>${brandStrip()}${drawerHtml}<div class="product-grid">${rows===null?aurionCard():rows.map(card).join('')}</div>${(rows===null?1:rows.length)?'':'<div class="empty-state catalog-empty">No products published yet. New products are added from the admin console, each with its own GitHub preview link.</div>'}<section class="section-sm"><div class="card cta-band"><div><h2>Need something more specific?</h2><p>Tell us about the custom product you have in mind.</p></div><a class="button button-primary" href="#/contact">Discuss your project${ICON('arrow','dir-icon')}</a></div></section></div>`}
 function detail(p){return `<div class="container"><div style="padding-top:34px"><a class="back-link" href="#/products">${ICON('back','dir-icon')} Back to products</a></div><div class="product-detail"><div class="card detail-visual">${productArt(p)}</div><div class="detail-copy"><div class="eyebrow">AXIA PRODUCT</div><h1>${esc(p.title)}</h1><p>${esc(p.description)}</p><div class="detail-meta"><span class="badge">Responsive by design</span><span class="badge">Custom scope</span></div><h3>What it can include</h3><div class="detail-features">${p.features.map(f=>`<div><span class="check">${ICON('check')}</span>${esc(f)}</div>`).join('')}</div><h3>Technology direction</h3><div class="detail-meta">${p.technologies.map(t=>`<span class="badge">${esc(t)}</span>`).join('')}</div>${visible('show_prices')?`<div class="price-box"><div><small>Indicative starting point</small><strong>${esc(p.price_label)}</strong></div><span class="badge">Scope confirmed together</span></div>`:''}${isAurion(p)?`<a class="button button-primary button-block" href="#/aurion">View AURION showcase${ICON('arrow','dir-icon')}</a>`:`<button class="button button-primary button-block" data-order="${p.id}">Request this product${ICON('arrow','dir-icon')}</button>`}<p style="font-size:9px;color:var(--faint);margin-top:12px">No payment is taken here. Scope and any quotation are confirmed before work begins.</p></div></div>${safePreview(p.github_url)?`<div class="card" style="padding:24px;margin-bottom:70px"><div class="eyebrow">Live preview</div><h3 style="font-weight:550">See it on GitHub</h3><p class="preview-disclaimer">This product is presented by its own repository. The link opens in a new tab.</p><a class="button button-primary" href="${esc(safePreview(p.github_url))}" target="_blank" rel="noopener noreferrer">Open preview${ICON('arrow','dir-icon')}</a><p style="font-size:9px;color:var(--faint);margin-top:12px;word-break:break-all">${esc(p.github_url)}</p></div>`:`<div class="card" style="padding:24px;margin-bottom:70px"><div class="eyebrow">See the direction</div><h3 style="font-weight:550">Concept preview</h3><p class="preview-disclaimer">Demonstration content only—not a live customer website or functioning application.</p><div class="preview-frame"><div class="preview-toolbar"><i class="preview-dot"></i><i class="preview-dot" style="background:#ffc457"></i><i class="preview-dot" style="background:#51c99e"></i><span style="margin-left:12px">AXIASOFT concept · ${esc(p.slug)}</span></div><div class="preview-body"><div style="font-size:10px;letter-spacing:.12em;color:#337ada">PRODUCT CONCEPT</div><h2>${esc(p.title)}<br><span style="color:#377cd8">designed around you.</span></h2><p>${esc(p.summary)} This is a demonstration of visual direction only.</p><button style="background:#286fcd;color:white;border:0;padding:12px 18px;border-radius:7px">Discover more</button></div></div></div>`}</div>`}
 function aurionWorkflowCards(){return `<div class="category-grid"><article class="card category-card tilt-hover mouse-light workflow-card"><div class="category-icon">${ICON('terminal')}</div><h3>MetaTrader environment</h3><p>AURION is presented as a concept for the MetaTrader ecosystem. No broker connection or live integration is enabled.</p></article><article class="card category-card tilt-hover mouse-light workflow-card"><div class="category-icon">${ICON('user')}</div><h3>Operator-led</h3><p>Product direction focuses on clarity, deliberate setup and keeping the operator in control.</p></article><article class="card category-card tilt-hover mouse-light workflow-card"><div class="category-icon">${ICON('shield')}</div><h3>Risk-aware</h3><p>Trading involves risk. This symbolic showcase does not execute trades and is not financial advice.</p></article></div>`}
 /* The four showcase durations, in one place. The AURION page shows them as a
@@ -1125,7 +1378,12 @@ function render(){let raw=decodeURIComponent(location.hash.slice(1)||'/');let [p
    asking for the studio, not for the last product brand they browsed, so the
    brand is dropped here too. Without this the header kept showing e.g. Homa
    after a trip home, and the brand could only be cleared from the catalog. */
-if(path==='/'){productFilter='All';if(localStorage.getItem(BRAND_STORAGE)){localStorage.removeItem(BRAND_STORAGE);activeBrand=null}applyBrand();app.innerHTML=home();return}if(path==='/about'){app.innerHTML=visible('show_about')?about():sectionOff('about');return}if(path==='/services'){app.innerHTML=visible('show_services')?services():sectionOff('services');return}if(path==='/contact'){app.innerHTML=visible('show_contact')?contact():sectionOff('contact');if(visible('show_contact'))bindContactForm();bindContactScroll();return}if(path==='/aurion'){app.innerHTML=visible('show_aurion')?aurion():sectionOff('aurion');return}if(path==='/aurion/plans'){app.innerHTML=visible('show_aurion')?aurionPlans():sectionOff('aurion');return}if(path==='/account'){account();return}if(path==='/messages'||path.startsWith('/messages/')){messenger(path.split('/')[2]||null);return}if(path==='/admin'){location.assign('/admin/');return}if(path==='/privacy'||path==='/terms'||path==='/refunds-policy'){app.innerHTML=policy(path.slice(1));return}if(path.startsWith('/products/')){let slug=path.split('/')[2];let p=products.find(x=>x.slug===slug);if(!p){api('/api/products/'+encodeURIComponent(slug)).then(x=>{products.push(x);app.innerHTML=detail(x)}).catch(()=>{app.innerHTML='<div class="container page-head"><h1>Product not found</h1><a href="#/products">Return to products</a></div>'});return}app.innerHTML=detail(p);return}/* The preview is a layer over the page, not a route of its own: it opens over
+if(path==='/'){productFilter='All';if(localStorage.getItem(BRAND_STORAGE)){localStorage.removeItem(BRAND_STORAGE);activeBrand=null}applyBrand();app.innerHTML=home();return}
+/* The blog is a route now, not a separate document. Both forms render into
+   #app: the list, and one article by slug. They are async and guarded, so a
+   visitor who presses Back while a post is loading does not get that post
+   painted over the page they asked for. */
+if(path==='/blog'||path.startsWith('/blog/')){blogRoute(path.split('/')[2]||null);return}if(path==='/about'){app.innerHTML=visible('show_about')?about():sectionOff('about');return}if(path==='/services'){app.innerHTML=visible('show_services')?services():sectionOff('services');return}if(path==='/contact'){app.innerHTML=visible('show_contact')?contact():sectionOff('contact');if(visible('show_contact'))bindContactForm();bindContactScroll();return}if(path==='/aurion'){app.innerHTML=visible('show_aurion')?aurion():sectionOff('aurion');return}if(path==='/aurion/plans'){app.innerHTML=visible('show_aurion')?aurionPlans():sectionOff('aurion');return}if(path==='/account'){account();return}if(path==='/messages'||path.startsWith('/messages/')){messenger(path.split('/')[2]||null);return}if(path==='/admin'){location.assign('/admin/');return}if(path==='/privacy'||path==='/terms'||path==='/refunds-policy'){app.innerHTML=policy(path.slice(1));return}if(path.startsWith('/products/')){let slug=path.split('/')[2];let p=products.find(x=>x.slug===slug);if(!p){api('/api/products/'+encodeURIComponent(slug)).then(x=>{products.push(x);app.innerHTML=detail(x)}).catch(()=>{app.innerHTML='<div class="container page-head"><h1>Product not found</h1><a href="#/products">Return to products</a></div>'});return}app.innerHTML=detail(p);return}/* The preview is a layer over the page, not a route of its own: it opens over
    whatever the visitor was looking at and closing it returns them there. The
    hash is kept in step so a shared link lands on the same preview, and the
    route below re-creates the layer when the page loads directly at that hash. */
@@ -1175,7 +1433,13 @@ const IS_SHOP = !!$('#app');
      separately and finishes whenever it finishes. */
   refresh();
   Promise.all([siteReady,productsReady]).then(paint).catch(paint);
-})();if(IS_SHOP)window.addEventListener('hashchange',()=>{if(location.hash.includes('/products?category=')){productFilter=new URLSearchParams(location.hash.split('?')[1]).get('category')||'All'}render();applyChrome();teachXiona();window.scrollTo({top:0,behavior:'smooth'})});document.addEventListener('click',e=>{const pick=e.target.closest('[data-brand-pick]');if(pick){setBrand(pick.dataset.brandPick);return}if(e.target.closest('[data-brand-clear]')){clearBrand();return}
+})();if(IS_SHOP)window.addEventListener('hashchange',()=>{if(location.hash.includes('/products?category=')){productFilter=new URLSearchParams(location.hash.split('?')[1]).get('category')||'All'}render();applyChrome();teachXiona();
+/* Jump, not glide. Every tab used to animate the scroll back to the top, so
+   a visitor who was reading the bottom of the catalog saw the page slide up
+   through the new content before it settled - the tab change read as a
+   re-render rather than a new page. The blog made it worse because it reloaded
+   the document; a route change should land already at the top. */
+window.scrollTo(0,0)});document.addEventListener('click',e=>{const pick=e.target.closest('[data-brand-pick]');if(pick){setBrand(pick.dataset.brandPick);return}if(e.target.closest('[data-brand-clear]')){clearBrand();return}
 /* Pressing the header lockup while a product brand is running returns to
    AXIASOFT. The link has always pointed at '#/', but the home route never
    touched the brand, so from the home page the href was already satisfied: the
@@ -1575,7 +1839,7 @@ if(mobileMenuButton){
      GitHub Pages, which is how a freshly published post once appeared to be
      missing. That is what assetUrl is for. */
   const navDestination=key=>(window.AXIA_NAV && window.AXIA_NAV[key])
-    || (key==='blog'?assetUrl('blog/'):'#/'+key);
+    || '#/'+key;
   mobileMenuButton.setAttribute('aria-expanded','false');
   mobileMenuButton.onclick=()=>{
     if($('.mobile-nav'))return;
@@ -2140,16 +2404,114 @@ function previewKeys(event) {
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 }
 
-function bindFilters() {
-  $$('[data-filter]').forEach((b) => {
-    b.onclick = () => {
-      productFilter = b.dataset.filter;
-      go('/products' + (productFilter === 'All' ? '' : '?category=' + productFilter));
-      app.innerHTML = catalog();
-      bindFilters();
-      applyChrome();
-    };
+/* The category drawer.
+
+   A drawer rather than a dropdown menu because the list can be long: the
+   operator defines the categories in the console, so a site with eight of them
+   would make a menu taller than the viewport. The drawer scrolls, it is a real
+   dialog for assistive technology, and it takes the same category ids the tab
+   row used to - the filter, the URL and the grid are unchanged.
+
+   Everything is built from `site.categories`, which is the operator's list, so
+   a category added or renamed in the console appears here without a code
+   change - and one with nothing published behind it is left out rather than
+   offering a door onto an empty grid. */
+function catalogDrawer(items, active){
+  const rows=items.map(it=>{
+    const on=it.id===active?' is-active':'';
+    const now=it.id===active?' aria-current="true"':'';
+    return `<button type="button" class="drawer-item${on}" data-filter="${esc(it.id)}"${now}>
+      <span class="drawer-item-name">${esc(it.label)}</span>
+      ${it.note ? `<span class="drawer-item-note">${esc(it.note)}</span>` : `<span class="drawer-item-count">${it.count}</span>`}
+    </button>`;
+  }).join('');
+  return `<div class="drawer-layer" id="catalog-drawer" role="presentation">
+    <div class="drawer-backdrop" data-drawer-close></div>
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <div class="drawer-head">
+        <div><div class="eyebrow">${esc(AXIA_T('Category'))}</div><h2 id="drawer-title">${esc(AXIA_T('Browse by category'))}</h2></div>
+        <button type="button" class="close-button" data-drawer-close aria-label="${esc(AXIA_T('Close'))}">${ICON('close')}</button>
+      </div>
+      <p class="drawer-note">${esc(AXIA_T('Everything in the catalog, grouped the way the console groups it.'))}</p>
+      <div class="drawer-list">${rows}</div>
+    </div>
+  </div>`;
+}
+function openCatalogDrawer(items, active){
+  if($('#catalog-drawer'))return;
+  document.body.insertAdjacentHTML('beforeend', catalogDrawer(items, active));
+  const btn=$('#catalog-drawer-btn');
+  const layer=$('#catalog-drawer');
+  if(btn)btn.setAttribute('aria-expanded','true');
+  document.body.classList.add('drawer-open');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let closing=false;
+  const close=(refocus=true)=>{
+    if(closing)return;
+    closing=true;
+    layer.classList.remove('is-open');
+    if(btn)btn.setAttribute('aria-expanded','false');
+    document.body.classList.remove('drawer-open');
+    document.removeEventListener('keydown',onKey);
+    const done=()=>{layer.remove();if(refocus&&btn)btn.focus()};
+    reduced?done():window.setTimeout(done,260);
+  };
+  /* Escape closes from anywhere, and Tab stays inside the dialog: a drawer that
+     the pointer can open and the keyboard can wander out of is a trap. */
+  function onKey(e){
+    if(e.key==='Escape'){e.preventDefault();close();return}
+    if(e.key!=='Tab')return;
+    const focusable=$$('button, [href], input, select, textarea', layer).filter(x=>!x.disabled&&x.offsetParent!==null);
+    if(!focusable.length)return;
+    const first=focusable[0], last=focusable[focusable.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+  }
+  document.addEventListener('keydown',onKey);
+  $$('[data-drawer-close]', layer).forEach(el=>el.onclick=()=>close());
+  $$('.drawer-item', layer).forEach(button=>button.onclick=()=>{
+    const id=button.dataset.filter;
+    close(false);
+    /* Same three steps the tab row did: set the filter, keep the address in
+       step so the view is shareable, then repaint the grid. The drawer closes
+       first so the visitor sees the page they were on change under it. */
+    productFilter=id;
+    go('/products'+(id==='All'?'':'?category='+encodeURIComponent(id)));
+    app.innerHTML=catalog();
+    bindFilters();
+    applyChrome();
+    window.scrollTo(0,0);
   });
+  requestAnimationFrame(()=>{
+    layer.classList.add('is-open');
+    const current=layer.querySelector('.drawer-item.is-active')||layer.querySelector('.drawer-item');
+    if(current)current.focus();
+  });
+}
+function bindFilters() {
+  /* The trigger is rebuilt with every render of the catalog, so the handler is
+     attached here rather than once at boot - a listener bound to the first
+     button would be gone the moment a filter repaints the grid. */
+  const trigger = $('#catalog-drawer-btn');
+  if (trigger) {
+    trigger.onclick = () => {
+      const cats = siteCategories();
+      const shown = cats.filter(c => products.some(p => p.category === c.id && !isAurion(p)));
+      /* AURION is a showcase card drawn by aurionCard(), not a catalog row, so
+         it has no product count. Counting rows for it printed "0" beside the
+         one entry that does lead somewhere - the badge says "Showcase"
+         instead, which is what the card behind it says too. */
+      const items = [
+        { id: 'All', label: AXIA_T('All'), count: products.filter(p => !isAurion(p)).length },
+        ...shown.map(c => ({ id: c.id, label: c.label,
+          count: products.filter(p => !isAurion(p) && p.category === c.id).length })),
+        ...(visible('show_aurion')
+          ? [{ id: AURION_TAB, label: 'AURION', note: AXIA_T('Showcase') }]
+          : []),
+      ];
+      openCatalogDrawer(items, productFilter);
+    };
+  }
 }
 
 /* The brand strip. It renders nothing when the catalog has no branded products,
