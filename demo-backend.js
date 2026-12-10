@@ -396,9 +396,24 @@
     });
   }
 
+  /* The console decides what to show with `can(permission)`, which reads this
+     array. The demo user had no `permissions` field at all, and the console's
+     fallback for a missing list is the empty one - "a console that has not
+     heard from the server yet shows nothing rather than everything". That is
+     the right default for a real session, but here it meant the demo console
+     opened with an empty sidebar: every page in the navigation was hidden, so
+     there was nothing to click.
+
+     The demo is a full-access showcase, so it says so: the owner's grants,
+     the same seven strings server/roles.py gives the owner role. Kept as a
+     literal rather than fetched because this file runs with no server. */
+  var DEMO_PERMISSIONS = ['support', 'customers', 'sales', 'catalog',
+                          'content', 'activity', 'admins'];
+
   function demoUser() {
     var fa = document.documentElement.lang === 'fa';
-    return { id: 1, name: fa ? 'مدیر نمایشی' : 'Demo Administrator', email: 'demo', role: 'admin', phone: '' };
+    return { id: 1, name: fa ? 'مدیر نمایشی' : 'Demo Administrator', email: 'demo',
+             role: 'admin', phone: '', permissions: DEMO_PERMISSIONS };
   }
   var DEMO_CREDENTIALS = { email: 'demo', password: 'demo' };
 

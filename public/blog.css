@@ -3,8 +3,19 @@
    the reading layout here. Kept separate so a storefront visitor never pays
    for rules that only editorial pages use. */
 
+/* The blog used to be a page that looked like the site but was not of it: a
+   narrower measure, a different card, and no pointer effects — so following
+   "Blog" from the header felt like leaving for a different product. It now
+   shares the storefront's frame and its card treatment, so the only thing that
+   changes between the catalog and an article is the content.
+
+   `--blog-measure` keeps the long-form reading width for prose only; the
+   landing page and the article header use the storefront's 1120px. */
 .blog-body { --blog-measure: 68ch; }
 .blog-main { width: min(1120px, 89vw); margin: 0 auto; padding: 0 0 90px; }
+/* The storefront's .container is the same measure, so the two line up exactly
+   rather than within a few pixels of each other. */
+.blog-body .container { width: min(1120px, 89vw); }
 
 /* ---- landing ---------------------------------------------------------- */
 .blog-hero { padding: 74px 0 46px; max-width: 760px; }
@@ -16,12 +27,20 @@
 
 .blog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
 
+/* Same surface, blur and radius as a storefront .card, so a blog card and a
+   product card are recognisably the same object. `backdrop-filter` is repeated
+   here rather than inherited because blog.css loads after styles.css and a
+   card that is not `.card` gets none of its rules. */
 .blog-card {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: var(--shadow); overflow: hidden; position: relative;
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   transition: transform .25s, border-color .25s;
 }
 .blog-card:hover { transform: translateY(-4px); border-color: rgba(100, 163, 255, .36); }
+/* A weak device gets the solid surface for the same reason the storefront
+   does: a blur behind every card is the expensive part of the page. */
+html[data-perf="low"] .blog-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg2); }
 .blog-card-link { display: block; padding: 26px; height: 100%; }
 .blog-card h2 { font-size: 20px; font-weight: 600; line-height: 1.5; margin: 12px 0 10px; letter-spacing: -0.02em; }
 .blog-card p { color: var(--muted); font-size: 13px; line-height: 1.85; margin: 0; }

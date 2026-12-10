@@ -27,7 +27,16 @@
 
   /* ---------------------------------------------------------------- utils */
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  const prefersReduced = () => reduced.matches;
+  /* One question, two reasons.
+
+     The reader may have asked the operating system for less motion, or the
+     device may have been judged too weak to animate smoothly (app.js sets
+     data-perf="low" from core count, memory and Save-Data). Both mean the
+     same thing to this file - do not run the expensive decorative layers - so
+     they are answered together rather than sprinkling a second check through
+     the nine places that already ask this one. */
+  const lowPower = () => root.dataset.perf === 'low';
+  const prefersReduced = () => reduced.matches || lowPower();
   const canHover = () => finePointer.matches && !prefersReduced();
 
   function onFrame(fn) {
