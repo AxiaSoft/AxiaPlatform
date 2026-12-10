@@ -285,20 +285,21 @@ img{max-width:100%}
                 U+2212,U+2215,U+FEFF,U+FFFD;
 }
 html[lang="fa"],html[lang="fa"] body,html[lang="fa"] body *{font-family:"Vazirmatn",Tahoma,"Segoe UI",Arial,sans-serif!important}
-/* Controls whose whole label is Latin ("EN", "AURION", "GitHub", a slug) were
-   being set in the Persian face, whose Latin glyphs are narrow and carry a
-   slightly different weight from the rest of the page - so the language
-   switch read as a foreign label wedged into the header rather than one of its
-   buttons. Vazirmatn does carry A-Z, so this is a shaping and weight
-   difference, not a missing-glyph fallback, which is why it never showed as a
-   broken box only as "wrong".
+/* Controls whose whole label is Latin - "EN", "FA", "GitHub", a slug - are set
+   in the site's Latin face rather than the Persian one. Vazirmatn does carry
+   A-Z, so without this they would still render, just narrow and at a weight
+   that does not quite match the page: a shaping difference rather than a
+   missing-glyph fallback, which is why it never showed as a broken box, only
+   as "wrong".
 
-   AURION is on this list. It was not, which is why the one product name in the
-   header was the only item in it drawn in a different face from its
-   neighbours: every Persian link was Vazirmatn and AURION was Vazirmatn's
-   Latin, so it read as an English word pasted into a Persian menu rather than
-   a name that happens not to translate. A name is still set in the site's
-   Latin face - the same one "AXIASOFT" uses - not in the Persian one.
+   AURION used to be on this list, because it was drawn in Latin even on the
+   Persian site. It is not any more: the header, the phone menu and the
+   category drawer all print it as «اوریون», the way the rest of the Persian
+   copy already did. Leaving it here would be actively harmful now - the rule
+   forces Inter, Inter's unicode-range excludes Arabic, and the picker would
+   hand the Persian word to the next fallback (Arial) instead of Vazirmatn. An
+   Arabic-script name belongs in the Persian face, and this list is for labels
+   that are wholly Latin.
 
    The selector is scoped to the Latin-only controls, and the !important is
    needed because the rule above is !important too and matches every element.
@@ -310,7 +311,6 @@ html[lang="fa"],html[lang="fa"] body,html[lang="fa"] body *{font-family:"Vazirma
    Persian and a Latin-face control inside it needs the exception. */
 html[lang="fa"] .language-toggle,
 html[lang="fa"] .language-btn,
-html[lang="fa"] .nav-links a[data-aurion],
 html[lang="fa"] .brand-name,
 html[lang="fa"] .preview-bar-slug,
 html[lang="fa"] .brand-pick-copy strong[dir="ltr"],

@@ -21,9 +21,30 @@ let site={...siteDefaults};
 const visible=k=>site[k]!==false;
 /* One list of destinations, used by the header, the drawer and the footer.
    `null` means the word is a product name and is never translated. */
-const NAV_WORDS={products:'Products',services:'Services',blog:'Blog',aurion:null,about:'About',contact:'Start a project'};
+const NAV_WORDS={products:'Products',services:'Services',blog:'Blog',aurion:'AURION',about:'About',contact:'Start a project'};
 const NAV_ORDER=['products','services','blog','aurion','about'];
 const NAV_ORDER_MENU=['products','services','blog','aurion','about','contact'];
+/* The one navigation label the dictionary does not carry in Persian.
+
+   It is deliberately not in the dictionary. i18n.js walks every text node in
+   the document with that dictionary, so a bare "AURION" entry would also turn
+   the product's own display headline and the caption under its logo into
+   Persian - the wordmark is a lockup, not a sentence to translate. The header,
+   the phone menu and the category drawer are the surfaces where AURION is read
+   as a destination rather than seen as a mark, and they are the three that
+   want the Persian word; this table is how they get it without reaching the
+   rest of the page. The rest of the site's Persian copy already says «اوریون»
+   - the FAQ answers, the assistant's sample question, the console labels - so
+   the header was the last place still printing the Latin word. */
+const NAV_FA={aurion:'اوریون'};
+/* The nav label for an entry in the page's language. Every entry goes through
+   here, AURION included: it used to be a null in NAV_WORDS and a hardcoded
+   'AURION' at each of the three call sites, which is how the one product name
+   in the menu became the one entry that never reached a translator. */
+function navLabel(key,lang){
+  if(lang==='fa'&&NAV_FA[key])return NAV_FA[key];
+  return key==='aurion'?'AURION':null;
+}
 /* Which section of the site each route belongs to, and therefore which switch
    in the console hides it. Declared once: the header, the drawer and the
    section router all read it, so a route cannot be switched off in one place
@@ -575,7 +596,10 @@ b&&(b.onclick=()=>{
   location.assign(assetUrl('')+'#/account');
 });}
 
-function sectionOff(name){const label=({about:'About',services:'Services',contact:'Contact',aurion:'AURION',catalog:'Products'})[name]||'This page';return `<div class="container"><section class="page-head"><div class="eyebrow">SECTION HIDDEN</div><h1>${label} is not<br><span class="gradient">published right now.</span></h1><p>An administrator has hidden this section of the site. The rest of AXIASOFT is still available.</p><a class="button button-primary" href="#/">Return home${ICON('arrow','dir-icon')}</a></section></div>`}
+/* The AURION entry is the one label this page cannot look up in the dictionary
+   - see NAV_FA - so it comes from navLabel here too rather than being written
+   out again in Latin. */
+function sectionOff(name){const label=({about:'About',services:'Services',contact:'Contact',catalog:'Products'})[name]||(name==='aurion'?navLabel('aurion',document.documentElement.lang):null)||'This page';return `<div class="container"><section class="page-head"><div class="eyebrow">SECTION HIDDEN</div><h1>${label} is not<br><span class="gradient">published right now.</span></h1><p>An administrator has hidden this section of the site. The rest of AXIASOFT is still available.</p><a class="button button-primary" href="#/">Return home${ICON('arrow','dir-icon')}</a></section></div>`}
 /* The strip of promises directly under the hero buttons. It used to be four
    static spans spread across the width; they now travel as one continuous line,
    the way a broadcast ticker does, and the direction follows the page: the
@@ -1175,14 +1199,22 @@ function headerHTML(opts){
   window.AXIA_NAV = {};
   for (const key of NAV_ORDER_MENU) window.AXIA_NAV[key] = href(key);
   const nav = items.map(([key, word]) => {
-    const text = word ? L(word) : 'AURION';
+    /* Every entry is looked up, AURION included. It used to be the exception -
+       a null in NAV_WORDS and a hardcoded 'AURION' in the template - which
+       meant the one product name in the menu was also the one entry that never
+       reached the dictionary. The rest of the site's Persian copy already says
+       «اوریون»: the assistant's sample question, the FAQ answers, the console
+       labels. The header was the only place still printing the Latin word, and
+       in a right-to-left menu of Persian words it read as an English line that
+       had been pasted in by mistake. */
+    const text = navLabel(key, lang) || L(word);
     const now = current === key ? ' aria-current="page"' : '';
-    /* AURION is the only entry that is a name rather than a word. The marker
-       lets the stylesheet set it in the site's Latin face instead of the
-       Persian one, so it stops reading as an English label pasted into the
-       menu. It is a data attribute, not a class, because it describes what the
-       entry is; see the font rule in styles.css. */
-    const latin = word ? '' : ' data-aurion';
+    /* The marker says "this entry is AURION", not "this entry is Latin":
+       it is what the phone menu and the drawer key on to find the same word,
+       and what a stylesheet hook would use if the lockup ever needs one. It is
+       no longer a font switch - in Persian the label is «اوریون», which
+       belongs in Vazirmatn like the links beside it. */
+    const latin = key === 'aurion' ? ' data-aurion' : '';
     return `<a href="${esc(href(key))}"${latin}${now}>${esc(text)}</a>`;
   }).join('');
   const signIn = L('Sign in');
@@ -1264,6 +1296,17 @@ function applyChrome(){
     const route = href.slice(href.indexOf('#/') + 1);
     const flag = NAV_FLAGS[route];
     if (flag) a.hidden = !visible(flag);
+    /* The storefront ships a static header so the first paint has one, and
+       i18n.js translates its text nodes from the dictionary. AURION is not in
+       that dictionary - it must not be, or the product's own display headline
+       would turn Persian too - so the one link that needs a word the
+       dictionary does not carry is written here, where the language is known
+       and the link has already been found by route. Runs on every applyChrome,
+       so it also corrects the link when the visitor switches language without
+       a reload. */
+    if (a.hasAttribute('data-aurion')) {
+      a.textContent = navLabel('aurion', document.documentElement.lang) || 'AURION';
+    }
   });
   applyBrand();
   const cta = $('.nav-cta');
@@ -1838,7 +1881,11 @@ if(mobileMenuButton){
      a hash - and "#/products" as written from here resolved to
      "/blog/#/products", which is not a page. That is why the drawer's links
      did nothing on an article. */
-  const navText=key=>key==='aurion'?'AURION':(window.AXIA_T||(v=>v))(NAV_WORDS[key]||'');
+  /* The same label the header draws, from the same table - the menu used to
+     special-case AURION back to the Latin word, so the two could disagree
+     about what the entry is called. */
+  const navText=key=>navLabel(key,document.documentElement.lang==='fa'?'fa':'en')
+    ||(window.AXIA_T||(v=>v))(NAV_WORDS[key]||'');
   /* On the storefront there is no header spec to read, so the fallback builds
      the addresses. The blog is a real directory, not a hash route, so it is
      the one entry that must carry the deploy base: a raw "/blog/" 404s on
@@ -2512,7 +2559,8 @@ function bindFilters() {
         ...shown.map(c => ({ id: c.id, label: c.label,
           count: products.filter(p => !isAurion(p) && p.category === c.id).length })),
         ...(visible('show_aurion')
-          ? [{ id: AURION_TAB, label: 'AURION', note: AXIA_T('Showcase') }]
+          ? [{ id: AURION_TAB, label: navLabel('aurion', document.documentElement.lang) || 'AURION',
+               note: AXIA_T('Showcase') }]
           : []),
       ];
       openCatalogDrawer(items, productFilter);
