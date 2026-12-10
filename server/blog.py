@@ -531,11 +531,12 @@ def shell(head, body, lang='fa', base='', slug='', default_theme=''):
     blog_version = asset_version('blog.css', 'blog')
     root = base.rstrip('/')
     blog_home = f'{root}/blog/'
-    # The language switch points at the same page in the other language.
-    if lang == 'en':
-        other_lang, switch_label = 'fa', 'فارسی'
-    else:
-        other_lang, switch_label = 'en', 'English'
+    # The language switch points at the same page in the other language. Its
+    # label and its href are not built here: the shared header in app.js draws
+    # the button, and it reads the destination from `otherLangUrl` below. The
+    # two-tuple that used to sit here was computed on every render and read by
+    # nothing, which is how the blog's switch label drifted from the
+    # storefront's in the first place.
     tail = f'{slug}/' if slug else ''
     other_lang_url = (f'{root}/blog/{tail}' if lang == 'en' else f'{root}/en/blog/{tail}')
     # The blog used to carry its own copy of the header, the drawer, the theme

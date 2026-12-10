@@ -273,8 +273,14 @@ class LanguageToggleFont(unittest.TestCase):
     def test_latin_labels_keep_the_latin_face(self):
         # Under lang="fa" every element is forced to Vazirmatn; the toggle
         # shows "EN" in that mode and read as a foreign label.
+        #
+        # The family is quoted here because the @font-face declares it quoted
+        # (`font-family: "Inter"`). Unquoted works too - CSS treats an
+        # identifier as a family name - but a test that demands the unquoted
+        # spelling passes against a stylesheet that would not actually match
+        # the face it ships.
         i = CSS.index('html[lang="fa"] .language-toggle')
-        self.assertIn('font-family: Inter', CSS[i:i + 500])
+        self.assertIn('font-family: "Inter"', CSS[i:i + 600])
 
     def test_the_rule_is_limited_to_latin_controls(self):
         i = CSS.index('html[lang="fa"] .language-toggle')
@@ -282,8 +288,16 @@ class LanguageToggleFont(unittest.TestCase):
         self.assertIn('Latin', head)
 
     def test_the_button_does_not_resize_between_labels(self):
+        # Both labels are now two Latin capitals ("EN" and "FA"), so they are
+        # the same width by construction. The minimum stays anyway: the button
+        # sits in a row of icons and must not be sized by whichever pair the
+        # font happens to render wider.
         block = css_rule('.language-toggle')
         self.assertIn('min-width', block)
+        # The Persian-mode rule overrides size and weight, so it has to restate
+        # the width or the toggle would shrink the moment the page flipped.
+        fa = CSS[CSS.index('html[lang="fa"] .language-toggle {'):]
+        self.assertIn('min-width', fa[:400])
 
 
 class DemoConsoleIsOpen(unittest.TestCase):

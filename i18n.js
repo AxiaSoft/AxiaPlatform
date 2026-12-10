@@ -397,7 +397,7 @@ const fa={
   'Sign out?':'از حساب خارج می‌شوید؟',
   'Your session ends on this device. Your projects, messages and requests stay on your account, and you can sign back in any time.':'نشست شما روی این دستگاه پایان می‌یابد. پروژه‌ها، پیام‌ها و درخواست‌هایتان روی حسابتان می‌مانند و هر زمان می‌توانید دوباره وارد شوید.',
   'Your session ends on this device. You can sign back in any time.':'نشست شما روی این دستگاه پایان می‌یابد. هر زمان می‌توانید دوباره وارد شوید.',
-  'Switch to dark theme':'تغییر به پوستهٔ تاریک','Main navigation':'پیمایش اصلی','Mobile navigation':'پیمایش موبایل','Toggle theme':'تغییر پوسته','Toggle color theme':'تغییر پوستهٔ رنگی','Preparing your experience':'در حال آماده‌سازی تجربهٔ شما','Open AXIA support assistant':'بازکردن دستیار پشتیبانی AXIA','Ask AXIA':'پرسش از AXIA','AXIASOFT. All rights reserved.':'AXIASOFT. تمامی حقوق محفوظ است.','Switch to English':'تغییر به انگلیسی','Switch language to Persian':'تغییر زبان به فارسی','Switch language to English':'تغییر زبان به انگلیسی','Email':'ایمیل','Password':'گذرواژه','Name':'نام','Phone':'تلفن','Message':'پیام','Send':'ارسال','Submit':'ثبت','Cancel':'لغو','Save':'ذخیره','Search':'جست‌وجو','Loading':'در حال بارگذاری','View details':'مشاهدهٔ جزئیات','No products found':'محصولی یافت نشد'
+  'Switch to dark theme':'تغییر به پوستهٔ تاریک','Main navigation':'پیمایش اصلی','Mobile navigation':'پیمایش موبایل','Toggle theme':'تغییر پوسته','Toggle color theme':'تغییر پوستهٔ رنگی','Preparing your experience':'در حال آماده‌سازی تجربهٔ شما','Open AXIA support assistant':'بازکردن دستیار پشتیبانی AXIA','Ask AXIA':'پرسش از AXIA','AXIASOFT. All rights reserved.':'AXIASOFT. تمامی حقوق محفوظ است.','Switch to English':'تغییر به انگلیسی','Switch to Persian':'تغییر به فارسی','Switch language to Persian':'تغییر زبان به فارسی','Switch language to English':'تغییر زبان به انگلیسی','Email':'ایمیل','Password':'گذرواژه','Name':'نام','Phone':'تلفن','Message':'پیام','Send':'ارسال','Submit':'ثبت','Cancel':'لغو','Save':'ذخیره','Search':'جست‌وجو','Loading':'در حال بارگذاری','View details':'مشاهدهٔ جزئیات','No products found':'محصولی یافت نشد'
 };
 
 Object.assign(fa,{
@@ -713,7 +713,24 @@ function setLanguage(lang){const faMode=lang==='fa';document.documentElement.lan
    <title> is the article's, and rewriting it here would replace the headline a
    search engine indexed with the slogan - the exact thing the server-rendered
    <head> exists to get right. */
-if(!isArticlePage())document.title=faMode?'AXIASOFT — ساخت تجربه‌های دیجیتال':'AXIASOFT — Building What’s Next';const desc=document.querySelector('meta[name="description"]');if(desc&&!isArticlePage())desc.content=faMode?'AXIASOFT وب‌سایت، اپلیکیشن موبایل و نرم‌افزار سفارشی می‌سازد.':'AXIASOFT builds thoughtful websites, mobile applications and custom software.';const btn=document.querySelector('#languageToggle');if(btn){btn.textContent=faMode?'EN':'فارسی';btn.setAttribute('aria-label',faMode?'Switch language to English':'تغییر زبان به فارسی');btn.setAttribute('title',faMode?'Switch to English':'تغییر زبان به فارسی')}if(faMode)apply(document.body)}
+if(!isArticlePage())document.title=faMode?'AXIASOFT — ساخت تجربه‌های دیجیتال':'AXIASOFT — Building What’s Next';const desc=document.querySelector('meta[name="description"]');if(desc&&!isArticlePage())desc.content=faMode?'AXIASOFT وب‌سایت، اپلیکیشن موبایل و نرم‌افزار سفارشی می‌سازد.':'AXIASOFT builds thoughtful websites, mobile applications and custom software.';/* The label names the language the button switches *to*, in that language's
+   own two letters, so it is the same width in both directions: "EN" while the
+   page is Persian, "FA" while it is English. It read "EN" in Persian mode and
+   "فارسی" in English mode, which mixed the two conventions - an English
+   abbreviation one way and a full Persian word the other - and the button
+   changed width when it flipped because one label was three times the other.
+   A language toggle is a pair of codes or a pair of names, not one of each.
+
+   The text is set here as well as in headerHTML() because this function is
+   what runs when the language actually changes; the header only fixes the
+   label at paint time, and a toggle that kept saying EN after switching to
+   English would be pointing at the language the visitor is already in. */
+const btn=document.querySelector('#languageToggle');if(btn){btn.textContent=faMode?'EN':'FA';btn.setAttribute('data-lang',faMode?'en':'fa');/* The destination, named in the page's own language: on the Persian site the
+   button offers English and says so in Persian, and on the English site it
+   offers Persian and says so in English. Both branches used to be written out
+   once with the same wording, so the English page's button announced
+   "change the language to English" - the language it was already in. */
+btn.setAttribute('aria-label',faMode?'تغییر زبان به انگلیسی':'Switch language to Persian');btn.setAttribute('title',faMode?'تغییر زبان به انگلیسی':'Switch to Persian')}if(faMode)apply(document.body)}
 /* Persian is the default presentation for this site. A returning visitor's
    explicit choice in localStorage always wins, and ?lang=en (or any other tag)
    lets a shared link open in English without touching that stored choice. */
