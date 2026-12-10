@@ -77,7 +77,13 @@ const blogCss = read('blog.css').replace(/\n/g, '');
 
   ck('the Persian page boots without a script error', errors.length === 0, errors.slice(0, 2).join('|'));
   ck('the page is actually in Persian', doc.documentElement.lang === 'fa', doc.documentElement.lang);
-  ck('AURION is still spelled AURION - it is a name', aurion?.textContent.trim() === 'AURION',
+  /* Round 50 corrected this. Round 49 read «اوریون … به صورت انگلیسی هست» as a
+     font complaint and set the Latin word in a Latin face. The report was
+     about the *word*: the rest of the site's Persian copy already said
+     اوریون, and the header was the one place still printing AURION. A name
+     is not translated when it is a wordmark seen on its own page; in a menu
+     it is a destination, and the menu speaks the page's language. */
+  ck('the Persian header names it اوریون, not AURION', aurion?.textContent.trim() === 'اوریون',
     aurion?.textContent);
 
   /* The marker is what the stylesheet keys on. Without it the Persian !important
@@ -99,8 +105,13 @@ const blogCss = read('blog.css').replace(/\n/g, '');
       ? fs.statSync(D + 'fonts/InterVariable.woff2').size + ' bytes' : 'missing');
   ck('the face claims Latin only, so Vazirmatn keeps Persian',
     /unicode-range:U\+0000-00FF/.test(css) && !/unicode-range:[^}]*U\+0600/.test(css));
-  ck('the AURION lockup resolves to that face in Persian',
-    /html\[lang="fa"\] \.nav-links a\[data-aurion\][\s\S]{0,400}"Inter"/.test(css));
+  /* The Persian label is Arabic script, so it must NOT be pushed at the Latin
+     face: Inter's unicode-range excludes Arabic, and the picker would fall
+     through to Arial instead of Vazirmatn. The entry keeps its data-aurion
+     marker as an identifier, but no font rule may key on it any more. */
+  ck('nothing forces a Latin face onto the Persian label',
+    !/\[data-aurion\][^,{]*\{[^}]*font-family/.test(css)
+    && !/html\[lang="fa"\] \.nav-links a\[data-aurion\]/.test(css));
   w.close();
 }
 

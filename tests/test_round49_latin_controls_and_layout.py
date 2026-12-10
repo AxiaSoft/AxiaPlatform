@@ -74,9 +74,15 @@ class TheLatinControlsHaveAFont(unittest.TestCase):
         # An Arabic range in this face would be the bug, not the fix.
         self.assertNotIn('U+0600', face)
 
-    def test_aurion_is_set_in_that_face_in_persian(self):
-        """AURION is a name, so it stays Latin - but the site's Latin face."""
-        self.assertIn('html[lang="fa"] .nav-links a[data-aurion]', CSS)
+    def test_aurion_is_not_pushed_at_the_latin_face(self):
+        """Round 50: the header names it اوریون, so it is Arabic script.
+
+        Round 49 put the Latin word in the Latin face, reading the report as a
+        font complaint. It was a word complaint. The rule is gone on purpose:
+        Inter's unicode-range excludes Arabic, so forcing it on a Persian
+        label would hand the text to Arial rather than Vazirmatn.
+        """
+        self.assertNotIn('html[lang="fa"] .nav-links a[data-aurion]', CSS)
         i = CSS.index('html[lang="fa"] .language-toggle')
         self.assertIn('"Inter"', CSS[i:i + 700])
 

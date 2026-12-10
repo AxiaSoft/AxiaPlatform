@@ -166,7 +166,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const names = rows.map((r) => r.querySelector('.drawer-item-name')?.textContent.trim());
   ck('every published category has a row',
     names.includes('وب‌سایت‌ها') && names.includes('اپلیکیشن‌ها'), names.join(' · '));
-  ck('AURION is in the drawer', names.includes('AURION'));
+  /* The row is identified by the filter it carries, and its label is in the
+     page's language - اوریون on a Persian page. Round 50 made the label follow
+     the language; before that it was the Latin word on every page. */
+  ck('AURION is in the drawer',
+    rows.some((r) => r.dataset.filter === 'aurion'));
+  ck('and its label is in the page language',
+    names.includes('اوریون'), names.join(' · '));
   ck('All is the first row', names[0] === 'همه' || names[0] === 'All', names[0]);
   ck('a category with nothing published is not offered',
     rows.length === names.length && !names.includes('undefined'));
@@ -174,7 +180,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     rows.filter((r) => r.querySelector('.drawer-item-count')).length === rows.length - 1,
     rows.length + ' rows');
   ck('AURION says Showcase rather than a count of zero',
-    !!rows.find((r) => /AURION/.test(r.textContent))?.querySelector('.drawer-item-note'));
+    !!rows.find((r) => r.dataset.filter === 'aurion')?.querySelector('.drawer-item-note'));
   ck('exactly one row is current', doc.querySelectorAll('.drawer-item.is-active').length === 1);
   ck('focus moved into the drawer',
     !!layer.contains(doc.activeElement), doc.activeElement?.className);
@@ -190,8 +196,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   /* ---- pick a category ---- */
   press(w, trigger);
   await wait(60);
+  /* The label is the page's language, not the Latin word: the drawer says
+     اوریون on a Persian page. Find the row by the id it filters on, which is
+     what the drawer actually keys on, and assert the label separately. */
   const target = [...doc.querySelectorAll('.drawer-item')]
-    .find((r) => /AURION/.test(r.textContent));
+    .find((r) => r.dataset.filter === 'aurion');
   press(w, target);
   /* The panel slides out in 260ms and is removed when the transition ends.
      Waiting less than that measures the animation, not the behaviour. */
