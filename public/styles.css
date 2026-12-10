@@ -5,7 +5,7 @@
    the footer rests on the bottom edge even when a route is short — an empty
    account page, a policy page on a tall monitor — instead of floating in the
    middle above dead space. min-height, not height: a long page still scrolls. */
-body{margin:0;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;overflow-x:clip;transition:background .3s,color .3s;display:flex;flex-direction:column}a{color:inherit;text-decoration:none}button,input,textarea,select{font:inherit}button{color:inherit}.ambient{position:fixed;z-index:-1;pointer-events:none;filter:blur(90px);border-radius:50%;opacity:.2;inset:0;width:auto;height:auto}.ambient-one{background:radial-gradient(closest-side at 26% 0%, #126bff, transparent 72%)}.ambient-two{background:radial-gradient(closest-side at 96% 52%, #5431c8, transparent 72%)}.topbar{height:76px;position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:0 max(calc((100vw - 1200px)/2),5.5vw);border-bottom:1px solid var(--line);background:var(--header);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}.brand{display:flex;gap:4px;align-items:center;font-size:15px;font-weight:750;letter-spacing:.12em}.brand-light{font-weight:450;color:var(--muted)}.brand-mark{width:33px;height:33px;color:var(--blue);display:inline-flex;filter:drop-shadow(0 0 10px var(--blueglow));transform-style:preserve-3d;animation:floatmark 6s ease-in-out infinite}.brand-mark svg{width:100%;height:100%}@keyframes floatmark{0%,100%{transform:translateY(0) rotateY(-7deg)}50%{transform:translateY(-3px) rotateY(7deg)}}.nav-links{display:flex;gap:34px;margin-left:90px}.nav-links a,.footer-links a{font-size:13px;color:var(--muted);transition:color .2s}.nav-links a:hover,.footer-links a:hover{color:var(--text)}.nav-actions{display:flex;gap:var(--btn-gap);align-items:center}.button{border:1px solid transparent;border-radius:12px;padding:12px 18px;display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:13px;font-weight:650;cursor:pointer;transition:transform .22s,background .22s,border-color .22s,box-shadow .22s;color:var(--text)}.button:hover{transform:translateY(-2px)}.button-primary{background:linear-gradient(130deg,#347fe9,#255fca);color:white;box-shadow:0 8px 26px rgba(38,111,220,.22)}.button-primary:hover{box-shadow:0 10px 32px rgba(38,111,220,.38)}.button-quiet{background:var(--surface);border-color:var(--line);backdrop-filter:blur(16px)}.button-outline{background:transparent;border-color:var(--line)}.button-small{padding:10px 15px;font-size:12px;border-radius:10px}.button-block{width:100%}.icon-button{border:1px solid var(--line);background:var(--surface);border-radius:11px;cursor:pointer;display:grid;place-items:center}.mobile-menu{display:none}.loading{min-height:65vh;display:flex;gap:12px;align-items:center;justify-content:center;color:var(--muted)}.spinner{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+body{margin:0;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;overflow-x:clip;transition:background .3s,color .3s;display:flex;flex-direction:column}a{color:inherit;text-decoration:none}button,input,textarea,select{font:inherit}button{color:inherit}.ambient{position:fixed;z-index:-1;pointer-events:none;filter:blur(90px);border-radius:50%;opacity:.2;inset:0;width:auto;height:auto}.ambient-one{background:radial-gradient(closest-side at 26% 0%, #126bff, transparent 72%)}.ambient-two{background:radial-gradient(closest-side at 96% 52%, #5431c8, transparent 72%)}.topbar{height:76px;position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:0 max(calc((100vw - 1200px)/2),5.5vw);border-bottom:1px solid var(--line);background:var(--header);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}.brand{display:flex;gap:4px;align-items:center;font-size:15px;font-weight:750;letter-spacing:.12em}.brand-light{font-weight:450;color:var(--muted)}.brand-mark{width:42px;height:42px;color:var(--blue);display:inline-flex}.brand-mark svg{width:100%;height:100%}.nav-links{display:flex;gap:34px;margin-left:90px}.nav-links a,.footer-links a{font-size:13px;color:var(--muted);transition:color .2s}.nav-links a:hover,.footer-links a:hover{color:var(--text)}.nav-actions{display:flex;gap:var(--btn-gap);align-items:center}.button{border:1px solid transparent;border-radius:12px;padding:12px 18px;display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:13px;font-weight:650;cursor:pointer;transition:transform .22s,background .22s,border-color .22s,box-shadow .22s;color:var(--text)}.button:hover{transform:translateY(-2px)}.button-primary{background:linear-gradient(130deg,#347fe9,#255fca);color:white;box-shadow:0 8px 26px rgba(38,111,220,.22)}.button-primary:hover{box-shadow:0 10px 32px rgba(38,111,220,.38)}.button-quiet{background:var(--surface);border-color:var(--line);backdrop-filter:blur(16px)}.button-outline{background:transparent;border-color:var(--line)}.button-small{padding:10px 15px;font-size:12px;border-radius:10px}.button-block{width:100%}.icon-button{border:1px solid var(--line);background:var(--surface);border-radius:11px;cursor:pointer;display:grid;place-items:center}.mobile-menu{display:none}.loading{min-height:65vh;display:flex;gap:12px;align-items:center;justify-content:center;color:var(--muted)}.spinner{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 /* main takes the slack in the body column above, so the footer sits on the
    bottom edge of a short page. `flex:1 0 auto` rather than `flex:1`: a page
    taller than the viewport must keep its natural height and scroll, not
@@ -64,13 +64,20 @@ html[dir="rtl"] .trust-track{animation-name:trustScrollRtl}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 /* Keep the supplied AXIASOFT assets in the original visual system. */
+/* The mark and the wordmark are two separate files. The wordmark was set
+   larger than the emblem it sits beside - 88px wide next to a 33px mark - so
+   the name read as the logo and the logo as its bullet point. The mark is now
+   the bigger of the two at every breakpoint, and the wordmark is smaller.
+
+   The wordmark asset is 208x44 (4.73:1), so a 72px width renders about 15px
+   tall against the mark's 42px. */
 .brand-mark img{display:block;width:100%;height:100%;object-fit:contain}
-.brand-wordmark{display:block;width:clamp(44px,10vw,52px);height:auto;object-fit:contain;flex:none}
+.brand-wordmark{display:block;width:clamp(60px,5.6vw,72px);height:auto;object-fit:contain;flex:none}
 [data-theme=light] .brand-wordmark{filter:invert(1)}
 .hero-logo img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 22px 25px rgba(0,0,0,.34)) drop-shadow(0 0 25px rgba(60,135,255,.35))}
 .aurion-core.aurion-logo-hover{width:265px;height:265px;border:0;border-radius:0;background:transparent;box-shadow:none}
 .aurion-logo-hover img{display:block;width:100%;height:100%;object-fit:contain}
-@media(max-width:380px){.brand-mark{width:29px;height:29px}.brand-wordmark{width:46px}}@media(max-width:650px){.aurion-core.aurion-logo-hover{width:185px;height:185px}}
+@media(max-width:380px){.brand-mark{width:34px;height:34px}.brand-wordmark{width:50px}}@media(max-width:650px){.aurion-core.aurion-logo-hover{width:185px;height:185px}}
 .aurion-core.aurion-logo-hover{position:relative}.aurion-core.aurion-logo-hover::before{content:"";position:absolute;width:82%;height:82%;border-radius:50%;background:radial-gradient(circle,rgba(35,205,182,.20),rgba(45,117,214,.12) 48%,transparent 72%);filter:blur(18px);z-index:0}.aurion-core.aurion-logo-hover img{position:relative;z-index:1;filter:drop-shadow(0 12px 20px rgba(0,0,0,.25))}
 
 /* Responsive layout hardening across landing, catalog, forms, dashboard and dialogs. */
@@ -105,7 +112,7 @@ img{max-width:100%}
 @media(max-width:650px){
  .container,.footer{width:calc(100% - 36px)}
  .topbar{height:64px;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));gap:8px}
- .brand{gap:4px;flex-shrink:0}.brand-mark{width:29px;height:29px}.brand-wordmark{width:46px}
+ .brand{gap:6px;flex-shrink:0}.brand-mark{width:36px;height:36px}.brand-wordmark{width:58px}
  .nav-actions{gap:var(--btn-gap)}
  .mobile-menu{display:grid}
  .mobile-nav{z-index:40;padding-top:max(86px,calc(env(safe-area-inset-top) + 70px));padding-bottom:env(safe-area-inset-bottom)}
@@ -175,7 +182,7 @@ img{max-width:100%}
 @media(max-width:400px){
  .container,.footer{width:calc(100% - 28px)}
  .topbar{padding-left:10px;padding-right:10px}
- .brand-wordmark{width:42px}.brand-mark{width:27px;height:27px}
+ .brand-wordmark{width:52px}.brand-mark{width:33px;height:33px}
  .theme-toggle{width:33px;height:33px}.mobile-menu{width:33px;height:33px} .account-button{width:33px;height:33px} .account-button .account-icon{display:grid;place-items:center;width:17px;height:17px} .account-button .account-icon svg{width:17px;height:17px;display:block} .account-button.is-signed-in{color:var(--blue);border-color:rgba(106,169,255,.4);background:rgba(106,169,255,.09)}
  .hero{padding-top:38px}.hero-actions .button{align-items:center}
  .hero-art{height:250px}.hero-logo{width:170px;height:170px}.hero-orbit{width:min(225px,54%,50vw)}
@@ -187,7 +194,7 @@ img{max-width:100%}
  .footer-links{column-gap:12px}
 }
 @media(max-width:350px){
- .brand-wordmark{width:40px}
+ .brand-wordmark{width:48px}
  .nav-actions{gap:var(--btn-gap)}
  .trust-track span{font-size:9px}
  .process{grid-template-columns:1fr 1fr}
@@ -211,9 +218,9 @@ img{max-width:100%}
    beside a 33px emblem it read as a smudge rather than a name. It is sized to
    sit at roughly a third of the emblem's height, which is where a wordmark
    belongs next to a mark. */
-.topbar .brand-wordmark{width:clamp(74px,6.2vw,88px);height:auto}
-@media(max-width:650px){.topbar .brand-wordmark{width:72px}}
-@media(max-width:400px){.topbar .brand-wordmark{width:64px}}
+.topbar .brand-wordmark{width:clamp(60px,5.6vw,72px);height:auto}
+@media(max-width:650px){.topbar .brand-wordmark{width:58px}}
+@media(max-width:400px){.topbar .brand-wordmark{width:52px}}
 .hero-logo{animation:none!important;transform-style:preserve-3d}
 .aurion-core.aurion-logo-hover{transform-style:preserve-3d}
 @media(hover:hover) and (pointer:fine){
@@ -251,6 +258,31 @@ img{max-width:100%}
 /* Persian locale: maintain the original glass treatment while applying native RTL flow. */
 @font-face{font-family:"Vazirmatn";src:url("/fonts/Vazirmatn-Variable.woff2") format("woff2");font-style:normal;font-weight:100 900;font-display:swap}
 html[lang="fa"],html[lang="fa"] body,html[lang="fa"] body *{font-family:"Vazirmatn",Tahoma,"Segoe UI",Arial,sans-serif!important}
+/* Controls whose whole label is Latin ("EN", "AURION", "GitHub", a slug) were
+   being set in the Persian face, whose Latin glyphs are narrow and carry a
+   slightly different weight from the rest of the page - so the language
+   switch read as a foreign label wedged into the header rather than one of its
+   buttons. Vazirmatn does carry A-Z, so this is a shaping and weight
+   difference, not a missing-glyph fallback, which is why it never showed as a
+   broken box only as "wrong".
+
+   The selector is scoped to the Latin-only controls, and the !important is
+   needed because the rule above is !important too and matches every element.
+   Persian text anywhere else keeps Vazirmatn. */
+/* The toggle carries the name of the language it switches *to*: in Persian
+   mode it reads "EN", in English mode "فارسی". Only the first is Latin, so the
+   switch is scoped by the page language - which is exactly when the label is
+   Latin - rather than applied to the button unconditionally. */
+html[lang="fa"] .language-toggle,
+html[lang="fa"] .language-btn,
+html[lang="fa"] .preview-bar-slug,
+html[lang="fa"] code,
+html[lang="fa"] .mono {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system,
+               BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif !important;
+  font-feature-settings: "tnum" 1;
+  letter-spacing: .02em;
+}
 html[lang="fa"] body{line-height:1.75}
 html[lang="fa"] .nav-links{margin-left:0;margin-right:42px}
 html[lang="fa"] .nav-links a,html[lang="fa"] .footer-links a{letter-spacing:0}
@@ -266,7 +298,10 @@ html[lang="fa"] .chat-launcher{right:auto;left:max(25px,env(safe-area-inset-left
 html[lang="fa"] .chat-panel{right:auto;left:max(24px,env(safe-area-inset-left))}
 html[lang="fa"] .chat-msg.user{align-self:flex-start}
 html[lang="fa"] .chat-msg:not(.user){align-self:flex-end}
-.language-toggle{white-space:nowrap;min-width:48px}
+/* Fixed width: the two labels are "EN" and "فارسی", and letting the button
+   resize between them made the whole header shift by ~14px every time the
+   language changed. 62px fits the longer one at every supported size. */
+.language-toggle{white-space:nowrap;min-width:62px;padding-inline:10px;line-height:1}
 .language-toggle:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 @media(max-width:820px){html[lang="fa"] .nav-links{margin-right:0}}
 @media(max-width:650px){html[lang="fa"] .chat-launcher{left:max(15px,env(safe-area-inset-left));right:auto}html[lang="fa"] .chat-panel{left:12px;right:auto}}
@@ -650,12 +685,13 @@ html[lang="fa"] .category-card .arrow-link{left:17px;bottom:16px}
 html[data-brand] #brand-mark {
   background: #f3f7fd;
   border: 1px solid rgba(30, 74, 130, .16);
-  /* 26px of mark + 3px padding + 1px border must fit the box: at a fixed 33px
-     with border-box sizing the plate clipped the mark on two sides. */
-  width: 34px;
-  height: 34px;
+  /* The plate is the AXIASOFT mark's box plus its 3px padding and 1px border,
+     so it tracks the mark size above (42px) and keeps clipping it by neither
+     side. Product artwork is inset inside the plate. */
+  width: 42px;
+  height: 42px;
   padding: 3px;
-  border-radius: 9px;
+  border-radius: 10px;
   flex: none;
 }
 html[data-brand] #brand-mark img { width: 100%; height: 100%; object-fit: contain; }
@@ -1362,3 +1398,75 @@ body.preview-open .topbar { visibility: hidden; }
 .picker-option.is-on{color:var(--text);font-weight:650}
 .picker-option .icon{width:14px;height:14px;color:var(--blue);flex:none}
 .modal .picker{max-width:100%}
+
+/* ------------------------------------------------------- low-power devices -- */
+/* Set by app.js (applyPerformanceMode) from core count, memory, Save-Data or a
+   stored ?perf= choice. The glass is what costs: a `backdrop-filter` re-blurs
+   everything behind its element on every scroll frame, and this page stacks
+   several of them plus two 90px-blurred ambient fields and a canvas.
+
+   Everything here is a downgrade of an effect, never a layout change, so the
+   page keeps its shape and its contrast - the panels become opaque instead of
+   frosted. `!important` is used sparingly and only to beat later, more
+   specific rules that would otherwise re-enable a blur on hover. */
+
+html[data-perf="low"] .topbar,
+html[data-perf="low"] .card,
+html[data-perf="low"] .button-quiet,
+html[data-perf="low"] .orbit-tag,
+html[data-perf="low"] .modal-overlay,
+html[data-perf="low"] .chat-panel,
+html[data-perf="low"] .mobile-nav,
+html[data-perf="low"] .preview-bar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Without a blur the translucent surface shows the page through it and text
+   contrast collapses, so the glass surfaces become solid. */
+html[data-perf="low"] .topbar { background: var(--bg2); }
+html[data-perf="low"] .card,
+html[data-perf="low"] .button-quiet,
+html[data-perf="low"] .orbit-tag { background: var(--bg2); }
+
+/* The two ambient fields are fixed-position 90px blurs across the whole
+   viewport: the single most expensive paint on the page. */
+html[data-perf="low"] .ambient { display: none; }
+
+/* Decorative blurs inside cards (the glow behind a category icon, the halo
+   under the CTA band) are pure cost on a weak GPU. */
+html[data-perf="low"] .category-card:after,
+html[data-perf="low"] .feature-panel:before,
+html[data-perf="low"] .cta-band:after,
+html[data-perf="low"] .aurion-core.aurion-logo-hover::before { display: none; }
+
+/* The pointer-following light is a full-card repaint per frame. */
+html[data-perf="low"] .mouse-light::before { display: none !important; }
+
+/* Shadows are cheap to draw but expensive to composite over a blurred
+   background that no longer exists; a lighter one reads the same. */
+html[data-perf="low"] .card { box-shadow: 0 10px 26px rgba(0, 0, 0, .22); }
+
+/* The canvas aurora and the spotlight are switched off in effects.js; this is
+   the belt-and-braces half in case the script runs after a canvas was made. */
+html[data-perf="low"] #fx-canvas { display: none !important; }
+
+/* ------------------------------------------------------------ AURION card -- */
+/* AURION is a page, not a catalog row, so its card borrows the product-card
+   shape and gives the cover the brand's teal instead of a generated gradient.
+   Same box, same hover, so the tab does not look bolted on. */
+.aurion-product-card .aurion-cover {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(120% 130% at 50% 0%, rgba(35, 205, 182, .18), rgba(15, 24, 40, .9) 62%);
+}
+.aurion-cover .cover-mark {
+  font-size: 74px;
+  color: #3fd6bd;
+  filter: drop-shadow(0 0 26px rgba(35, 205, 182, .45));
+  display: grid;
+  place-items: center;
+}
+.aurion-cover .cover-mark .icon,
+.aurion-cover .cover-mark svg { width: 74px; height: 74px; }
+html[data-perf="low"] .aurion-cover .cover-mark { filter: none; }

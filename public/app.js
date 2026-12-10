@@ -40,6 +40,22 @@ function safePreview(u){const v=String(u||'').trim();return /^https:\/\/[^\s<>"'
    in its temporal dead zone. */
 let activeBrand = null;
 const BRAND_STORAGE = 'axia-brand';
+/* ------------------------------------------------------- the assistant flag
+   The assistant is switched off for now, on purpose and in one place. Setting
+   XIONA_ENABLED to true brings it back exactly as it was: the launcher, the
+   panel, the on-demand loader and the knowledge snapshot all read this flag.
+
+   It is off rather than deleted. Hiding the button alone would not have been
+   enough - the launcher's pointerenter handler starts the 66 KB download, and
+   teachXiona() still built the index on every render for a panel nobody could
+   open. Both are gated here.
+
+   Declared at the top of the file on purpose: applyChrome() reads it, and
+   applyChrome runs from the boot sequence before the middle of this file is
+   reached. A `const` further down is hoisted but uninitialised, so reading it
+   there threw "Cannot access 'XIONA_ENABLED' before initialization" and the
+   page came up with the launcher still visible. */
+const XIONA_ENABLED = false;
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));/* Icons come from public/icons.js, which every page loads before this file.
    The fallback keeps a template literal safe if it ever does not. */
 const ICON=(n,c)=>typeof AXIA_ICON==='function'?AXIA_ICON(n,c):'';
@@ -226,6 +242,56 @@ function paintThemeIcon(){
     btn.setAttribute('aria-label',label);btn.setAttribute('title',label);
   }
 }
+/* ------------------------------------------------------- low-power devices
+   Frosted panels are the most expensive thing on this page. Every
+   `backdrop-filter` makes the browser re-blur everything behind the element,
+   and the page carries a sticky header, a stack of cards and a modal overlay
+   that all do it. On a phone with 2GB of RAM and four cores that is the
+   difference between scrolling smoothly and scrolling in steps.
+
+   The signals are read once, before first paint, and written to the root as
+   `data-perf="low"`; the stylesheet then drops the blurs, the large ambient
+   gradients and the canvas layer. Nothing is removed from the markup, so a
+   device that does not report any of these - most desktops, and Safari, which
+   reports none of `deviceMemory` - keeps the full glass effect.
+
+   A visitor can override either way with ?perf=low or ?perf=high, which is
+   stored, because the detection is a guess and the person holding the phone
+   is not. */
+const PERF_KEY='axia-perf';
+function detectLowPower(){
+  try{
+    const asked=new URLSearchParams(location.search).get('perf');
+    if(asked==='low'||asked==='high'){localStorage.setItem(PERF_KEY,asked);return asked==='low'}
+    const stored=localStorage.getItem(PERF_KEY);
+    if(stored==='low'||stored==='high')return stored==='low';
+  }catch(e){/* private mode: fall through to the detection */}
+  /* `??` rather than a truthiness test: 0 cores is a possible report and it
+     means "very slow", not "unknown". */
+  const cores=navigator.hardwareConcurrency ?? 0;
+  const memory=navigator.deviceMemory ?? 0;
+  const saveData=!!(navigator.connection && navigator.connection.saveData);
+  /* Save-Data is the visitor saying so outright, and is trusted alone. */
+  if(saveData)return true;
+  /* Everything else is circumstantial, so it has to agree with itself before
+     the glass is taken away. A single core count is not evidence: a browser
+     that caps `hardwareConcurrency` for privacy (Firefox does, to 2 in some
+     configurations) would otherwise be permanently downgraded, and so would
+     every headless test runner. Two weak signals, or one at the floor, is a
+     different story. */
+  let weak=0;
+  if(cores && cores<=2)weak++;
+  if(memory && memory<=2)weak++;
+  if(cores && cores<=1)return true;      // one core is unambiguous
+  return weak>=2;
+}
+function applyPerformanceMode(){
+  const low=detectLowPower();
+  const root=document.documentElement;
+  root.dataset.perf=low?'low':'high';
+  return low;
+}
+applyPerformanceMode();
 function themeInit(){let t=localStorage.getItem('axia-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.dataset.theme=t;paintThemeIcon()}
 /* The administrator can choose what a first-time visitor sees. A visitor's own
    saved choice always wins - this only decides the default. */
@@ -299,6 +365,20 @@ function trustMarquee(){
    not split up at all, and the tab row disappears rather than showing tabs that
    would filter to nothing. Four was the old hardcoded shape, so the card grid
    still looks right with none, two or four. */
+/* AURION joins the tab row as a category of its own.
+   It is a product concept like any other, but it has a page with plans, a FAQ
+   and its own framing, so it never carried a row in the grid - opening the
+   catalog gave no sign that AURION existed at all. It gets a tab now; the tab
+   shows the AURION card, and the card opens the product the same way any
+   other card does. `AURION_TAB` is not a real category id, so it cannot
+   collide with one an operator defines.
+
+   Declared here rather than beside catalog(), which reads it: a `const` in the
+   module scope is hoisted but stays uninitialised until its own line runs, so
+   rendering the catalog before that line threw
+   "Cannot access 'AURION_TAB' before initialization" and the products page
+   came out blank. */
+const AURION_TAB = 'aurion';
 function siteCategories(){
  const list = Array.isArray(site.categories) ? site.categories : [];
  return list.filter(c=>c&&c.id&&c.name).map(c=>({
@@ -405,13 +485,35 @@ function productArt(p){
   return `<div class="product-cover is-default"><img class="cover-emblem" src="${esc(assetUrl('brand/axiasoft-original.webp'))}" alt="AXIASOFT logo" loading="lazy" decoding="async" onerror="this.closest('.product-cover').classList.add('cover-failed')"><span class="cover-label">AXIA / ${esc(p.category)}</span></div>`}/* The whole card opens the product. Actions inside it (Details, Preview,
    Request) keep their own behaviour because the handler ignores clicks that
    land on a control. */
+/* AURION has a page rather than a catalog row, so its tab needs a card that
+   is built to look and behave like the others. `data-aurion-card` is what the
+   click handler and the keyboard handler look for. */
+function aurionCard(){
+  return `<article class="card product-card tilt-hover mouse-light aurion-product-card" data-aurion-card tabindex="0" role="link" aria-label="AURION">`
+    + `<div class="product-cover aurion-cover"><span class="cover-mark">${ICON('layers')}</span></div>`
+    + `<div class="product-info"><div class="product-top"><span class="badge">Showcase</span><span class="badge badge-live"><span class="dot"></span> Concept</span></div>`
+    + `<h3>AURION</h3><p>A focused companion software concept for working with trading robots through the MetaTrader environment.</p>`
+    + `<div class="product-actions"><a class="button button-quiet" href="#/aurion">Details</a><a class="button button-outline" href="#/aurion/plans">Plans</a><button class="button button-primary" data-aurion-open>Open${ICON('arrow','dir-icon')}</button></div></div></article>`;
+}
 function card(p){return `<article class="card product-card tilt-hover mouse-light" data-open-product="${esc(p.slug)}" tabindex="0" role="link" aria-label="${esc(p.title)}">${productArt(p)}<div class="product-info"><div class="product-top"><span class="badge">${esc(categoryLabel(p.category))}</span><span class="badge badge-live"><span class="dot"></span> ${p.status==='available'?'Available':'Showcase'}</span></div><h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p>${visible('show_prices')?`<div class="product-price">${esc(p.price_label)}</div>`:''}<div class="product-actions"><a class="button button-quiet" href="#/products/${esc(p.slug)}">Details</a><button class="button button-outline" data-preview="${esc(p.slug)}">Preview</button><button class="button button-primary" data-order="${p.id}">Request${ICON('arrow','dir-icon')}</button></div></div></article>`}
-function catalog(){const brand=currentBrand();const cats=siteCategories();let rows=products.filter(p=>!isAurion(p)&&(productFilter==='All'||p.category===productFilter)&&(!brand||brandMatches(brand,p)));/* The tab row prints one tab per category the operator published, then the
+function catalog(){const brand=currentBrand();const cats=siteCategories();/* Read at render time: `products` and `site` are filled after load, and a
+   value captured at module scope would be the empty array from before it. */
+const aurionProducts=products.filter(p=>isAurion(p));
+const hasAurion=visible('show_aurion');
+/* Choosing the AURION tab narrows the grid to AURION rather than adding it
+   to everything: a tab that filters is a filter, and mixing one showcase
+   concept into a list of buildable products would make the grid lie about
+   what can be ordered. */
+let rows=productFilter===AURION_TAB
+  ? aurionProducts.filter(p=>!brand||brandMatches(brand,p))
+  : products.filter(p=>!isAurion(p)&&(productFilter==='All'||p.category===productFilter)&&(!brand||brandMatches(brand,p)));
+if(productFilter===AURION_TAB&&!rows.length&&hasAurion)rows=null;/* The tab row prints one tab per category the operator published, then the
    "All" reset. With no categories there is nothing to filter by, so the row is
    dropped instead of showing a lone "All" button. A tab whose category holds no
    published product is filtered out too: a tab that opens an empty grid is
    worse than no tab. */
-const shownCats=cats.filter(c=>products.some(p=>p.category===c.id&&!isAurion(p)));const tabsHtml=shownCats.length?`<div class="tabs"><button data-filter="All" class="tab ${productFilter==='All'?'active':''}">All</button>${shownCats.map(c=>`<button data-filter="${esc(c.id)}" class="tab ${productFilter===c.id?'active':''}">${esc(c.label)}</button>`).join('')}</div>`:'';return `<div class="container"><section class="page-head"><div class="eyebrow">The AXIASOFT catalog</div><h1>Made to move you <span class="gradient">forward.</span></h1><p>Explore our product concepts and development starting points. Every engagement can be shaped to fit your goals.</p></section>${brandStrip()}${tabsHtml}<div class="product-grid">${rows.map(card).join('')}</div>${rows.length?'':'<div class="empty-state catalog-empty">No products published yet. New products are added from the admin console, each with its own GitHub preview link.</div>'}<section class="section-sm"><div class="card cta-band"><div><h2>Need something more specific?</h2><p>Tell us about the custom product you have in mind.</p></div><a class="button button-primary" href="#/contact">Discuss your project${ICON('arrow','dir-icon')}</a></div></section></div>`}
+const shownCats=cats.filter(c=>products.some(p=>p.category===c.id&&!isAurion(p)));const aurionTabHtml=hasAurion?`<button data-filter="${AURION_TAB}" class="tab ${productFilter===AURION_TAB?'active':''}">AURION</button>`:'';
+const tabsHtml=(shownCats.length||hasAurion)?`<div class="tabs"><button data-filter="All" class="tab ${productFilter==='All'?'active':''}">All</button>${shownCats.map(c=>`<button data-filter="${esc(c.id)}" class="tab ${productFilter===c.id?'active':''}">${esc(c.label)}</button>`).join('')}${aurionTabHtml}</div>`:'';return `<div class="container"><section class="page-head"><div class="eyebrow">The AXIASOFT catalog</div><h1>Made to move you <span class="gradient">forward.</span></h1><p>Explore our product concepts and development starting points. Every engagement can be shaped to fit your goals.</p></section>${brandStrip()}${tabsHtml}<div class="product-grid">${rows===null?aurionCard():rows.map(card).join('')}</div>${(rows===null?1:rows.length)?'':'<div class="empty-state catalog-empty">No products published yet. New products are added from the admin console, each with its own GitHub preview link.</div>'}<section class="section-sm"><div class="card cta-band"><div><h2>Need something more specific?</h2><p>Tell us about the custom product you have in mind.</p></div><a class="button button-primary" href="#/contact">Discuss your project${ICON('arrow','dir-icon')}</a></div></section></div>`}
 function detail(p){return `<div class="container"><div style="padding-top:34px"><a class="back-link" href="#/products">${ICON('back','dir-icon')} Back to products</a></div><div class="product-detail"><div class="card detail-visual">${productArt(p)}</div><div class="detail-copy"><div class="eyebrow">AXIA PRODUCT</div><h1>${esc(p.title)}</h1><p>${esc(p.description)}</p><div class="detail-meta"><span class="badge">Responsive by design</span><span class="badge">Custom scope</span></div><h3>What it can include</h3><div class="detail-features">${p.features.map(f=>`<div><span class="check">${ICON('check')}</span>${esc(f)}</div>`).join('')}</div><h3>Technology direction</h3><div class="detail-meta">${p.technologies.map(t=>`<span class="badge">${esc(t)}</span>`).join('')}</div>${visible('show_prices')?`<div class="price-box"><div><small>Indicative starting point</small><strong>${esc(p.price_label)}</strong></div><span class="badge">Scope confirmed together</span></div>`:''}${isAurion(p)?`<a class="button button-primary button-block" href="#/aurion">View AURION showcase${ICON('arrow','dir-icon')}</a>`:`<button class="button button-primary button-block" data-order="${p.id}">Request this product${ICON('arrow','dir-icon')}</button>`}<p style="font-size:9px;color:var(--faint);margin-top:12px">No payment is taken here. Scope and any quotation are confirmed before work begins.</p></div></div>${safePreview(p.github_url)?`<div class="card" style="padding:24px;margin-bottom:70px"><div class="eyebrow">Live preview</div><h3 style="font-weight:550">See it on GitHub</h3><p class="preview-disclaimer">This product is presented by its own repository. The link opens in a new tab.</p><a class="button button-primary" href="${esc(safePreview(p.github_url))}" target="_blank" rel="noopener noreferrer">Open preview${ICON('arrow','dir-icon')}</a><p style="font-size:9px;color:var(--faint);margin-top:12px;word-break:break-all">${esc(p.github_url)}</p></div>`:`<div class="card" style="padding:24px;margin-bottom:70px"><div class="eyebrow">See the direction</div><h3 style="font-weight:550">Concept preview</h3><p class="preview-disclaimer">Demonstration content only—not a live customer website or functioning application.</p><div class="preview-frame"><div class="preview-toolbar"><i class="preview-dot"></i><i class="preview-dot" style="background:#ffc457"></i><i class="preview-dot" style="background:#51c99e"></i><span style="margin-left:12px">AXIASOFT concept · ${esc(p.slug)}</span></div><div class="preview-body"><div style="font-size:10px;letter-spacing:.12em;color:#337ada">PRODUCT CONCEPT</div><h2>${esc(p.title)}<br><span style="color:#377cd8">designed around you.</span></h2><p>${esc(p.summary)} This is a demonstration of visual direction only.</p><button style="background:#286fcd;color:white;border:0;padding:12px 18px;border-radius:7px">Discover more</button></div></div></div>`}</div>`}
 function aurionWorkflowCards(){return `<div class="category-grid"><article class="card category-card tilt-hover mouse-light workflow-card"><div class="category-icon">${ICON('terminal')}</div><h3>MetaTrader environment</h3><p>AURION is presented as a concept for the MetaTrader ecosystem. No broker connection or live integration is enabled.</p></article><article class="card category-card tilt-hover mouse-light workflow-card"><div class="category-icon">${ICON('user')}</div><h3>Operator-led</h3><p>Product direction focuses on clarity, deliberate setup and keeping the operator in control.</p></article><article class="card category-card tilt-hover mouse-light workflow-card"><div class="category-icon">${ICON('shield')}</div><h3>Risk-aware</h3><p>Trading involves risk. This symbolic showcase does not execute trades and is not financial advice.</p></article></div>`}
 /* The four showcase durations, in one place. The AURION page shows them as a
@@ -907,8 +1009,12 @@ function applyChrome(){
   applyBrand();
   const cta = $('.nav-cta');
   if (cta) cta.hidden = !visible('show_contact');
+  /* Two independent reasons to hide the launcher: the operator switched the
+     assistant off in settings, or it is switched off in code. This line runs
+     after the flag check above and used to undo it - `hidden = !visible(...)`
+     with the setting on wrote `false` straight back over the hidden element. */
   const chat = $('#chat-launcher');
-  if (chat) chat.hidden = !visible('show_assistant');
+  if (chat) chat.hidden = !XIONA_ENABLED || !visible('show_assistant');
 
   const footNote = $('.footer-top>p');
   if (footNote && site.footer_note) footNote.textContent = site.footer_note;
@@ -1019,9 +1125,19 @@ if(e.target.closest('#brand-link')&&currentBrand()){
   activeBrand=null;
   applyBrand();
   if(location.hash&&location.hash!=='#/')location.hash='#/';
-  return}const previewBtn=e.target.closest('[data-preview]');if(previewBtn){e.preventDefault();openPreview(previewBtn.dataset.preview);return}let btn=e.target.closest('[data-order]');if(btn)orderModal(btn.dataset.order);if(e.target.closest('[data-open-auth]'))openAuth();if(e.target.closest('[data-aurion-presentation]'))toast('AURION is a symbolic showcase; purchasing is not enabled.');const cardEl=e.target.closest('[data-open-product]');if(cardEl&&!e.target.closest('a,button,[data-order]')){location.hash='#/products/'+cardEl.dataset.openProduct}});
+  return}const previewBtn=e.target.closest('[data-preview]');if(previewBtn){e.preventDefault();openPreview(previewBtn.dataset.preview);return}let btn=e.target.closest('[data-order]');if(btn)orderModal(btn.dataset.order);if(e.target.closest('[data-open-auth]'))openAuth();if(e.target.closest('[data-aurion-presentation]'))toast('AURION is a symbolic showcase; purchasing is not enabled.');/* A card is a door to the product itself, not to a description of it.
+   Clicking the body of a product card used to navigate to /products/<slug>,
+   a page of text about the product. What the visitor came for is the thing:
+   the cover, the live site, the concept page. So the body of the card opens
+   that preview full-screen, and the "Details" button inside it stays the way
+   to the written page. Anything inside the card that is itself a control -
+   a link, a button, the order form - keeps its own behaviour. */
+const aurionCardEl=e.target.closest('[data-aurion-card]');if(aurionCardEl&&!e.target.closest('a,button')){location.hash='#/aurion';return}
+const aurionOpen=e.target.closest('[data-aurion-open]');if(aurionOpen){e.preventDefault();location.hash='#/aurion';return}
+const cardEl=e.target.closest('[data-open-product]');if(cardEl&&!e.target.closest('a,button,[data-order]')){openPreview(cardEl.dataset.openProduct)}});
 /* Keyboard parity: a card is focusable and responds to Enter/Space. */
-document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const cardEl=e.target.closest&&e.target.closest('[data-open-product]');if(!cardEl||e.target.closest('a,button'))return;e.preventDefault();location.hash='#/products/'+cardEl.dataset.openProduct});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const cardEl=e.target.closest&&e.target.closest('[data-open-product]');if(!cardEl||e.target.closest('a,button'))return;e.preventDefault();openPreview(cardEl.dataset.openProduct)});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const a=e.target.closest&&e.target.closest('[data-aurion-card]');if(!a||e.target.closest('a,button'))return;e.preventDefault();location.hash='#/aurion'});
 /* Xiona — the assistant behind the launcher.
 
    It is self-contained: public/xiona.js builds a searchable knowledge base in
@@ -1032,7 +1148,17 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;c
    The knowledge grows as the site grows: every render teaches Xiona the page
    the visitor is looking at, and the snapshot carries the catalog and the
    articles. Nothing here reads orders, accounts or payments. */
-const launcher=$('#chat-launcher');if(launcher)launcher.onclick=toggleChat;
+/* Hidden, not deleted. Removing the element took `#chat-launcher` out of the
+   page, which left one name meaning different things depending on a feature
+   flag. A hidden element is not focusable, not announced and not clickable,
+   which is all "removed" needs to mean - and switching the feature back on is
+   then one word, with no markup to restore. `hidden` is set here and again in
+   applyChrome(), because applyChrome rewrites it from the site settings. */
+if(!XIONA_ENABLED){
+  $$('#chat-launcher, .chat-panel').forEach(el=>{el.hidden=true;el.setAttribute('aria-hidden','true');el.tabIndex=-1});
+}
+const launcher=XIONA_ENABLED?$('#chat-launcher'):null;
+if(launcher)launcher.onclick=toggleChat;
 /* Start fetching the assistant when a pointer or a finger reaches for it rather
    than when the click lands: the panel still opens on the click, and the script
    is usually already parsed by then. Nothing downloads for a visitor who only
@@ -1155,6 +1281,7 @@ function wantXiona(){
    no-JavaScript and crawler case, but with data-src instead of src, so the
    browser does not fetch or parse it until somebody asks. */
 function loadXiona(){
+  if(!XIONA_ENABLED)return Promise.resolve();   // see XIONA_ENABLED above
   if(window.Xiona)return Promise.resolve();
   if(xionaRequest)return xionaRequest;
   const tag=document.querySelector('script[data-xiona]');
@@ -1461,6 +1588,10 @@ const TILT_SELECTORS = [
   '.cta-band', '.contact-card', '.feature-panel', '.workflow-card',
   '.detail-visual', '.brand-pick', '.plan-table-wrap', '.faq',
   '.button:not(.button-small)', '.contact-product',
+  /* The blog's cards are the same object as a product card, so they get the
+     same treatment; before this the blog had the glass but none of the
+     pointer response, which is most of why it felt like a different site. */
+  '.blog-card', '.blog-article',
 ];
 function applyTiltClasses(root){
   if(!root)return;
@@ -1482,15 +1613,25 @@ function applyTiltClasses(root){
    fetch), so hanging this off one call site would miss most of the site. A
    MutationObserver on #app costs one callback per render — not per frame — and
    covers every path including the ones added after this was written. */
+/* Where the pointer effects attach. On the storefront that is #app, which is
+   replaced on every route. On the blog it is <main>, which the server
+   rendered once and never replaces - but its cards still deserve the same
+   response, so the root is whichever of the two exists. */
+function pointerRoot(){ return app || document.querySelector('main.blog-main'); }
 function startTiltWatcher(){
-  if(!app)return;   /* the blog has no storefront to watch */
-  applyTiltClasses(app);
+  const root=pointerRoot();
+  if(!root)return;
+  applyTiltClasses(root);
   if(startTiltWatcher.done)return;
   startTiltWatcher.done=true;
-  new MutationObserver(()=>applyTiltClasses(app)).observe(app,{childList:true,subtree:true});
+  new MutationObserver(()=>applyTiltClasses(pointerRoot()||root)).observe(root,{childList:true,subtree:true});
 }
 function initPointerEffects(){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ /* The blog's cards live under <main>, not #app. Resolving the root here means
+    the twelve listeners below do not each need to know which page this is. */
+ const surface = pointerRoot();
+ if(!surface)return;
  /* Two input models, one element class.
 
     Mouse: the tilt follows the pointer anywhere inside the element, and
@@ -1516,9 +1657,34 @@ function initPointerEffects(){
    return 16;
  };
 
+ /* How big is too big to tilt.
+    A card that is 340px wide tips convincingly; the same rotation applied to a
+    full-width CTA band or a tall plan table is not a card being handled, it is
+    the page leaning - the whole layout shifts against itself and the effect
+    reads as a rendering glitch. The limits are on the element's own box, so
+    they hold at every breakpoint and for containers added later.
+
+    620px wide covers a two-up card at 1440px and everything smaller; 320px
+    tall covers a product card with its cover and one of the taller panels.
+    Anything past either is left flat - it keeps its hover border and shadow,
+    which is the part that reads as feedback. */
+ const TILT_MAX_W=620;
+ const TILT_MAX_H=320;
+
  function tiltTo(el,clientX,clientY){
    const r=el.getBoundingClientRect();
    if(!r.width||!r.height)return;
+   /* Logos are exempt: they are small, and the tilt is the point of them. */
+   const isLogo=el.classList.contains('hero-logo')||el.classList.contains('aurion-logo-hover');
+   if(!isLogo&&(r.width>TILT_MAX_W||r.height>TILT_MAX_H)){
+     /* Still light the panel, just do not tip it. */
+     if(el.classList.contains('mouse-light')){
+       el.classList.add('is-lit');
+       el.style.setProperty('--light-x',((clientX-r.left)/r.width*100).toFixed(1)+'%');
+       el.style.setProperty('--light-y',((clientY-r.top)/r.height*100).toFixed(1)+'%');
+     }
+     return;
+   }
    const k=strength(el);
    const nx=(clientX-r.left)/r.width-.5, ny=(clientY-r.top)/r.height-.5;
    el.classList.add('is-tilting');
@@ -1537,10 +1703,10 @@ function initPointerEffects(){
  }
 
  if(fine){
-   app.addEventListener('pointerover',e=>{
+   surface.addEventListener('pointerover',e=>{
      if(e.pointerType==='touch')return;
      const el=e.target.closest('.tilt-hover');
-     if(!el||!app.contains(el))return;
+     if(!el||!surface.contains(el))return;
      let frame=0,pending=null;
      if(!el.dataset.tiltBound){
        el.dataset.tiltBound='1';
@@ -1562,7 +1728,7 @@ function initPointerEffects(){
    let active=null;
    const start=e=>{
      const el=e.target.closest('.tilt-hover');
-     if(!el||!app.contains(el))return;
+     if(!el||!surface.contains(el))return;
      active=el;
      tiltTo(el,e.clientX,e.clientY);
    };
@@ -1573,10 +1739,10 @@ function initPointerEffects(){
      tiltTo(active,e.clientX,e.clientY);
    };
    const end=()=>{if(active){reset(active);active=null}};
-   app.addEventListener('pointerdown',start,{passive:true});
-   app.addEventListener('pointermove',move,{passive:true});
-   app.addEventListener('pointerup',end,{passive:true});
-   app.addEventListener('pointercancel',end,{passive:true});
+   surface.addEventListener('pointerdown',start,{passive:true});
+   surface.addEventListener('pointermove',move,{passive:true});
+   surface.addEventListener('pointerup',end,{passive:true});
+   surface.addEventListener('pointercancel',end,{passive:true});
    // `scroll` does not bubble, so a listener on #app would never fire. The
    // window captures it from the scrolling element instead. A finger that
    // scrolls the page has stopped pressing the card, so the tilt is released.
@@ -1586,7 +1752,10 @@ function initPointerEffects(){
 /* Both of these are about the storefront's cards and the tilt they carry. The
    blog has no cards, and reaching for them on a page that has none throws
    before the header is ever drawn. */
-if(app){initPointerEffects();startTiltWatcher();}
+/* Both of these are about the cards on the page and the tilt they carry. The
+   storefront has #app, the blog has <main>; whichever is present is the root,
+   and a page with neither skips them. */
+if(pointerRoot()){initPointerEffects();startTiltWatcher();}
 
 /* -------------------------------------------------------------------------
    Product brands

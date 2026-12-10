@@ -7,6 +7,17 @@ import { fileURLToPath } from 'url';
 const D = process.env.STATIC_DIST || fileURLToPath(new URL('../../dist/', import.meta.url));
 const read = (p) => fs.readFileSync(D + p, 'utf8');
 const out = [];
+/* The assistant is switched off in app.js (XIONA_ENABLED = false), so there is
+   no panel to open and nothing for this suite to drive. Skipping is the honest
+   outcome: reporting a pass would claim the assistant works, and failing would
+   blame the code for a deliberate configuration. Turning XIONA_ENABLED back on
+   makes this suite run again with no edit here. */
+const appSource = read('app.js');
+if (/const XIONA_ENABLED = false/.test(appSource)) {
+  console.log('SKIP  the assistant is disabled (XIONA_ENABLED = false in app.js)');
+  process.exit(0);
+}
+
 const ck = (n, ok, x = '') => out.push(`${ok ? 'PASS' : 'FAIL'}  ${n}${x ? '  (' + x + ')' : ''}`);
 
 const settingsSrc = read('data/settings.js');
