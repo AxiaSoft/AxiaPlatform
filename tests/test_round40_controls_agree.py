@@ -104,9 +104,21 @@ class TheLanguageSwitchChangesTheLanguage(unittest.TestCase):
         self.assertIn("'otherLangUrl': other_lang_url", blog)
 
     def test_the_switch_button_says_the_same_thing_on_both_pages(self):
-        """It read "EN" on the storefront and "English" on the blog."""
+        """It read "EN" on the storefront and "English" on the blog.
+
+        The label is now a two-letter code for the language the button
+        switches to - "EN" while the page is Persian, "FA" while it is
+        English - so the two states are the same shape and the same width. It
+        used to be "EN" one way and the full Persian word «فارسی» the other,
+        which meant the button changed size on every switch and named the two
+        languages by two different conventions.
+        """
         self.assertNotIn("'English'}</button>", APP)
-        self.assertIn("'فارسی' : 'EN'", APP)
+        self.assertIn("otherLang === 'fa' ? 'FA' : 'EN'", APP)
+        # The header is not the only place the label is written: setLanguage()
+        # rewrites the existing button when the language changes, and it has to
+        # agree or the label springs back to the old one after a switch.
+        self.assertIn("faMode?'EN':'FA'", I18N)
 
 
 class TheDialogsAreInOneLanguage(unittest.TestCase):

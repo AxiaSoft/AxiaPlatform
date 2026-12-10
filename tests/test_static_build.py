@@ -1186,10 +1186,25 @@ class BrandCatalogTests(unittest.TestCase):
         # A phone gets one row of four tiles, not one column of four cards: the
         # cards turn vertical so the logos can sit side by side and be compared
         # at a glance.
+        #
+        # Four across is asserted as a property of the grid, not as the literal
+        # `repeat(4, ...)`. The row is `auto-fit` so that an operator who adds a
+        # fifth or sixth brand gets a centred second row instead of a stretched
+        # one - which means the number four is now carried by the tile width,
+        # and a test that looks for the digit would fail on a layout that still
+        # puts exactly four on a phone. What has to hold is that the floor of
+        # the track is at most a quarter of the row.
         phone = styles[styles.index('@media (max-width: 640px) {'):]
         phone = phone[:phone.index('\n}')]
-        self.assertIn('.brand-picker-row { grid-template-columns: repeat(4', phone,
-                      'the phone layout is not a single row of four')
+        row = re.search(r'\.brand-picker-row \{([^}]*)\}', phone)
+        self.assertIsNotNone(row, 'the phone block no longer sizes the brand row')
+        tracks = row.group(1)
+        self.assertIn('auto-fit', tracks,
+                      'a pinned column count cannot stay centred as brands are added')
+        floor = re.search(r'minmax\(\s*min\(\s*([\d.]+)px\s*,\s*([\d.]+)%\s*\)', tracks)
+        self.assertIsNotNone(floor, f'no tile floor to measure in {tracks!r}')
+        self.assertLessEqual(float(floor.group(2)), 25.0,
+                             'four tiles must still fit across a phone')
         self.assertIn('flex-direction: column', phone,
                       'the tiles must stack logo-over-name at this width')
         self.assertIn('.brand-pick-copy small { display: none; }', phone)

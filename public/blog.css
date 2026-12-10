@@ -69,10 +69,49 @@ html[data-perf="low"] .blog-card { backdrop-filter: none; -webkit-backdrop-filte
    below is the small amount of glue that needs to know it is in the app rather
    than in the server-rendered document. */
 .blog-head h1 { max-width: 15ch; }
-/* Inside #app the article is inside .container already; the server-rendered
-   page centres it against .blog-main. Both end up at the same measure. */
-#app .blog-article, #app .blog-crumbs, #app .blog-back { max-width: var(--blog-measure, 68ch); }
+/* The article fills the frame.
+
+   A 68ch measure is right for a page whose only purpose is reading, and wrong
+   for a tab of this site: every other route - the catalog, the contact page,
+   the AURION plans - runs the full 1120px container, so opening a post put a
+   narrow column of text in the middle of a wide, empty page. The visible seam
+   was the header rule: `.blog-article-head` has a `border-bottom`, and inside a
+   centred 571px column that line stopped a few hundred pixels short of each
+   edge, which reads as an unfinished box rather than a section divider.
+
+   So the frame is the container's full width and the *prose* is what gets the
+   measure. Headers, the rule, tags and the back link all span the frame, which
+   is what makes it look like the rest of the site; the paragraphs inside
+   `.blog-prose` are capped and start-aligned, so the line length is still
+   readable. The server-rendered /blog/ pages keep their centred measure - they
+   are standalone reading pages, and nothing about them changed. */
+#app .blog-article,
+#app .blog-crumbs,
+#app .blog-back { max-width: none; margin-inline: 0; }
+#app .blog-article { padding-top: 22px; }
 #app .blog-crumbs { padding-top: 34px; }
+/* The reading text keeps its measure and sits at the start edge of the frame,
+   which is where a reader's eye starts. Centring it would put the text in the
+   middle of a wide column of nothing, which is the thing this change is
+   undoing. The measure is what separates "a full-width page" from "a paragraph
+   140 characters long", and the two are not in conflict: the frame is the
+   container, the sentence is still 68 characters.
+
+   The lede gets a slightly wider cap than the body because it is one deck of
+   large text setting the scene, not a run of paragraphs - at 16px it would
+   still be unreadable at the container's 1120px. */
+#app .blog-prose,
+#app .blog-lede {
+  max-width: var(--blog-measure, 68ch);
+  margin-inline: 0;
+}
+#app .blog-lede { max-width: 78ch; }
+#app .blog-prose > * { max-width: 100%; }
+/* A cover image and a table are the two pieces that legitimately want the full
+   frame: squeezing a screenshot or a comparison table into 68ch defeats the
+   reason it was put in the post. */
+#app .blog-cover { max-width: 100%; }
+#app .blog-prose table { max-width: 100%; }
 #app .blog-cta { display: none; }
 .blog-empty {
   border: 1px dashed var(--line); border-radius: var(--radius); padding: 54px 26px;
