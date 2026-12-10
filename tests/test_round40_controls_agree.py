@@ -60,9 +60,19 @@ class TheMenuAndTheHeaderAgree(unittest.TestCase):
         header = APP[APP.index('function headerHTML('):APP.index('function mountHeader(')]
         self.assertIn('window.AXIA_NAV', header)
 
-    def test_the_blog_destination_keeps_the_deploy_base(self):
-        # /blog/ is a real directory; a raw one 404s under a sub-path.
-        self.assertIn("assetUrl('blog/'", APP)
+    def test_the_blog_destination_is_one_the_router_answers(self):
+        """Every entry in the drawer must resolve to a route that exists.
+
+        The blog used to be the exception: a real directory, so its href had
+        to be built with the deploy base. Round 48 made it a route like the
+        rest, and a route is spelled '#/blog' - which cannot 404 under a
+        sub-path because it never leaves the page that served it. What this
+        guards is that the header and the drawer still agree about where
+        every destination lives, whichever form each one takes.
+        """
+        self.assertIn("window.AXIA_NAV", APP)
+        self.assertIn("'#/'+key", APP,
+                      'nav destinations that are not in the header spec are routes')
 
 
 class TheLanguageSwitchChangesTheLanguage(unittest.TestCase):

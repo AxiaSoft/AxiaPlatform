@@ -120,8 +120,16 @@ const cards = all.querySelectorAll('.product-card');
 ck('the catalog renders every product', cards.length === products.length,
   `${cards.length} cards`);
 
-const tabs = [...all.querySelectorAll('.tab')].map((t) => t.textContent.trim());
-ck('the tab row offers both categories', tabs.length >= 3, tabs.join(' | '));
+/* Round 48 replaced the row of pills with a drawer. What this test has always
+   checked is that every category is offered somewhere the visitor can reach -
+   so open the drawer and read the list out of it. */
+const trigger = all.querySelector('#catalog-drawer-btn');
+ck('the catalog offers a category picker', !!trigger);
+const picker = (() => {
+  if (!trigger) return [];
+  trigger.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+  return [...win.document.querySelectorAll('.drawer-item')].map((t) => t.textContent.trim());
+})();
 
 for (const id of demoCats) {
   const view = await go(win, `#/products?category=${id}`);

@@ -1005,11 +1005,20 @@ class MobileMenuTests(unittest.TestCase):
                       'the drawer is not rendering the shared list')
 
     def test_the_drawer_reaches_the_blog(self):
-        # The blog is a real directory, not a hash route, so it is the one entry
-        # that must carry the deploy base.
+        """The phone menu must be able to open the blog, on any deployment.
+
+        It used to reach it by building the directory path with the deploy
+        base, because /blog/ was a real directory. Round 48 made the blog a
+        route, so the entry now comes out of window.AXIA_NAV - which is filled
+        with whatever spelling this page uses - or falls back to '#/blog',
+        which cannot drop a sub-path because it never leaves the document.
+        Either way the drawer must not build the href itself.
+        """
         menu = self._menu()
-        self.assertIn("assetUrl('blog/'", menu,
-                      'a raw /blog/ drops the deployment sub-path')
+        self.assertIn('window.AXIA_NAV', menu,
+                      'the drawer is building hrefs instead of asking the header')
+        self.assertNotIn("assetUrl('blog/')", menu,
+                         'the drawer should not be spelling the blog path itself')
 
     def test_the_drawer_and_the_top_bar_agree_on_the_order(self):
         """One list, asked twice.

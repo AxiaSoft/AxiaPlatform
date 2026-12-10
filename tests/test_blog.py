@@ -209,11 +209,19 @@ class BlogPostResolutionTests(unittest.TestCase):
         self.assertIn('if(/^(?:https?:)?\\/\\//i.test(raw))return raw;', self.admin_js[start:end])
         self.assertIn("if(base!=='/'&&raw.startsWith(base))return raw;", self.admin_js[start:end])
 
-    def test_the_storefronts_blog_link_uses_the_base_too(self):
-        # The mobile menu had the same raw href, so on Pages the blog was
-        # unreachable from a phone for the same reason.
+    def test_the_storefronts_blog_link_goes_where_the_blog_is(self):
+        """The blog is a route of the storefront now, not a directory.
+
+        Round 48 turned #/blog into a rendered route so pressing the header
+        link would stop reloading the document. What this test has always
+        guarded is that the link is not a raw href that 404s on Pages - and a
+        plain '#/blog' never can, because it stays on whichever page served it.
+        The server-rendered /blog/ directory still exists for crawlers and for
+        old links; this is about what the storefront's own header points at.
+        """
         self.assertNotIn('<a href="/blog/">Blog</a>', self.app_js)
-        self.assertIn("assetUrl('blog/')", self.app_js)
+        self.assertIn('<a href="#/blog">Blog</a>',
+                      (ROOT / 'public' / 'index.html').read_text(encoding='utf-8'))
 
     def test_a_draft_is_not_served(self):
         start = self.app_py.index('def serve_blog(self, path):')

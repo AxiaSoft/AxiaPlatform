@@ -908,6 +908,55 @@ body.preview-open .topbar { visibility: hidden; }
 }
 .preview-blocked a { color: var(--blue); }
 
+/* ---- the catalog's category drawer -------------------------------------
+   The categories used to be a row of pills between the page title and the
+   grid. That works for three categories and stops working at five: the row
+   wraps, and it sits in the one place on the page where the visitor is trying
+   to reach the products. The row is a single button now, and it opens this.
+
+   A drawer from the inline-start edge, which is the right edge in Persian and
+   the left in English - `inset-inline-start` and the same transform do both
+   without a second rule. It is a dialog, so it carries the modal overlay's
+   weight: the page behind it dims, does not scroll, and comes back exactly
+   where it was. */
+.catalog-bar{margin:4px 0 26px}
+.catalog-drawer-btn{display:inline-flex;align-items:center;gap:10px;padding:11px 15px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--text);font-size:12px;cursor:pointer;backdrop-filter:blur(18px);transition:border-color .2s,background .2s}
+.catalog-drawer-btn:hover{border-color:rgba(100,163,255,.42);background:var(--surface2)}
+.catalog-drawer-btn .drawer-icon{width:16px;height:16px;color:var(--blue);flex:none}
+.catalog-drawer-label{font-weight:600}
+/* The current category rides on the button, so "which filter am I looking at"
+   is answerable without opening anything. */
+.catalog-drawer-current{padding:3px 9px;border-radius:99px;background:var(--blueglow);color:var(--blue);font-size:10.5px;font-weight:650;max-width:16ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.catalog-drawer-btn .drawer-caret{width:14px;height:14px;color:var(--faint);transform:rotate(90deg);flex:none}
+html[dir="rtl"] .catalog-drawer-btn .drawer-caret{transform:rotate(-90deg)}
+
+.drawer-layer{position:fixed;inset:0;z-index:70;display:flex}
+html[dir="rtl"] .drawer-layer{flex-direction:row-reverse}
+.drawer-backdrop{position:absolute;inset:0;background:rgba(2,7,15,.66);backdrop-filter:blur(6px);opacity:0;transition:opacity .24s ease}
+.drawer-layer.is-open .drawer-backdrop{opacity:1}
+/* The panel starts off the inline-start edge and slides in. `translate` on the
+   panel and `opacity` on the backdrop are the only animated properties, so the
+   open is a compositor job rather than a layout one. */
+.drawer{position:relative;width:min(390px,92vw);height:100%;display:flex;flex-direction:column;gap:0;padding:22px 20px max(24px,env(safe-area-inset-bottom));background:var(--bg2);border-inline-end:1px solid var(--line);box-shadow:0 40px 90px rgba(0,0,0,.5);overflow:hidden;transform:translateX(-100%);transition:transform .28s cubic-bezier(.2,.72,.24,1)}
+html[dir="rtl"] .drawer{transform:translateX(100%)}
+.drawer-layer.is-open .drawer{transform:translateX(0)}
+.drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex:none}
+.drawer-head h2{font-size:20px;font-weight:600;letter-spacing:-.02em;margin:7px 0 0}
+.drawer-note{margin:12px 0 18px;font-size:11.5px;line-height:1.75;color:var(--muted);flex:none}
+/* The list is the scroll region. A site with eight categories on a phone gives
+   a panel taller than the screen; the head and the close button must stay put
+   while the list moves under them. */
+.drawer-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:7px;scrollbar-width:thin;scrollbar-color:rgba(120,165,225,.4) transparent;padding-inline-end:2px}
+.drawer-item{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;flex:none;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font-size:13px;text-align:start;cursor:pointer;transition:border-color .18s,background .18s,transform .18s}
+.drawer-item:hover,.drawer-item:focus-visible{border-color:rgba(100,163,255,.45);background:var(--surface2);outline:none}
+.drawer-item.is-active{border-color:rgba(82,150,255,.5);background:var(--blueglow)}
+.drawer-item-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drawer-item-count{flex:none;min-width:26px;text-align:center;padding:2px 8px;border-radius:99px;background:var(--surface3);color:var(--muted);font-size:10.5px;font-variant-numeric:tabular-nums}
+.drawer-item.is-active .drawer-item-count{background:rgba(82,150,255,.18);color:var(--blue)}
+body.drawer-open{overflow:hidden}
+@media(max-width:650px){.drawer{width:min(340px,94vw)}.catalog-drawer-btn{width:100%;justify-content:space-between}.catalog-drawer-label{flex:1;text-align:start}}
+@media(prefers-reduced-motion:reduce){.drawer{transition:none}.drawer-backdrop{transition:none}}
+
 /* Under prefers-reduced-motion the belt must not move at all — a scrolling
    line is exactly the kind of thing the setting exists to stop. The track keeps
    its single row and the strip becomes readable at a glance instead. */
