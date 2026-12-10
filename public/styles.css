@@ -993,7 +993,44 @@ body.preview-open .topbar { visibility: hidden; }
 .contact-product:hover{border-color:rgba(100,163,255,.42);transform:translateY(-1px)}
 .contact-product span{font-size:12px;font-weight:600}
 .contact-product small{font-size:10px;color:var(--muted);line-height:1.55}
-@media(max-width:900px){.contact-grid{grid-template-columns:1fr}.contact-aside{order:2}}
+/* The "If you already know what you need" card lists every product, and a
+   dozen request buttons made the contact page taller than the catalog it was
+   meant to replace. It scrolls inside itself now: the card keeps the height of
+   the form beside it and the page keeps its shape, whatever the catalog grows
+   to.
+
+   The cap is on the card, not on the list, so the heading and the explanation
+   stay put and only the buttons move. The list is a tab stop only when it
+   overflows (app.js decides, `data-scrollable`), because a focusable box that
+   does not move is a dead stop in the tab order; the hint is the same message
+   for people who never see a scrollbar. It is aria-hidden on purpose: the
+   list's own focusability and scrollability already announce it to a screen
+   reader, and two announcements for one fact is noise. data-no-tilt on the
+   card keeps a 3D tilt off a box whose contents are being scrolled - the
+   panel would tip under the pointer while the page inside it stayed still. */
+.contact-card-scroll{display:flex;flex-direction:column;max-height:min(66vh,470px);min-height:0;overflow:hidden}
+.contact-card-scroll .contact-products{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(120,165,225,.4) transparent;margin-top:14px;padding-inline-end:6px;border-radius:9px}
+.contact-card-scroll .contact-products::-webkit-scrollbar{width:8px}
+.contact-card-scroll .contact-products::-webkit-scrollbar-track{background:transparent}
+.contact-card-scroll .contact-products::-webkit-scrollbar-thumb{background:rgba(120,165,225,.34);border-radius:99px;border:2px solid transparent;background-clip:content-box}
+.contact-card-scroll .contact-products::-webkit-scrollbar-thumb:hover{background-color:rgba(130,180,245,.6);background-clip:content-box}
+.contact-card-scroll .contact-products:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+/* Only the region scrolls, so its children must not shrink to fit: without
+   flex:none a dozen buttons would compress into a sliver each and there would
+   be nothing to scroll. */
+.contact-card-scroll>h3,.contact-card-scroll>p,.contact-card-scroll .contact-scroll-hint{flex:none}
+.contact-card-scroll .contact-product{flex:none}
+/* The hint is the scrollbar for people who cannot see one: touch devices draw
+   no persistent bar and overlay scrollbars only appear while scrolling, so the
+   list would look complete. app.js sets data-scrollable from the real
+   scrollHeight and hides the line again when everything fits. */
+/* Written as .contact-card .contact-scroll-hint on purpose: the card sets
+   `.contact-card p{margin:0;font-size:11.5px}` at a higher specificity, so a
+   bare class here would lose on margin and size and the hint would sit flush
+   against the last button. */
+.contact-card .contact-scroll-hint{display:none;margin:11px 0 0;font-size:10px;line-height:1.6;color:var(--muted)}
+.contact-card-scroll[data-scrollable="true"] .contact-scroll-hint{display:block}
+@media(max-width:900px){.contact-grid{grid-template-columns:1fr}.contact-aside{order:2}.contact-card-scroll{max-height:min(54vh,380px)}}
 @media(max-width:650px){.contact-form{padding:22px 19px}.contact-card{padding:18px 19px}}
 
 /* ---- AURION plan landing ------------------------------------------------
