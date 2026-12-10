@@ -64,6 +64,18 @@ STATIC_OMIT = {'static-config.js'}
 # to the PNG it had been told to avoid.
 REFERENCE_RE = re.compile(r'(?<![\w:/.\\])(href|src|action|content)="(/[^/"][^"]*)"')
 SRCSET_RE = re.compile(r'(?<![\w:/.\\])(srcset)="([^"]*)"')
+# The web app manifest addresses the same things in JSON, so the same rule has
+# to reach it: `"src": "/brand/icon.png"` and `"start_url": "/"` are a favicon
+# and a home screen entry, and on a sub-path deploy they have to carry the base
+# like every href does. The HTML rule above cannot see them - it expects an `=`
+# with no space in front of the quote, which is how an attribute is written and
+# how JSON is not. Left unhandled, an installed app pointed its icon and its
+# start page at the origin root and 404ed.
+JSON_PATH_RE = re.compile(r'("(?:src|start_url|scope)"\s*:\s*")(/[^/"][^"]*)"')
+# The `.ico` fallback. A browser asks for /favicon.ico when a page names no
+# icon, and it is also what a link-preview crawler reads; it is a root path
+# written in the markup like any other, so it needs no separate rule - it is
+# listed here only because that is where a reader will look for it.
 # `url(/fonts/...)` inside CSS (and inline styles) points at the origin root, so it
 # also has to follow the Pages base path. Without this the @font-face 404s and the
 # Persian text renders in a wider fallback font.
@@ -199,6 +211,23 @@ def rewrite_references(text: str, base: str) -> str:
         return f'{attr}="{", ".join(candidates)}"'
 
     text = SRCSET_RE.sub(replace_srcset, text)
+
+    def replace_json_path(match: re.Match) -> str:
+        lead, target = match.group(1), match.group(2)
+        if target.startswith(base):
+            return match.group(0)
+        return f'{lead}{base}{target.lstrip("/")}"'
+
+    text = JSON_PATH_RE.sub(replace_json_path, text)
+
+    # `start_url` and `scope` are usually a bare "/", which the rule above
+    # deliberately skips (it needs a second character to be sure it is not
+    # matching a protocol-relative "//"). A manifest that says "/" pins the
+    # installed app to the origin root, so on a project page it opens the
+    # wrong site.
+    if '"start_url": "/"' in text or '"scope": "/"' in text:
+        text = text.replace('"start_url": "/"', f'"start_url": "{base}"')
+        text = text.replace('"scope": "/"', f'"scope": "{base}"')
 
     def replace_url(match: re.Match) -> str:
         lead, target = match.group(1), match.group(2)

@@ -1,0 +1,24 @@
+{
+  "name": "AXIASOFT — Building What's Next",
+  "short_name": "AXIASOFT",
+  "description": "AXIASOFT builds thoughtful websites, mobile applications and custom software for what comes next.",
+  "start_url": "/AxiaPlatform/",
+  "scope": "/AxiaPlatform/",
+  "display": "standalone",
+  "background_color": "#080d18",
+  "theme_color": "#080d18",
+  "icons": [
+    {
+      "src": "/AxiaPlatform/favicons/axiasoft-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/AxiaPlatform/favicons/axiasoft-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
