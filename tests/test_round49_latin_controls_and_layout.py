@@ -87,8 +87,17 @@ class TheLatinControlsHaveAFont(unittest.TestCase):
         self.assertIn('"Inter"', CSS[i:i + 700])
 
     def test_the_markup_marks_it(self):
-        self.assertIn('data-aurion', APP)
-        self.assertIn('data-aurion', INDEX)
+        """Round 52: AURION left the header, so the header marker is gone.
+
+        `data-aurion` existed so a stylesheet could target the one Latin word
+        in a Persian menu. The entry now lives only in the products catalog,
+        which is where the word is a product name and not a nav label.
+        """
+        self.assertNotIn('data-aurion', INDEX,
+                         'AURION must not be in the static header any more')
+        self.assertNotIn('href="#/aurion"', INDEX)
+        # The product itself is still reachable, from the catalog.
+        self.assertIn("'/aurion'", APP)
 
 
 class TheLanguageSwitchIsAPairOfCodes(unittest.TestCase):
