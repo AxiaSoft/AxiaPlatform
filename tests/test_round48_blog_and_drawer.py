@@ -91,8 +91,18 @@ class TheBlogIsARoute(unittest.TestCase):
         self.assertNotIn("classList.add('blog-body')", APP)
 
     def test_a_post_sets_the_document_title(self):
-        self.assertIn('document.title=`${a.title}', fn('blogRoute'),
-                      'a shared or bookmarked article should still be named')
+        """The tab is the site's name, in the page's language (round 52).
+
+        It used to be the headline with the brand appended, which on twelve
+        open tabs read as twelve different titles whose only shared part - the
+        brand - was the part a narrow tab cuts off first. The headline is on
+        the page where it can be read in full; the tab names the site.
+        """
+        body = fn('blogRoute')
+        self.assertEqual(body.count('setSiteTitle'), 2,
+                         'both the post and the index must set the tab name')
+        self.assertNotIn('document.title=`${a.title}', body)
+        self.assertNotIn('${a.title} · ', APP)
 
     def test_a_slow_post_does_not_overwrite_the_next_page(self):
         # The route awaits a fetch; a visitor who presses Back while it is in

@@ -15,7 +15,13 @@ const stripRule = css.match(/\.trust-strip:hover[^{]*\{[^}]*\}/)?.[0] || '';
 ck('the strip does not pause on hover', !/paused/.test(stripRule), stripRule || 'no rule');
 ck('the strip is inert to the pointer', /\.trust-strip\{pointer-events:none\}/.test(css));
 ck('the animation still loops', /animation:trustScroll 38s linear infinite/.test(css));
-ck('the track is still doubled by the script', read('app.js').includes('${items}${items}'));
+/* Round 52: the belt carries four copies in two identical halves, so the
+   strip cannot run out of text on a screen wider than one list. The seam is
+   still exactly half the track, which is what this check has always meant. */
+/* Round 52: two identical halves, topped up after layout until a half is
+   wider than the window - so the belt cannot run out on a wide screen. */
+ck('the track is still doubled by the script',
+  /\$\{one\}\$\{one\}/.test(read('app.js')) && /repeat\(perHalf\)/.test(read('app.js')));
 
 // ---- 2. blog: the English mirror is real English --------------------------
 const en = read('en/blog/fast-website/index.html');

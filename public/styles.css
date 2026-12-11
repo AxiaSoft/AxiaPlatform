@@ -25,6 +25,13 @@ main{position:relative;flex:1 0 auto}
    copy to come into view from the left. */
 .trust-strip{overflow:hidden;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px 0;color:var(--faint);font-size:10px;text-transform:uppercase;letter-spacing:.13em;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
 .trust-track{display:flex;width:max-content;animation:trustScroll 38s linear infinite;will-change:transform}
+/* The belt's halves are identical, so 38s is 38s per half whatever the screen
+   width - but the *speed* is not: a wider monitor shows the same animation
+   crawling slower, because the same duration covers more pixels. Setting the
+   duration from the rendered width keeps the text moving at a readable rate
+   on a laptop and on an ultrawide, which is the difference between a ticker
+   and something that looks stuck. */
+.trust-track{animation-duration:var(--trust-duration,38s)}
 .trust-strip:hover .trust-track,.trust-strip:focus-within .trust-track{animation-play-state:running}
 /* The strip is decoration, not a control: nothing inside it is focusable, so a
    click that lands on the moving text does not have to stop it, and the belt is
@@ -60,7 +67,7 @@ html[dir="rtl"] .trust-track{animation-name:trustScrollRtl}
 .chat-cites a:hover{color:var(--text);border-bottom-color:var(--text)}
 .chat-disclaimer{font-size:8px;padding:0 14px 10px;color:var(--faint)}.footer{width:min(1120px,89vw);margin:0 auto;padding:28px 0 20px;border-top:1px solid var(--line)}.footer-top{display:flex;align-items:center;gap:24px}.footer-top>p{font-size:10px;color:var(--muted);margin-right:auto}.footer-links{display:flex;gap:18px}.footer-links a{font-size:10px}.footer-bottom{border-top:1px solid var(--line);margin-top:25px;padding-top:17px;display:flex;justify-content:space-between;color:var(--faint);font-size:9px}.blue{color:var(--blue)}.policy-copy{max-width:760px;color:var(--muted);font-size:13px;line-height:1.9}.policy-copy h2{font-size:18px;color:var(--text);margin-top:28px;font-weight:550}.policy-copy ul{padding-left:22px}.policy-copy li{margin:8px 0}.mobile-nav{display:none}
 @media(max-width:900px){.nav-links{margin-left:0;gap:18px}.hero{grid-template-columns:1.1fr .9fr;gap:10px}.hero-art{transform:scale(.88)}.process{grid-template-columns:repeat(3,1fr);row-gap:20px}.product-grid{grid-template-columns:repeat(2,1fr)}.stat-grid{grid-template-columns:repeat(2,1fr)}.package-grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:650px){.topbar{height:66px;padding:0 5vw}.nav-links{display:none}.mobile-menu{display:grid}.nav-cta{display:none}.nav-actions{gap:var(--btn-gap)}.hero{padding:54px 0 52px;grid-template-columns:1fr;min-height:unset}.hero-copy{order:0}.hero-art{height:280px;transform:scale(.82);margin-top:-10px}.headline{font-size:46px}.hero-copy .subhead{font-size:14px}.hero-note{margin-top:27px}.trust-strip{padding:18px 0}.section{padding:65px 0}.section-heading{align-items:start;flex-direction:column}.section-heading p{font-size:12px}.category-grid{grid-template-columns:1fr}.category-card{min-height:175px}.two-col{grid-template-columns:1fr;gap:25px}.feature-panel{min-height:230px}.feature-list{grid-template-columns:1fr 1fr}.process{grid-template-columns:repeat(2,1fr)}.cta-band{padding:24px;align-items:start;flex-direction:column}.product-grid{grid-template-columns:1fr}.product-cover{height:195px}.page-head{padding:47px 0 23px}.page-head h1{font-size:39px}.product-detail{grid-template-columns:1fr;gap:28px;padding-top:10px}.detail-visual{position:relative;top:0;height:265px}.detail-visual .cover-mark{font-size:70px}.detail-copy h1{font-size:35px}.aurion-hero{grid-template-columns:1fr;padding:45px 0 30px}.aurion-logo{height:235px;order:-1}.aurion-core{width:165px;height:165px;font-size:55px}.aurion-orbit{width:240px;height:105px}.aurion-orbit.two{width:220px;height:95px}.package-grid{gap:9px}.package{padding:16px 10px}.package .package-duration{font-size:19px}.footer-top{flex-wrap:wrap;gap:13px}.footer-top>p{width:100%;order:3}.footer-links{gap:11px;flex-wrap:wrap}.footer-bottom{gap:12px;flex-direction:column}.dashboard-head{align-items:start;flex-direction:column;gap:15px}.stat-grid{gap:8px}.stat-card{padding:14px}.stat-card strong{font-size:22px}.dash-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.modal{padding:21px}.chat-launcher{right:15px;bottom:15px;width:52px;height:52px}.chat-launcher.is-open{padding:0 17px 0 13px}.chat-panel{right:12px;bottom:75px}.order-card{align-items:start;flex-direction:column}.mobile-nav{display:flex;position:fixed;inset:0;z-index:19;flex-direction:column;padding:100px 9vw 30px;background:var(--bg);gap:0}.mobile-nav a{font-size:23px;padding:17px 0;border-bottom:1px solid var(--line)}.mobile-nav.open{display:flex}.mobile-nav .close-mobile{position:absolute;top:20px;right:6vw}.detail-features{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.topbar{height:66px;padding:0 5vw}.nav-links{display:none}.mobile-menu{display:grid}.nav-cta{display:none}.nav-actions{gap:var(--btn-gap)}.hero{padding:54px 0 52px;grid-template-columns:1fr;min-height:unset}.hero-copy{order:0}.hero-art{height:280px;transform:scale(.82);margin-top:-10px}.headline{font-size:46px}.hero-copy .subhead{font-size:14px}.hero-note{margin-top:27px}.trust-strip{padding:18px 0}.section{padding:65px 0}.section-heading{align-items:start;flex-direction:column}.section-heading p{font-size:12px}.category-grid{grid-template-columns:1fr}.category-card{min-height:175px}.two-col{grid-template-columns:1fr;gap:25px}.feature-panel{min-height:230px}.feature-list{grid-template-columns:1fr 1fr}.process{grid-template-columns:repeat(2,1fr)}.cta-band{padding:24px;align-items:start;flex-direction:column}.product-grid{grid-template-columns:1fr}.product-cover{height:195px}.page-head{padding:47px 0 23px}.page-head h1{font-size:39px}.product-detail{grid-template-columns:1fr;gap:28px;padding-top:10px}.detail-visual{position:relative;top:0;height:265px}.detail-visual .cover-mark{font-size:70px}.detail-copy h1{font-size:35px}.aurion-hero{grid-template-columns:1fr;padding:45px 0 30px}.aurion-logo{height:235px;order:-1}.aurion-core{width:165px;height:165px;font-size:55px}.aurion-orbit{width:240px;height:105px}.aurion-orbit.two{width:220px;height:95px}.package-grid{gap:9px}.package{padding:16px 10px}.package .package-duration{font-size:19px}.footer-top{flex-wrap:wrap;gap:13px}.footer-top>p{width:100%;order:3}.footer-links{gap:11px;flex-wrap:wrap}.footer-bottom{gap:12px;flex-direction:column}.dashboard-head{align-items:start;flex-direction:column;gap:15px}.stat-grid{gap:8px}.stat-card{padding:14px}.stat-card strong{font-size:22px}.dash-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.modal{padding:21px}.chat-launcher{right:15px;bottom:15px;width:52px;height:52px}.chat-launcher.is-open{padding:0 17px 0 13px}.chat-panel{right:12px;bottom:75px}.order-card{align-items:start;flex-direction:column}.detail-features{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 /* Keep the supplied AXIASOFT assets in the original visual system. */
@@ -115,7 +122,6 @@ img{max-width:100%}
  .brand{gap:6px;flex-shrink:0}.brand-mark{width:36px;height:36px}.brand-wordmark{width:58px}
  .nav-actions{gap:var(--btn-gap)}
  .mobile-menu{display:grid}
- .mobile-nav{z-index:40;padding-top:max(86px,calc(env(safe-area-inset-top) + 70px));padding-bottom:env(safe-area-inset-bottom)}
  .hero{padding:44px 0 46px;gap:8px;grid-template-columns:1fr}
  .hero-copy .headline{font-size:clamp(36px,10vw,48px);line-height:1.08}
  .hero-copy .subhead{font-size:14px;line-height:1.7}
@@ -183,7 +189,7 @@ img{max-width:100%}
  .container,.footer{width:calc(100% - 28px)}
  .topbar{padding-left:10px;padding-right:10px}
  .brand-wordmark{width:52px}.brand-mark{width:33px;height:33px}
- .theme-toggle{width:33px;height:33px}.mobile-menu{width:33px;height:33px} .account-button{width:33px;height:33px} .account-button .account-icon{display:grid;place-items:center;width:17px;height:17px} .account-button .account-icon svg{width:17px;height:17px;display:block} .account-button.is-signed-in{color:var(--blue);border-color:rgba(106,169,255,.4);background:rgba(106,169,255,.09)}
+ .theme-toggle{width:44px;height:25px}.mobile-menu{width:33px;height:33px} .account-button{width:33px;height:33px} .account-button .account-icon{display:grid;place-items:center;width:17px;height:17px} .account-button .account-icon svg{width:17px;height:17px;display:block} .account-button.is-signed-in{color:var(--blue);border-color:rgba(106,169,255,.4);background:rgba(106,169,255,.09)}
  .hero{padding-top:38px}.hero-actions .button{align-items:center}
  .hero-art{height:250px}.hero-logo{width:170px;height:170px}.hero-orbit{width:min(225px,54%,50vw)}
  .orbit-tag{max-width:120px;font-size:8px;padding:7px 8px}.orbit-tag b{font-size:9px}
@@ -199,19 +205,55 @@ img{max-width:100%}
  .trust-track span{font-size:9px}
  .process{grid-template-columns:1fr 1fr}
 }
-@media(max-width:820px){.mobile-nav{z-index:40}}
 @media(max-width:650px){.modal{max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px)}.chat-panel{height:min(470px,calc(100vh - 100px));height:min(470px,calc(100dvh - 100px))}}
-/* The menu must render on tablets as well as phones; it is inserted only after the menu button is pressed. */
+/* The phone menu, as a floating panel rather than a second page.
+
+   It used to be `inset: 0` - the menu *was* the screen, revealed by a circle
+   that expanded from the button until it covered everything. The effect was
+   the point, and the cost was that the page you were reading vanished: a menu
+   is a list of four or five places, and taking the whole viewport to show them
+   threw away the context that made the choice meaningful.
+
+   It is a card now. It sits under the header, inset from the edges, as tall as
+   its contents and no taller, with the list behind it still visible and
+   dimmed. The rows are icon + label + caret instead of bare words, which is
+   what lets the type come down from 26px to 15px and the whole thing fit in a
+   phone's thumb reach. */
 @media(max-width:820px){
- .mobile-nav{display:flex!important;position:fixed;inset:0;z-index:60;flex-direction:column;align-items:stretch;gap:0;padding:max(96px,calc(env(safe-area-inset-top) + 76px)) max(28px,8vw) max(28px,env(safe-area-inset-bottom));background:var(--bg);overflow-y:auto}
- .mobile-nav a{display:block;padding:18px 0;border-bottom:1px solid var(--line);font-size:clamp(20px,4vw,26px);color:var(--text)}
- .mobile-nav .close-mobile{position:absolute;top:max(18px,env(safe-area-inset-top));right:max(20px,env(safe-area-inset-right));z-index:1;width:44px;height:44px}
+ .mobile-nav{display:flex!important;position:fixed;z-index:60;flex-direction:column;align-items:stretch;gap:0;
+   inset-block-start:calc(max(var(--topbar-h,66px),calc(env(safe-area-inset-top) + 56px)) + 10px);
+   inset-inline:12px;max-width:420px;margin-inline:auto;
+   max-height:min(70vh,520px);overflow-y:auto;overscroll-behavior:contain;
+   padding:10px;gap:2px;
+   background:var(--bg2);border:1px solid var(--line);border-radius:18px;
+   box-shadow:0 26px 60px rgba(0,0,0,.5);
+   animation:mobileNavIn .2s cubic-bezier(.2,.72,.24,1) both}
+ /* The scrim that makes the page behind recede is a pseudo-element on the
+    nav itself, because the menu is the only thing inserted into <body> on
+    press. It is positioned fixed, so it stays put while the panel's own list
+    scrolls; `inset: -100vh -100vw` and a huge negative z-index keep it behind
+    the panel and over the page.
+    pointer-events are off on it: the backdrop is visual, and a tap outside is
+    handled by the page's own listener rather than by a hit target that would
+    swallow the first tap. */
+ .mobile-nav:before{content:"";position:fixed;inset:0;z-index:-1;background:rgba(4,8,16,.55);backdrop-filter:blur(3px);animation:mobileScrimIn .2s ease both}
+ @keyframes mobileScrimIn{from{opacity:0}to{opacity:1}}
+ .mobile-nav-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 4px 8px}
+ .mobile-nav-title{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);font-weight:600}
+ .mobile-nav a{display:flex;align-items:center;gap:12px;padding:11px 10px;border-radius:12px;
+   font-size:15px;font-weight:520;color:var(--text);text-decoration:none;transition:background .15s,color .15s}
+ .mobile-nav a:active,.mobile-nav a:hover{background:var(--surface2)}
+ .mobile-nav-icon{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;
+   background:var(--surface2);border:1px solid var(--line);color:var(--blue)}
+ .mobile-nav-icon svg{width:15px;height:15px}
+ .mobile-nav-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .mobile-nav-caret{flex:none;color:var(--faint);display:grid;place-items:center}
+ .mobile-nav-caret svg{width:15px;height:15px}
+ html[dir="rtl"] .mobile-nav-caret{transform:scaleX(-1)}
+ .mobile-nav .close-mobile{flex:none;width:32px;height:32px;border-radius:9px}
 }
-@media(max-width:820px){
- .mobile-nav{clip-path:circle(0 at var(--menu-x,50%) var(--menu-y,50%));transition:clip-path .44s cubic-bezier(.22,.75,.22,1)!important;will-change:clip-path}
- .mobile-nav.is-open{clip-path:circle(var(--menu-radius,150vmax) at var(--menu-x,50%) var(--menu-y,50%))}
-}
-@media(prefers-reduced-motion:reduce){.mobile-nav{transition:none!important;clip-path:none!important;will-change:auto!important}}
+@keyframes mobileNavIn{from{opacity:0;transform:translateY(-10px) scale(.98)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.mobile-nav,.mobile-nav:before{animation:none!important}}
 
 /* Requested pointer effects: selected marks/cards get real pointer-driven 3D tilt and a local light spot. */
 /* The wordmark is 4.74:1, so a width in the 40s renders it about 10px tall —
@@ -342,7 +384,6 @@ html[lang="fa"] .data-table{text-align:right}
 html[lang="fa"] .field input,html[lang="fa"] .field textarea,html[lang="fa"] .field select,html[lang="fa"] .chat-form input{direction:rtl;text-align:right}
 html[lang="fa"] input[type="email"],html[lang="fa"] input[type="url"],html[lang="fa"] input[type="tel"]{direction:ltr;text-align:left}
 html[lang="fa"] .preview-toolbar{direction:ltr}
-html[lang="fa"] .mobile-nav .close-mobile{right:auto;left:max(20px,env(safe-area-inset-left))}
 html[lang="fa"] .chat-launcher{right:auto;left:max(25px,env(safe-area-inset-left))}
 html[lang="fa"] .chat-panel{right:auto;left:max(24px,env(safe-area-inset-left))}
 html[lang="fa"] .chat-msg.user{align-self:flex-start}
@@ -1045,6 +1086,51 @@ html[dir="rtl"] .drawer-layer{flex-direction:row-reverse}
 .drawer{position:relative;width:min(390px,92vw);height:100%;display:flex;flex-direction:column;gap:0;padding:22px 20px max(24px,env(safe-area-inset-bottom));background:var(--bg2);border-inline-end:1px solid var(--line);box-shadow:0 40px 90px rgba(0,0,0,.5);overflow:hidden;transform:translateX(-100%);transition:transform .28s cubic-bezier(.2,.72,.24,1)}
 html[dir="rtl"] .drawer{transform:translateX(100%)}
 .drawer-layer.is-open .drawer{transform:translateX(0)}
+/* On a wide screen the panel opens under the button that opened it.
+
+   The button carries a caret, and a caret pointing down at a panel that
+   appears on the far edge of the window is the whole complaint: the drawer read
+   as a second, unrelated surface rather than as the list belonging to that one
+   control. It is a dropdown-shaped panel now - aligned to the button's inline
+   start, hanging from its lower edge, no taller than the space below it - while
+   staying the full-height sidebar below the breakpoint, where there is no
+   button to align to and the screen is the only sensible frame.
+
+   The geometry is read from the button at open time (anchorDrawerToButton in
+   app.js) and arrives as custom properties. Nothing here hardcodes a side, so
+   the Persian mirror and a window resize both land in the right place. */
+@media (min-width: 821px) {
+  .drawer-layer[data-anchored] { display: block; }
+  .drawer-layer[data-anchored] .drawer {
+    position: absolute;
+    inset-block-start: var(--drawer-anchor-top, 80px);
+    inset-inline-start: var(--drawer-anchor-start, auto);
+    width: min(calc(var(--drawer-anchor-width, 260px) + 120px), 420px);
+    max-width: calc(100vw - 32px);
+    height: auto;
+    max-height: min(62vh, 560px);
+    padding: 18px 16px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, .48);
+    /* Opening downward from the button rather than sliding in from an edge:
+       a panel that grows out of the control it belongs to reads as that
+       control's list, which is what it is. */
+    transform: translateY(-8px) scale(.985);
+    transform-origin: top center;
+    opacity: 0;
+    transition: transform .18s cubic-bezier(.2,.72,.24,1), opacity .18s ease;
+  }
+  html[dir="rtl"] .drawer-layer[data-anchored] .drawer { transform: translateY(-8px) scale(.985); }
+  .drawer-layer[data-anchored].is-open .drawer { transform: translateY(0) scale(1); opacity: 1; }
+  /* The head is a dropdown header here, not a dialog title: it needs the note
+     gone (the list is short and self-evident) and less air around the title. */
+  .drawer-layer[data-anchored] .drawer-note { display: none; }
+  .drawer-layer[data-anchored] .drawer-head h2 { font-size: 15px; margin-top: 4px; }
+  .drawer-layer[data-anchored] .drawer-head .eyebrow { font-size: 9px; }
+  .drawer-layer[data-anchored] .drawer-list { gap: 6px; margin-top: 12px; }
+  .drawer-layer[data-anchored] .drawer-item { padding: 9px 11px; font-size: 12.5px; }
+}
 .drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex:none}
 .drawer-head h2{font-size:20px;font-weight:600;letter-spacing:-.02em;margin:7px 0 0}
 .drawer-note{margin:12px 0 18px;font-size:11.5px;line-height:1.75;color:var(--muted);flex:none}
@@ -1234,8 +1320,70 @@ body.drawer-open{overflow:hidden}
    light theme — a half-filled circle suggests "partly dark" while the page is
    already light. A sun for the light theme and a moon for the dark one are
    both legible at this size and say what the button will do. */
-.theme-icon { font-size: 15px; line-height: 1; display: block; }
-.theme-toggle svg { width: 17px; height: 17px; display: block; }
+/* The theme control is a switch, not a button.
+
+   It was a square icon button that swapped a moon for a sun. Both readings are
+   correct and neither is obvious: pressing it changes the whole page, and the
+   only hint was the little glyph changing afterwards. A track with a thumb on
+   it says what it is before it is pressed - something with two positions - and
+   sliding the thumb from one end to the other is the change itself rather than
+   a menu of it.
+
+   The track is 46x26 with a 20px thumb, so the thumb travels 20px. `translate`
+   is the only animated property: it composites, and it is the one thing that
+   has to look continuous for the switch to read as a switch. The icons stay
+   inside the thumb and cross-fade rather than sitting at either end of the
+   track, because at 26px tall there is no room for two legible glyphs. */
+.theme-toggle {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 99px;
+  padding: 2px;
+  width: 46px;
+  height: 26px;
+  cursor: pointer;
+  display: block;
+  flex: none;
+  transition: background .25s, border-color .25s;
+}
+.theme-toggle:hover { border-color: rgba(100,163,255,.4) }
+.theme-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--surface2);
+  overflow: hidden;
+}
+.theme-thumb {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--blue);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 3px rgba(0,0,0,.28);
+  transform: translateX(0);
+  transition: transform .26s cubic-bezier(.2,.72,.24,1), background .25s, color .25s;
+}
+/* Dark is the second position. `translate` follows the writing direction, so
+   the thumb sits on the start side for light and on the end side for dark -
+   the same rule the rest of the layout follows, which is what keeps the
+   control from pointing the wrong way in Persian. */
+.theme-toggle[data-theme="dark"] .theme-thumb { transform: translateX(20px) }
+html[dir="rtl"] .theme-toggle[data-theme="dark"] .theme-thumb { transform: translateX(-20px) }
+.theme-toggle[data-theme="dark"] .theme-track { background: var(--blueglow) }
+.theme-icon { font-size: 15px; line-height: 1; display: grid; place-items: center }
+.theme-toggle svg { width: 13px; height: 13px; display: block }
+@media(prefers-reduced-motion:reduce) {
+  .theme-thumb, .theme-toggle, .theme-track { transition: none !important }
+}
 
 /* A focus ring that follows the control's own radius.
 

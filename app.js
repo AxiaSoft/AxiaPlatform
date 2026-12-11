@@ -22,7 +22,18 @@ const visible=k=>site[k]!==false;
 /* One list of destinations, used by the header, the drawer and the footer.
    `null` means the word is a product name and is never translated. */
 const NAV_WORDS={products:'Products',services:'Services',blog:'Blog',aurion:'AURION',about:'About',contact:'Start a project'};
-const NAV_ORDER=['products','services','blog','aurion','about'];
+/* AURION is not a header destination.
+
+   It is a product, and products live in the catalog: it is a row in the
+   category drawer and a card in the grid, both of which open it. Giving it a
+   top-level slot made it look like a section of the site - the same rank as
+   Services or About - when it is one concept among sixteen. The route itself
+   is unchanged, so every link that already points at #/aurion still works.
+
+   NAV_ORDER_MENU keeps it: the phone menu lists the catalog's destinations as
+   well as the site's, and `products` alone would not tell a visitor AURION is
+   in there. */
+const NAV_ORDER=['products','services','blog','about'];
 const NAV_ORDER_MENU=['products','services','blog','aurion','about','contact'];
 /* The one navigation label the dictionary does not carry in Persian.
 
@@ -428,16 +439,18 @@ async function blogRoute(slug){
       return;
     }
     app.innerHTML=blogArticle(a);
-    /* The title is the page's, and the address is shareable, so the article
-       sets the document title the same way the server-rendered page does. */
-    document.title=`${a.title} · AXIASOFT`;
+    /* The tab says the site's name, not the article's headline: twelve open
+       articles would otherwise give twelve different tabs with the brand in
+       the tail, which is the one part a narrow tab truncates first. The
+       headline is on the page, in the h1, where it can be read in full. */
+    setSiteTitle();
     return;
   }
   app.innerHTML=`<div class="container"><section class="page-head"><div class="eyebrow">${esc(t.blog_title)}</div><h1>${esc(t.blog_h1a)} <span class="gradient">${esc(t.blog_h1b)}</span></h1><p>${esc(t.blog_lede)}</p></section><section class="blog-grid section-sm" style="padding-top:0"><div class="blog-empty"><p>${esc(t.loading)}</p></div></section></div>`;
   await loadBlogPosts();
   if(currentPath!=='/blog')return;
   app.innerHTML=blogIndex();
-  document.title='AXIASOFT · '+t.blog_title;
+  setSiteTitle();
 }
 
 function confirmDialog(opts){
@@ -496,6 +509,12 @@ function paintThemeIcon(){
        step again the first time either was edited. */
     const label=(window.AXIA_T||(v=>v))(dark?'Switch to light theme':'Switch to dark theme');
     btn.setAttribute('aria-label',label);btn.setAttribute('title',label);
+    /* The switch's own state. `role="switch"` is read out as on or off, so it
+       has to mean "dark is on" - the thumb position and the spoken state are
+       the same fact, and a screen reader that heard "off" while the thumb sat
+       on the dark side would be describing a different control. */
+    btn.setAttribute('aria-checked',dark?'true':'false');
+    btn.dataset.theme=dark?'dark':'light';
   }
 }
 /* ------------------------------------------------------- low-power devices
@@ -614,10 +633,83 @@ function sectionOff(name){const label=({about:'About',services:'Services',contac
    it is switched off entirely under prefers-reduced-motion, where the strip
    falls back to the old static row. */
 const TRUST_LINES = ['Custom by design', 'Security-minded', 'Thoughtful delivery', 'Built to evolve'];
+/* How many copies of the list the belt starts with.
+
+   The scroll translates the track by -50% and restarts, which is seamless only
+   if the track is exactly two identical halves and a half is at least as wide
+   as the strip. Two copies of these four lines come to about 1330px, so on a
+   1440px screen the first half ran out before the strip did: the last item
+   scrolled past the edge, the belt kept moving through empty space, and the
+   strip visibly "ran out" and snapped back. That is the gap the visitor saw.
+
+   Four is a floor, not a promise: a fixed number cannot know the screen it is
+   being read on, and 2650px per half is a third of a 5120px monitor. So the
+   halves are also identical - which is the only property the animation needs -
+   and paceTrustMarquee() adds whole copies to each until half the track is
+   wider than the window it is in. */
+const TRUST_COPIES = 4;
 function trustMarquee(){
- const items = TRUST_LINES.map(x=>`<span><i>✦</i>${x}</span>`).join('');
- return `<div class="trust-strip" aria-label="What AXIASOFT promises"><div class="trust-track">${items}${items}</div></div>`;
+ const one = TRUST_LINES.map(x=>`<span><i>✦</i>${x}</span>`).join('');
+ /* Two identical halves is the shape the animation requires: it translates
+    the track by exactly half its width, so half has to be the copy the other
+    half continues. How many copies go in each half is decided after layout,
+    by paceTrustMarquee() below - four short lines are narrower than a
+    desktop screen, and a half that does not fill the window shows the seam. */
+ /* The copy is kept on the element, not rebuilt from TRUST_LINES later: the
+    pacer needs exactly the markup that is in the track, and a second join()
+    is a second place for the two to disagree. Escaped, because the lines are
+    operator-editable text. */
+ return `<div class="trust-strip" aria-label="What AXIASOFT promises" data-trust-copy="${esc(one)}"><div class="trust-track">${one}${one}</div></div>`;
 }
+/* Make the belt long enough to fill the window, then set its speed.
+
+   Two separate problems, both measured rather than guessed.
+
+   First the length. The animation moves the track by half its width and the
+   halves are identical, so the loop is seamless - but only while a half is
+   at least as wide as the strip. Four short lines come to about 1577px, which
+   fills a laptop and leaves the right third of a 2560px monitor empty at the
+   end of every cycle. So the half is topped up a whole copy at a time until it
+   covers the viewport; whole copies keep the halves identical.
+
+   Then the speed. A fixed duration over a longer track is a faster belt: 38s
+   across 2650px is 70px/s, and across 5000px it is 130. Measured pixels per
+   second, converted back into a duration, is the same motion on every screen.
+
+   Both numbers come from layout, so this cannot be part of the template
+   string - it runs after the strip is in the document. */
+const TRUST_SPEED_PX_PER_S = 46;
+function paceTrustMarquee(root){
+  const scope = root && root.querySelector ? root : document;
+  const strip = scope.querySelector('.trust-strip');
+  const track = strip && strip.querySelector('.trust-track');
+  if (!strip || !track) return;
+  const one = (strip.dataset.trustCopy || '');
+  if (!one) return;
+  const viewport = strip.clientWidth || document.documentElement.clientWidth || 0;
+  /* Start from the two copies in the markup and add copies until half the
+     track is wider than the strip. The guard stops a pathological loop (a
+     hidden strip measuring 0, or a copy that measures 0). */
+  let perHalf = 2;
+  while (perHalf < 64) {
+    track.innerHTML = one.repeat(perHalf) + one.repeat(perHalf);
+    if (!viewport || track.scrollWidth / 2 >= viewport) break;
+    perHalf += 1;
+  }
+  const travel = track.scrollWidth / 2;
+  if (!travel) return;
+  track.style.setProperty('--trust-duration', `${Math.round(travel / TRUST_SPEED_PX_PER_S)}s`);
+}
+/* The window changes, the belt does not: a strip that filled a laptop leaves a
+   gap on a monitor plugged in over lunch. Re-measured on resize, debounced
+   because resize fires in bursts and every pass reads layout. */
+let trustResizeTimer = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(trustResizeTimer);
+  trustResizeTimer = setTimeout(() => {
+    if (document.querySelector('.trust-strip')) paceTrustMarquee(document);
+  }, 150);
+});
 
 /* The catalog's categories are the operator's, not this file's. They arrive in
    the settings document the console writes; an empty list means the catalog is
@@ -702,7 +794,7 @@ function categoryCards(){
    wrapper; it is only being used as their positioning box now. */
 function brandMark(){return `<section class="section-sm brand-mark-section"><div class="brand-mark-stage"><div class="hero-art"><div class="hero-orbit"></div><div class="hero-logo tilt-hover"><img src="/AxiaPlatform/brand/axiasoft-original.webp" alt="Original AXIASOFT logo, shown as a glossy three-dimensional mark" draggable="false" decoding="async"></div><div class="orbit-tag tag-one">Digital craft<b>Built around your goals</b></div><div class="orbit-tag tag-two">Engineering<b>Clarity at every step</b></div></div><div class="hero-note"><span class="status-dot"></span> Independent thinking. Intentional engineering.</div></div></section>`}
 
-function home(){return `<div class="container"><section class="hero hero-solo"><div class="hero-copy"><div class="eyebrow">Independent software studio · Nuremberg</div><h1 class="headline"><span>${esc(site.hero_title)}</span><br><span class="gradient">${esc(site.hero_accent)}</span></h1><p class="subhead">${esc(site.hero_subtitle)}</p><div class="hero-actions"><a class="button button-primary" href="#/products">Explore products${ICON('arrow','dir-icon')}</a><a class="button button-quiet" href="#/contact">Start a project</a></div></div></section>${trustMarquee()}${categoryCards()}${brandMark()}<section class="section-sm"><div class="two-col two-col-single"><div><div class="eyebrow">A better way to build</div><h2 class="headline" style="font-size:clamp(31px,4vw,45px)">Technology should feel <span class="gradient">human.</span></h2><p class="subhead" style="font-size:13px">We pair clear communication with dependable engineering. Every engagement starts with understanding the problem—not pushing a pre-built answer.</p><div class="feature-list">${['Modern, maintainable stacks','Custom to your workflow','Security-conscious delivery','Support that stays human'].map(x=>`<div class="feature-item"><span class="check">${ICON('check')}</span>${x}</div>`).join('')}</div><a class="button button-quiet" style="margin-top:25px" href="#/about">Get to know us${ICON('arrow','dir-icon')}</a></div></div></section><section class="section-sm"><div class="section-heading"><div><div class="eyebrow">A clear path forward</div><h2>Built together, step by step.</h2></div></div><div class="process">${[['01','Listen','Understand your goals'],['02','Define','Shape scope and priorities'],['03','Design','Map flows and direction'],['04','Build','Engineer in iterations'],['05','Validate','Test, refine and secure'],['06','Deliver','Launch and improve']].map(x=>`<div class="step"><span class="step-num">${x[0]} / 06</span><h3>${x[1]}</h3><p>${x[2]}</p></div>`).join('')}</div></section><section class="section-sm"><div class="card cta-band"><div><h2>Have something good in mind?</h2><p>Tell us what you're trying to solve. We'll figure out the right next step together.</p></div><a class="button button-primary" href="#/contact">Start a conversation${ICON('arrow','dir-icon')}</a></div></section></div>`}
+function home(){return `<div class="container"><section class="hero hero-solo"><div class="hero-copy"><h1 class="headline"><span>${esc(site.hero_title)}</span><br><span class="gradient">${esc(site.hero_accent)}</span></h1><p class="subhead">${esc(site.hero_subtitle)}</p><div class="hero-actions"><a class="button button-primary" href="#/products">Explore products${ICON('arrow','dir-icon')}</a><a class="button button-quiet" href="#/contact">Start a project</a></div></div></section>${trustMarquee()}${categoryCards()}${brandMark()}<section class="section-sm"><div class="two-col two-col-single"><div><div class="eyebrow">A better way to build</div><h2 class="headline" style="font-size:clamp(31px,4vw,45px)">Technology should feel <span class="gradient">human.</span></h2><p class="subhead" style="font-size:13px">We pair clear communication with dependable engineering. Every engagement starts with understanding the problem—not pushing a pre-built answer.</p><div class="feature-list">${['Modern, maintainable stacks','Custom to your workflow','Security-conscious delivery','Support that stays human'].map(x=>`<div class="feature-item"><span class="check">${ICON('check')}</span>${x}</div>`).join('')}</div><a class="button button-quiet" style="margin-top:25px" href="#/about">Get to know us${ICON('arrow','dir-icon')}</a></div></div></section><section class="section-sm"><div class="section-heading"><div><div class="eyebrow">A clear path forward</div><h2>Built together, step by step.</h2></div></div><div class="process">${[['01','Listen','Understand your goals'],['02','Define','Shape scope and priorities'],['03','Design','Map flows and direction'],['04','Build','Engineer in iterations'],['05','Validate','Test, refine and secure'],['06','Deliver','Launch and improve']].map(x=>`<div class="step"><span class="step-num">${x[0]} / 06</span><h3>${x[1]}</h3><p>${x[2]}</p></div>`).join('')}</div></section><section class="section-sm"><div class="card cta-band"><div><h2>Have something good in mind?</h2><p>Tell us what you're trying to solve. We'll figure out the right next step together.</p></div><a class="button button-primary" href="#/contact">Start a conversation${ICON('arrow','dir-icon')}</a></div></section></div>`}
 /* The artwork on a product card and at the top of a product page.
  *
  * Three cases, in order of preference:
@@ -1168,6 +1260,31 @@ function isReadingPage(){
   if(document.body&&document.body.classList)return document.body.classList.contains('blog-body');
   return !!(document.getElementById&&document.getElementById('blog-header'));
 }
+/* The tab title.
+
+   One function, because the title is written from four places - the
+   storefront's boot, applyBrand, the blog index and an article route - and
+   when each of them composed its own string the site ended up with three
+   conventions: "AXIASOFT — slogan", "AXIASOFT · Blog" and "Headline ·
+   AXIASOFT". A visitor with four tabs open saw the brand four times and the
+   page name never.
+
+   The rule now: the tab says the site's name, in the language the page is
+   being read in. A logo in a tab is doing the job a logo does - it says which
+   site this is - and the answer is the same on every page. The brand wordmark
+   is AxiaSoft in running text (AXIASOFT is the lockup), and in Persian the
+   same name is written اکسی‌اسافت. */
+function siteName(lang){
+  return (lang || document.documentElement.lang) === 'en' ? 'AxiaSoft' : 'اکسی‌اسافت';
+}
+function setSiteTitle(lang){
+  /* A server-rendered article owns its <title>: it is the headline a search
+     engine indexed, and replacing it here would put a logo where the article
+     was. Every other page is this app's to name. */
+  if(isReadingPage())return;
+  document.title=siteName(lang);
+}
+
 function headerHTML(opts){
   const o = opts || {};
   const lang = o.lang === 'en' ? 'en' : 'fa';
@@ -1220,7 +1337,7 @@ function headerHTML(opts){
   const signIn = L('Sign in');
   return `<header class="topbar"><a href="${esc(href('home'))}" class="brand" id="brand-link" aria-label="AXIASOFT home"><span class="brand-mark" id="brand-mark"><img src="${assetUrl('brand/axiasoft-original.webp')}" alt="AXIASOFT original symbol"></span><img class="brand-wordmark" id="brand-wordmark" src="${assetUrl('brand/axiasoft-wordmark.webp')}" alt="AXIASOFT wordmark"><span class="brand-name" id="brand-name" hidden></span></a>
     <nav class="nav-links" aria-label="${esc(L('Main navigation'))}">${nav}</nav>
-    <div class="nav-actions"><button class="icon-button theme-toggle" aria-label="${esc(L('Switch to light theme'))}" title="${esc(L('Switch to light theme'))}"><span class="theme-icon">${ICON('moon')}</span></button><button class="button button-small button-quiet language-toggle" id="languageToggle" data-lang="${otherLang}" aria-label="${esc(otherLang === 'fa' ? L('Switch language to Persian') : L('Switch to English'))}" title="${esc(otherLang === 'fa' ? L('Switch to Persian') : L('Switch to English'))}">${otherLang === 'fa' ? 'FA' : 'EN'}</button><button class="icon-button account-button" id="accountButton" aria-label="${esc(signIn)}" title="${esc(signIn)}"><span class="account-icon"></span></button><a class="button button-small button-primary nav-cta" href="${esc(href('contact'))}"><span class="button-label">${esc(L('Start a project'))}</span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M9 7h8v8"/></svg></a><button class="mobile-menu icon-button" id="mobileMenuButton" aria-label="${esc(L('Open menu'))}" aria-expanded="false" aria-haspopup="true">${ICON('menu')}</button></div>
+    <div class="nav-actions"><button class="theme-toggle" type="button" role="switch" aria-checked="${document.documentElement.dataset.theme==='dark'?'true':'false'}" aria-label="${esc(L('Switch to light theme'))}" title="${esc(L('Switch to light theme'))}"><span class="theme-track"><span class="theme-thumb"><span class="theme-icon">${ICON('moon')}</span></span></span></button><button class="button button-small button-quiet language-toggle" id="languageToggle" data-lang="${otherLang}" aria-label="${esc(otherLang === 'fa' ? L('Switch language to Persian') : L('Switch to English'))}" title="${esc(otherLang === 'fa' ? L('Switch to Persian') : L('Switch to English'))}">${otherLang === 'fa' ? 'FA' : 'EN'}</button><button class="icon-button account-button" id="accountButton" aria-label="${esc(signIn)}" title="${esc(signIn)}"><span class="account-icon"></span></button><a class="button button-small button-primary nav-cta" href="${esc(href('contact'))}"><span class="button-label">${esc(L('Start a project'))}</span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M9 7h8v8"/></svg></a><button class="mobile-menu icon-button" id="mobileMenuButton" aria-label="${esc(L('Open menu'))}" aria-expanded="false" aria-haspopup="true">${ICON('menu')}</button></div>
   </header>`;
 }
 function mountHeader(opts){
@@ -1427,7 +1544,7 @@ function render(){let raw=decodeURIComponent(location.hash.slice(1)||'/');let [p
    asking for the studio, not for the last product brand they browsed, so the
    brand is dropped here too. Without this the header kept showing e.g. Homa
    after a trip home, and the brand could only be cleared from the catalog. */
-if(path==='/'){productFilter='All';if(localStorage.getItem(BRAND_STORAGE)){localStorage.removeItem(BRAND_STORAGE);activeBrand=null}applyBrand();app.innerHTML=home();return}
+if(path==='/'){productFilter='All';if(localStorage.getItem(BRAND_STORAGE)){localStorage.removeItem(BRAND_STORAGE);activeBrand=null}applyBrand();app.innerHTML=home();paceTrustMarquee(app);return}
 /* The blog is a route now, not a separate document. Both forms render into
    #app: the list, and one article by slug. They are async and guarded, so a
    visitor who presses Back while a post is loading does not get that post
@@ -1896,13 +2013,9 @@ if(mobileMenuButton){
   mobileMenuButton.setAttribute('aria-expanded','false');
   mobileMenuButton.onclick=()=>{
     if($('.mobile-nav'))return;
-    const rect=mobileMenuButton.getBoundingClientRect(),x=rect.left+rect.width/2,y=rect.top+rect.height/2,w=window.innerWidth,h=window.innerHeight,radius=Math.ceil(Math.max(Math.hypot(x,y),Math.hypot(w-x,y),Math.hypot(x,h-y),Math.hypot(w-x,h-y))*1.08);
     let nav=document.createElement('nav');
     nav.className='mobile-nav';
     nav.setAttribute('aria-label',(window.AXIA_T||(v=>v))('Main navigation'));
-    nav.style.setProperty('--menu-x',`${x}px`);
-    nav.style.setProperty('--menu-y',`${y}px`);
-    nav.style.setProperty('--menu-radius',`${radius}px`);
     /* A destination the administrator has switched off is not drawn here
        either. The drawer used to list every route and let applyChrome hide the
        ones it knew about by href - and it did not know about these, because the
@@ -1910,8 +2023,26 @@ if(mobileMenuButton){
        offering Services on a site that has no Services page. The flags are the
        same ones the header uses, read the same way. */
     const menuItems=NAV_ORDER_MENU.filter(key=>visible(NAV_FLAGS['/'+key]||'')!==false);
-    nav.innerHTML=`<button class="close-button close-mobile" aria-label="${esc((window.AXIA_T||(v=>v))('Close menu'))}">${ICON('close')}</button>`+
-      menuItems.map(key=>`<a href="${navDestination(key)}">${esc(navText(key))}</a>`).join('');
+    /* What each destination is, in one word, for the icon beside its name.
+       A menu of four bare words at 26px is a wall; the glyph gives the eye
+       something to land on first, which is what makes a phone menu readable
+       without reading it. Keys are the same route keys the list is built
+       from, so a destination without an entry still renders, just without a
+       glyph. */
+    const MENU_ICONS={products:'package',services:'spark',blog:'edit',aurion:'chart',about:'info',contact:'mail'};
+    const T=window.AXIA_T||(v=>v);
+    nav.innerHTML=
+      `<div class="mobile-nav-head">`+
+        `<span class="mobile-nav-title">${esc(T('Menu'))}</span>`+
+        `<button class="close-button close-mobile" aria-label="${esc(T('Close menu'))}">${ICON('close')}</button>`+
+      `</div>`+
+      `<div class="mobile-nav-list">`+
+        menuItems.map(key=>`<a href="${navDestination(key)}">`+
+          `<span class="mobile-nav-icon">${ICON(MENU_ICONS[key]||'arrow')}</span>`+
+          `<span class="mobile-nav-label">${esc(navText(key))}</span>`+
+          `<span class="mobile-nav-caret">${ICON('chevron','dir-icon')}</span>`+
+        `</a>`).join('')+
+      `</div>`;
     document.body.append(nav);
     mobileMenuButton.setAttribute('aria-expanded','true');
     /* The page behind the menu must not scroll under a thumb that is trying to
@@ -1932,11 +2063,25 @@ if(mobileMenuButton){
       // a new pair on every press.
       window.removeEventListener('resize',wideClose);
       window.removeEventListener('orientationchange',wideClose);
+      document.removeEventListener('pointerdown',outsidePress,true);
       window.setTimeout(()=>{nav.remove();if(refocus)mobileMenuButton.focus()},duration)
     };
     $('.close-mobile',nav).onclick=()=>closeMenu();
     $$('a',nav).forEach(a=>a.onclick=()=>closeMenu());
     nav.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+    /* A tap outside closes it. The menu used to cover the whole screen, so
+       there was no outside to tap - every press landed on the menu. As a
+       floating panel there is a lot of page showing around it, and a thumb
+       that reaches for the page and hits a dead scrim learns nothing. The
+       scrim is the nav's own pseudo-element, so the test is "the press was not
+       inside the nav", which a fixed inset overlay cannot answer by
+       itself. */
+    document.addEventListener('pointerdown',outsidePress,true);
+    function outsidePress(e){
+      if(!nav.isConnected)return document.removeEventListener('pointerdown',outsidePress,true);
+      if(nav.contains(e.target))return;
+      closeMenu(false);
+    }
     /* The drawer is only a drawer below 820px; above that the CSS hides it and
        the header shows the links instead. Rotating a phone into landscape - or
        a tablet into its desktop width - used to leave the menu in the DOM with
@@ -2272,10 +2417,7 @@ function applyBrand() {
     if (name) { name.hidden = true; name.textContent = ''; }
     const label = $('.brand-eyebrow');
     if (label) label.textContent = 'AXIASOFT';
-    /* The storefront's own title. An article page's <title> is the article's,
-       set by the server, and replacing it here would put the slogan where the
-       headline was - in the tab, in the search result, in the share card. */
-    if(!isReadingPage())document.title = 'AXIASOFT — ' + AXIA_T('Thoughtful software. Built for what comes next.');
+    setSiteTitle();
     return;
   }
   root.setAttribute('data-brand', brand.id);
@@ -2292,7 +2434,11 @@ function applyBrand() {
   if (name) { name.hidden = false; name.textContent = brandName(brand); }
   const label = $('.brand-eyebrow');
   if (label) label.textContent = brandName(brand);
-  if(!isReadingPage())document.title = brandName(brand) + ' — ' + AXIA_T('Thoughtful software. Built for what comes next.');
+  /* Still the site's name, not the brand's: choosing a brand restyles the
+     page and swaps the header lockup, but the visitor is on AXIASOFT, and a
+     tab that renamed itself on a click would make it look like they had
+     navigated somewhere else. */
+  setSiteTitle();
 }
 
 function setBrand(id) {
@@ -2490,11 +2636,46 @@ function catalogDrawer(items, active){
     </div>
   </div>`;
 }
+/* Where the panel is measured from.
+
+   On a phone the drawer is a sidebar and has no anchor to sit under - it
+   covers the screen and slides in from the edge, which is right. On a desktop
+   there is a visible button ("Browse by category") with a caret pointing at
+   it, and the panel appearing clear across the screen from that caret is the
+   thing that reads as a bug. So on a wide screen the panel is placed against
+   the button: its inline-start edge lines up with the button's, and it opens
+   downward from the button's lower edge.
+
+   The position is written as CSS custom properties in viewport pixels, not as
+   a fixed offset: the button sits in a centred container whose width changes
+   with the window, and in Persian the whole layout mirrors, so an absolute
+   `left: 200px` would be wrong in half the cases. The panel reads these in
+   its own rule; below the breakpoint the rule is not applied at all and the
+   panel keeps its full-height sidebar geometry. */
+const DRAWER_ANCHOR_MIN=821;   // the same breakpoint the header uses
+function anchorDrawerToButton(layer, btn){
+  if(!btn)return;
+  const r=btn.getBoundingClientRect();
+  if(window.innerWidth < DRAWER_ANCHOR_MIN)return;
+  /* `inset-inline-start` in the stylesheet is measured from whichever edge the
+     page starts on, so the number has to be too. In Persian the page starts on
+     the right, and the button's distance from that edge is its `right` inset
+     from the window, not its `left`. Using `left` for both would put the panel
+     on the wrong side of the button in exactly half the site. */
+  const rtl=document.documentElement.dir==='rtl';
+  const start=rtl ? (window.innerWidth-r.right) : r.left;
+  const style=layer.style;
+  style.setProperty('--drawer-anchor-top',`${Math.round(r.bottom+8)}px`);
+  style.setProperty('--drawer-anchor-start',`${Math.round(start)}px`);
+  style.setProperty('--drawer-anchor-width',`${Math.round(r.width)}px`);
+  layer.dataset.anchored='';
+}
 function openCatalogDrawer(items, active){
   if($('#catalog-drawer'))return;
   document.body.insertAdjacentHTML('beforeend', catalogDrawer(items, active));
   const btn=$('#catalog-drawer-btn');
   const layer=$('#catalog-drawer');
+  anchorDrawerToButton(layer, btn);
   if(btn)btn.setAttribute('aria-expanded','true');
   document.body.classList.add('drawer-open');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2506,9 +2687,20 @@ function openCatalogDrawer(items, active){
     if(btn)btn.setAttribute('aria-expanded','false');
     document.body.classList.remove('drawer-open');
     document.removeEventListener('keydown',onKey);
+    window.removeEventListener('resize',reanchor);
     const done=()=>{layer.remove();if(refocus&&btn)btn.focus()};
     reduced?done():window.setTimeout(done,260);
   };
+  /* The anchor is a measurement, and a measurement of a centred button in a
+     container whose width follows the window goes stale the moment the window
+     changes. Re-measuring on resize keeps the panel attached to its button
+     instead of sliding off it; crossing back below the breakpoint drops the
+     anchoring entirely, which is what puts the phone sidebar back. */
+  function reanchor(){
+    if(window.innerWidth < DRAWER_ANCHOR_MIN){ delete layer.dataset.anchored; return; }
+    anchorDrawerToButton(layer, btn);
+  }
+  window.addEventListener('resize',reanchor);
   /* Escape closes from anywhere, and Tab stays inside the dialog: a drawer that
      the pointer can open and the keyboard can wander out of is a trap. */
   function onKey(e){

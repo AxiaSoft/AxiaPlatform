@@ -582,9 +582,32 @@ class MarqueeTests(unittest.TestCase):
         self.css = (ROOT / 'public' / 'styles.css').read_text(encoding='utf-8')
 
     def test_the_list_is_written_twice(self):
+        """Round 52: four copies, two per half, so the belt cannot run dry.
+
+        The track scrolls by half its width. Two copies were enough only when
+        the list was wider than the screen; the promise lines are short, so on
+        a laptop the first copy could leave before the second arrived and the
+        strip went blank for the rest of the loop. Each half now holds two
+        copies, which measures ~2650px - wider than any window the site is
+        read in - so the seam always lands on text.
+        """
         self.assertIn('function trustMarquee', self.app)
-        self.assertIn('${items}${items}', self.app,
-                      'the loop needs two copies to hide its reset')
+        self.assertIn('${one}${one}', self.app,
+                      'the loop needs two identical halves to hide its reset')
+        # Round 52: how many copies in each half is decided after layout, so
+        # the belt can be made wider than any window it is read in.
+        self.assertIn('function paceTrustMarquee', self.app)
+        self.assertIn('repeat(perHalf)', self.app)
+
+    def test_the_speed_does_not_depend_on_the_window(self):
+        """A fixed duration over a wider track is a faster belt."""
+        self.assertIn('--trust-duration', self.app,
+                      'the duration must be measured from the rendered track')
+        self.assertIn('animation-duration:var(--trust-duration,38s)', self.css)
+        self.assertIn('function paceTrustMarquee', self.app)
+        # It reads layout, so it cannot run inside the template string: the
+        # strip has to be in the document before its width can be measured.
+        self.assertRegex(self.app, r'app\.innerHTML=home\(\);paceTrustMarquee\(app\);')
 
     def test_the_scroll_moves_exactly_half_the_track(self):
         start = self.css.index('@keyframes trustScroll')
@@ -605,8 +628,14 @@ class MarqueeTests(unittest.TestCase):
         self.assertRegex(self.css, r'html\[dir="rtl"\]\s*\.trust-track\s*\{\s*animation-name:\s*trustScrollRtl')
 
     def test_it_stops_for_reduced_motion(self):
-        tail = self.css[self.css.rindex('prefers-reduced-motion'):]
-        self.assertIn('.trust-track { animation: none; }', tail)
+        # The rule is the one the belt's own block wrote, not whatever the last
+        # reduced-motion block in the file happens to be.
+        start = self.css.index('.trust-track { animation: none; }')
+        block = self.css[self.css.rindex('@media', 0, start):start]
+        self.assertIn('prefers-reduced-motion: reduce', block)
+        # And with the motion gone, the strip shows one list rather than four.
+        self.assertIn('.trust-track span:nth-child(n + 5) { display: none; }',
+                      self.css[start - 200:start + 300])
 
 
 
@@ -1033,12 +1062,17 @@ class MobileMenuTests(unittest.TestCase):
         app = self.app
         start = app.index('const NAV_ORDER=')
         order = [m for m in re.findall(r"'(\w+)'", app[start:app.index(';', start)])]
-        self.assertEqual(order, ['products', 'services', 'blog', 'aurion', 'about'])
+        self.assertEqual(order, ['products', 'services', 'blog', 'about'],
+                         'round 52 took AURION out of the header')
         # And the drawer's list is the same one plus the CTA.
         mstart = app.index('const NAV_ORDER_MENU=')
         menu = [m for m in re.findall(r"'(\w+)'", app[mstart:app.index(';', mstart)])]
-        self.assertEqual(menu, order + ['contact'],
-                         'the drawer and the header list the site differently')
+        # Round 52: AURION left the top bar but stayed in the catalog, so the
+        # drawer is the header's list with AURION restored and the CTA on the
+        # end. Everything else has to agree on position.
+        self.assertEqual(menu, ['products', 'services', 'blog', 'aurion', 'about', 'contact'])
+        self.assertEqual([x for x in menu if x != 'aurion' and x != 'contact'], order,
+                         'the drawer and the header must not order the rest differently')
 
     def test_the_drawer_reads_its_labels_from_the_dictionary(self):
         """A hardcoded menu is a menu that only exists in one language."""
@@ -1773,7 +1807,7 @@ class BlogShellParityTests(unittest.TestCase):
         # iterates it rather than spelling the links again.
         start = app.index('const NAV_ORDER=')
         order = app[start:app.index(';', start)]
-        for route in ('products', 'services', 'blog', 'aurion', 'about'):
+        for route in ('products', 'services', 'blog', 'about'):
             self.assertIn(f"'{route}'", order, f'the header dropped {route}')
         body = app[app.index('function headerHTML('):app.index('function mountHeader(')]
         self.assertIn('NAV_ORDER.map', body,

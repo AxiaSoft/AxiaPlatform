@@ -73,7 +73,11 @@ const blogCss = read('blog.css').replace(/\n/g, '');
 {
   const { w, doc, errors } = await boot('#/products');
   const toggle = doc.querySelector('#languageToggle');
-  const aurion = doc.querySelector('.nav-links a[data-aurion]');
+  /* Round 52 took AURION out of the top bar, so the word is read where it
+     still renders: the phone menu. The product itself is unchanged. */
+  doc.querySelector('#mobileMenuButton')?.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 120));
+  const aurion = doc.querySelector('.mobile-nav a[href*="aurion"]');
 
   ck('the Persian page boots without a script error', errors.length === 0, errors.slice(0, 2).join('|'));
   ck('the page is actually in Persian', doc.documentElement.lang === 'fa', doc.documentElement.lang);
@@ -83,13 +87,11 @@ const blogCss = read('blog.css').replace(/\n/g, '');
      اوریون, and the header was the one place still printing AURION. A name
      is not translated when it is a wordmark seen on its own page; in a menu
      it is a destination, and the menu speaks the page's language. */
-  ck('the Persian header names it اوریون, not AURION', aurion?.textContent.trim() === 'اوریون',
+  ck('the Persian menu names it اوریون, not AURION', /اوریون/.test(aurion?.textContent || ''),
     aurion?.textContent);
-
-  /* The marker is what the stylesheet keys on. Without it the Persian !important
-     rule wins and the lockup is set in the Persian face, whose Latin glyphs are
-     narrow and sit at a different weight from everything around them. */
-  ck('the lockup carries the marker the stylesheet keys on', !!aurion?.hasAttribute('data-aurion'));
+  /* Round 52: the top bar no longer carries it at all. */
+  ck('and the top bar no longer carries it',
+    !doc.querySelector('.nav-links a[data-aurion], .nav-links a[href*="aurion"]'));
 
   ck('the language switch reads EN while the page is Persian',
     toggle?.textContent.trim() === 'EN', toggle?.textContent.trim());

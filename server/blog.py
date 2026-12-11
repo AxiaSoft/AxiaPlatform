@@ -408,8 +408,14 @@ def head_tags(title, description, canonical, origin, base, kind, article=None, i
         cover = str(article['cover'])
         image = cover if cover.startswith('http') else f'{origin}{base}/{cover.lstrip("/")}'
 
+    # The tab shows the site's name and nothing else - the same rule app.js
+    # applies to every other page. `title` is still what og:title and the
+    # Twitter card carry below, because those are read by a search result or a
+    # link preview, where "AxiaSoft" alone would say nothing about the page.
+    # Two audiences, two strings, one of them short.
+    tab_title = 'اکسی‌اسافت' if lang == 'fa' else 'AxiaSoft'
     blocks = [
-        f'<title>{esc(title)}</title>',
+        f'<title>{esc(tab_title)}</title>',
         f'<meta name="description" content="{esc(description)}">',
         f'<link rel="canonical" href="{esc(canonical)}">',
         # Both language versions are announced so a crawler indexes them as one

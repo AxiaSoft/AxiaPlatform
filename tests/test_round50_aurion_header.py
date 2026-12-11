@@ -78,11 +78,18 @@ class TheMenuSpeaksThePageLanguage(unittest.TestCase):
         self.assertIn("a.hasAttribute('data-aurion')", APP[i:i + 6000])
         self.assertIn("navLabel('aurion', document.documentElement.lang)", APP[i:i + 6000])
 
-    def test_the_static_markup_keeps_the_english_source(self):
-        """index.html is translated at load, like every other nav word."""
-        m = re.search(r'<a href="#/aurion"[^>]*>([^<]*)</a>', INDEX)
-        self.assertIsNotNone(m)
-        self.assertEqual(m.group(1), 'AURION')
+    def test_the_static_markup_no_longer_carries_it(self):
+        """Round 52 removed it from the header; round 50's word stays.
+
+        The header is built from NAV_ORDER, and AURION is not in it any more:
+        the product belongs to the catalog drawer. What round 50 asked for is
+        still true where the word is actually rendered - the menu and the
+        drawer still say اوریون in Persian - so that is what is asserted here.
+        """
+        self.assertIsNone(re.search(r'<a href="#/aurion"', INDEX),
+                          'AURION must not be in the static header any more')
+        self.assertIn("NAV_FA={aurion:'اوریون'}", APP,
+                      'the Persian word must still be there for the drawer')
 
 
 class ItIsNotInTheGlobalDictionary(unittest.TestCase):
