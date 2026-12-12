@@ -721,20 +721,20 @@ function setLanguage(lang){const faMode=lang==='fa';document.documentElement.lan
    the first few characters of each. The one thing a tab has to answer is
    "which site is this", so it answers exactly that.
 
-   The Persian is «آکسی اسافت» rather than the Latin AXIASOFT, because a tab in
+   The Persian is «آکسیاسافت» rather than the Latin AXIASOFT, because a tab in
    a Persian window is read by someone reading Persian; the English keeps the
    wordmark's own casing, AxiaSoft, which is how the brand writes itself in
    running text.
 
-   The space between the two halves is a real space, not a ZWNJ. It was a ZWNJ
-   at first, on the theory that the name should stay one word - but the person
-   the name belongs to reads it as two, «آکسی اسافت», and a ZWNJ renders as an
-   invisible join rather than as the gap they are asking for. */
+   There is no separator between the two halves: it is one run of letters,
+   «آکسیاسافت». It was a ZWNJ at first and then a plain space; neither is what
+   the name is. The letters are joined the way the wordmark joins them, so the
+   tab reads as one word rather than as two words held apart. */
 /* This file runs before app.js on the storefront, so it cannot call the
    helper app.js owns; it applies the same rule with the same two strings. The
    pair is asserted together in tests/test_round52_*.py so the two copies
    cannot drift into two different names. */
-if(!isArticlePage())document.title=faMode?'آکسی اسافت':'AxiaSoft';const desc=document.querySelector('meta[name="description"]');if(desc&&!isArticlePage())desc.content=faMode?'AXIASOFT وب‌سایت، اپلیکیشن موبایل و نرم‌افزار سفارشی می‌سازد.':'AXIASOFT builds thoughtful websites, mobile applications and custom software.';/* The label names the language the button switches *to*, in that language's
+if(!isArticlePage())document.title=faMode?'آکسیاسافت':'AxiaSoft';const desc=document.querySelector('meta[name="description"]');if(desc&&!isArticlePage())desc.content=faMode?'AXIASOFT وب‌سایت، اپلیکیشن موبایل و نرم‌افزار سفارشی می‌سازد.':'AXIASOFT builds thoughtful websites, mobile applications and custom software.';/* The label names the language the button switches *to*, in that language's
    own two letters, so it is the same width in both directions: "EN" while the
    page is Persian, "FA" while it is English. It read "EN" in Persian mode and
    "فارسی" in English mode, which mixed the two conventions - an English

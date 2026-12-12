@@ -1,8 +1,8 @@
 """Round 53: six follow-ups from reading the round-52 build.
 
-1. The tab said اکسی‌اسافت. The name is «آکسی اسافت»: with the madda, and with a
-   real space between the two halves rather than the invisible ZWNJ that was
-   joining them. It is written that way everywhere now.
+1. The tab said اکسی‌اسافت. The name is «آکسیاسافت»: with the madda, and as one
+   unbroken run of letters - no ZWNJ, no space. It is written that way
+   everywhere now.
 2. The category drawer opened like a modal: measured from its button, but with
    a dimmed backdrop, a dialog role, `aria-modal`, a scroll lock and a Tab
    trap. It is a menu over a page that is still live, so all of that is gone.
@@ -32,11 +32,12 @@ I18N = (PUBLIC / 'i18n.js').read_text(encoding='utf-8')
 BLOG = (ROOT / 'server' / 'blog.py').read_text(encoding='utf-8')
 
 # The spelling, written by codepoint so the difference is visible in a test that
-# is about the difference. U+0622 is آ (alef with madda), U+0627 is ا, U+0020 is
-# a space and U+200C is the ZWNJ that must NOT be used between the halves.
-SPELLED_RIGHT = '\u0622\u06a9\u0633\u06cc\u0020\u0627\u0633\u0627\u0641\u062a'
-SPELLED_WRONG = '\u0627\u06a9\u0633\u06cc\u200c\u0627\u0633\u0627\u0641\u062a'
-JOINED_WRONG = '\u0622\u06a9\u0633\u06cc\u200c\u0627\u0633\u0627\u0641\u062a'
+# is about the difference. U+0622 is آ (alef with madda), U+0627 is ا, and both
+# U+0020 (a space) and U+200C (a ZWNJ) are separators this name must NOT use.
+SPELLED_RIGHT = '\u0622\u06a9\u0633\u06cc\u0627\u0633\u0627\u0641\u062a'
+SPELLED_WRONG = '\u0627\u06a9\u0633\u06cc\u200c\u0627\u0633\u0627\u0641\u062a'      # plain alef, ZWNJ
+SPACED_WRONG = '\u0622\u06a9\u0633\u06cc\u0020\u0627\u0633\u0627\u0641\u062a'      # a space
+JOINED_WRONG = '\u0622\u06a9\u0633\u06cc\u200c\u0627\u0633\u0627\u0641\u062a'      # a ZWNJ
 
 
 def fn(name):
@@ -65,27 +66,28 @@ class TheTabSpellsTheNameTheWayTheSiteDoes(unittest.TestCase):
             text = (PUBLIC / path).read_text(encoding='utf-8')
             self.assertNotIn(SPELLED_WRONG, text, f'{path} still has the old spelling')
 
-    def test_the_halves_are_separated_by_a_real_space(self):
-        """Round 54: the ZWNJ was the wrong join.
+    def test_there_is_no_separator_between_the_halves(self):
+        """Round 55: not a ZWNJ, not a space - nothing.
 
-        A ZWNJ is invisible - it stops two letters ligating, not separates two
-        words - so «آکسی‌اسافت» rendered as one solid run while the person the
-        name belongs to reads, and writes, two words. The separator is U+0020.
+        The name is one unbroken run of letters. Both separators were tried
+        first, in that order; neither is what the name is.
         """
-        self.assertIn('\u0020', SPELLED_RIGHT)
+        self.assertNotIn('\u0020', SPELLED_RIGHT)
         self.assertNotIn('\u200c', SPELLED_RIGHT)
+        self.assertNotIn('\u00a0', SPELLED_RIGHT)
 
-    def test_no_file_joins_them_with_a_zwnj(self):
+    def test_no_file_carries_a_separator_version(self):
         for path in ('index.html', 'app.js', 'i18n.js'):
             text = (PUBLIC / path).read_text(encoding='utf-8')
-            self.assertNotIn(JOINED_WRONG, text, f'{path} still joins the halves')
+            self.assertNotIn(JOINED_WRONG, text, f'{path} still joins the halves with a ZWNJ')
+            self.assertNotIn(SPACED_WRONG, text, f'{path} still separates the halves with a space')
 
-    def test_a_plain_space_survives_html(self):
-        # A space inside a <title> is preserved; this is the assertion that
-        # catches a stray &nbsp; or a non-breaking join creeping back in.
+    def test_the_title_is_nine_letters_and_nothing_else(self):
+        # The check that catches any separator at all, whatever it is: the
+        # name is nine letters with nothing between them.
         m = re.search(r'<title>([^<]*)</title>', HTML)
-        self.assertIn(' ', m.group(1))
-        self.assertNotIn('\u00a0', m.group(1))
+        self.assertEqual(len(m.group(1)), 9, repr(m.group(1)))
+        self.assertEqual(m.group(1), SPELLED_RIGHT)
 
 
 class TheDrawerIsAMenuNotAModal(unittest.TestCase):
