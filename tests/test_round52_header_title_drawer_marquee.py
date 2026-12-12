@@ -253,12 +253,27 @@ class ThePhoneMenuIsACard(unittest.TestCase):
         self.assertIn("addEventListener('pointerdown'", APP)
         self.assertIn('outsidePress', APP)
 
-    def test_the_dimmed_background_is_not_a_second_element(self):
-        # One element, with the scrim drawn by its own :before. A backdrop div
-        # would have to be inserted and removed alongside the nav, and the two
-        # could disagree about when the menu is open.
-        self.assertRegex(CSS, r'\.mobile-nav:before\s*\{[^}]*position:fixed')
-        self.assertRegex(CSS, r'\.mobile-nav:before\s*\{[^}]*z-index:-1')
+    def test_the_wash_cannot_paint_over_the_panel(self):
+        """Round 56 replaced the `:before` scrim, and this test with it.
+
+        The old version asserted a `:before` with `z-index:-1`, reasoning that a
+        negative z-index puts the scrim behind the panel. It does not. The nav
+        is `position:fixed` with a z-index, so it is a stacking context; its
+        `:before` is a child, and a stacking context paints its own background
+        first and negative-z children second. The scrim therefore painted on
+        top of the panel's background - invisible in dark mode, a grey wash in
+        light mode (#eef3f9 became #6d7279).
+
+        What matters is not the mechanism but the property: the wash must not
+        be a descendant of the panel, because a descendant can always be
+        ordered over it.
+        """
+        self.assertRegex(CSS, r'\.mobile-scrim\s*\{[^}]*position:fixed')
+        self.assertNotRegex(CSS, r'\.mobile-nav:before\s*\{[^}]*background')
+        # Inserted as a sibling behind the nav, and removed with it.
+        self.assertIn("scrim.className='mobile-scrim'", APP)
+        self.assertIn('insertBefore(scrim,nav)', APP)
+        self.assertIn('scrim.remove()', APP)
 
     def test_it_animates_in(self):
         self.assertIn('@keyframes mobileNavIn', CSS)
