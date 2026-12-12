@@ -1,7 +1,8 @@
 """Round 53: six follow-ups from reading the round-52 build.
 
-1. The tab said اکسی‌اسافت. The name is آکسی‌اسافت - with the madda the user
-   spelled it with - and it is written that way everywhere now.
+1. The tab said اکسی‌اسافت. The name is «آکسی اسافت»: with the madda, and with a
+   real space between the two halves rather than the invisible ZWNJ that was
+   joining them. It is written that way everywhere now.
 2. The category drawer opened like a modal: measured from its button, but with
    a dimmed backdrop, a dialog role, `aria-modal`, a scroll lock and a Tab
    trap. It is a menu over a page that is still live, so all of that is gone.
@@ -30,10 +31,12 @@ HTML = (PUBLIC / 'index.html').read_text(encoding='utf-8')
 I18N = (PUBLIC / 'i18n.js').read_text(encoding='utf-8')
 BLOG = (ROOT / 'server' / 'blog.py').read_text(encoding='utf-8')
 
-# The two spellings, spelled out by codepoint so the difference is visible in a
-# test that is about the difference. U+0622 is آ (alef with madda); U+0627 is ا.
-SPELLED_RIGHT = '\u0622\u06a9\u0633\u06cc\u200c\u0627\u0633\u0627\u0641\u062a'
+# The spelling, written by codepoint so the difference is visible in a test that
+# is about the difference. U+0622 is آ (alef with madda), U+0627 is ا, U+0020 is
+# a space and U+200C is the ZWNJ that must NOT be used between the halves.
+SPELLED_RIGHT = '\u0622\u06a9\u0633\u06cc\u0020\u0627\u0633\u0627\u0641\u062a'
 SPELLED_WRONG = '\u0627\u06a9\u0633\u06cc\u200c\u0627\u0633\u0627\u0641\u062a'
+JOINED_WRONG = '\u0622\u06a9\u0633\u06cc\u200c\u0627\u0633\u0627\u0641\u062a'
 
 
 def fn(name):
@@ -62,12 +65,27 @@ class TheTabSpellsTheNameTheWayTheSiteDoes(unittest.TestCase):
             text = (PUBLIC / path).read_text(encoding='utf-8')
             self.assertNotIn(SPELLED_WRONG, text, f'{path} still has the old spelling')
 
-    def test_it_is_still_one_word(self):
-        # The complaint read as if the two halves had come apart. A ZWNJ keeps
-        # them one word while letting each half shape on its own; a plain space
-        # would make the name two words in a tab that must read as one.
-        self.assertIn('\u200c', SPELLED_RIGHT)
-        self.assertNotIn(' ', SPELLED_RIGHT)
+    def test_the_halves_are_separated_by_a_real_space(self):
+        """Round 54: the ZWNJ was the wrong join.
+
+        A ZWNJ is invisible - it stops two letters ligating, not separates two
+        words - so «آکسی‌اسافت» rendered as one solid run while the person the
+        name belongs to reads, and writes, two words. The separator is U+0020.
+        """
+        self.assertIn('\u0020', SPELLED_RIGHT)
+        self.assertNotIn('\u200c', SPELLED_RIGHT)
+
+    def test_no_file_joins_them_with_a_zwnj(self):
+        for path in ('index.html', 'app.js', 'i18n.js'):
+            text = (PUBLIC / path).read_text(encoding='utf-8')
+            self.assertNotIn(JOINED_WRONG, text, f'{path} still joins the halves')
+
+    def test_a_plain_space_survives_html(self):
+        # A space inside a <title> is preserved; this is the assertion that
+        # catches a stray &nbsp; or a non-breaking join creeping back in.
+        m = re.search(r'<title>([^<]*)</title>', HTML)
+        self.assertIn(' ', m.group(1))
+        self.assertNotIn('\u00a0', m.group(1))
 
 
 class TheDrawerIsAMenuNotAModal(unittest.TestCase):

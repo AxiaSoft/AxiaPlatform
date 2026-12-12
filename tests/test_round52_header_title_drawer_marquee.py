@@ -3,7 +3,7 @@
 1. «استودیوی مستقل نرم‌افزار · نورنبرگ» sat above the home headline and said
    the same thing the hero already said, in the corner of the eye. Removed.
 2. The browser tab named a headline. It names the site now, in the language
-   the page is being read in: اکسی‌اسافت in Persian, AxiaSoft in English.
+   the page is being read in: آکسی اسافت in Persian, AxiaSoft in English.
 3. AURION was the fifth item in a four-item menu. It is a product, so it lives
    in the catalog, where the other products are.
 4. On a desktop the category drawer opened as a full-height panel on the far
@@ -67,11 +67,17 @@ class TheTabNamesTheSite(unittest.TestCase):
     def test_the_static_page_starts_with_the_brand(self):
         m = re.search(r'<title>([^<]*)</title>', HTML)
         self.assertIsNotNone(m)
-        self.assertEqual(m.group(1), 'آکسی‌اسافت',
+        # Round 54 changed the spelling (madda, and a real space between the
+        # halves). The value is read from the one helper that owns it, so a
+        # spelling change is asserted in test_round53_*, not duplicated here.
+        m_helper = re.search(r"return \(lang \|\| document\.documentElement\.lang\) === 'en' \? 'AxiaSoft' : '([^']+)'", APP)
+        self.assertIsNotNone(m_helper, 'the Persian name must come from siteName()')
+        self.assertEqual(m.group(1), m_helper.group(1),
                          'the Persian page must not flash a headline first')
 
     def test_the_language_switch_renames_the_tab(self):
-        self.assertIn("document.title=faMode?'آکسی‌اسافت':'AxiaSoft'", I18N)
+        self.assertRegex(I18N, r"document\.title=faMode\?'[^']+':'AxiaSoft'",
+                         'the switch must rename the tab, in both languages')
 
     def test_every_write_goes_through_one_helper(self):
         """A title written in six places drifts in five of them."""
