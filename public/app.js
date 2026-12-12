@@ -2154,6 +2154,17 @@ if(mobileMenuButton){
         `</a>`).join('')+
       `</div>`;
     document.body.append(nav);
+    /* The wash behind the panel is its own element, not a pseudo-element on the
+       nav. A ::before would be a child of the panel's stacking context, which
+       paints the scrim OVER the panel's own background - that is what turned
+       the light-mode menu grey while leaving dark mode looking fine. A sibling
+       behind the nav cannot do that. */
+    if(!$('.mobile-scrim')){
+      const scrim=document.createElement('div');
+      scrim.className='mobile-scrim';
+      scrim.setAttribute('aria-hidden','true');
+      document.body.insertBefore(scrim,nav);
+    }
     mobileMenuButton.setAttribute('aria-expanded','true');
     /* The page behind the menu must not scroll under a thumb that is trying to
        scroll the menu. The blog's old drawer did this; the storefront's did
@@ -2174,7 +2185,12 @@ if(mobileMenuButton){
       window.removeEventListener('resize',wideClose);
       window.removeEventListener('orientationchange',wideClose);
       document.removeEventListener('pointerdown',outsidePress,true);
-      window.setTimeout(()=>{nav.remove();if(refocus)mobileMenuButton.focus()},duration)
+      window.setTimeout(()=>{
+        nav.remove();
+        const scrim=$('.mobile-scrim');
+        if(scrim)scrim.remove();
+        if(refocus)mobileMenuButton.focus();
+      },duration)
     };
     $('.close-mobile',nav).onclick=()=>closeMenu();
     $$('a',nav).forEach(a=>a.onclick=()=>closeMenu());
@@ -2183,9 +2199,9 @@ if(mobileMenuButton){
        there was no outside to tap - every press landed on the menu. As a
        floating panel there is a lot of page showing around it, and a thumb
        that reaches for the page and hits a dead scrim learns nothing. The
-       scrim is the nav's own pseudo-element, so the test is "the press was not
-       inside the nav", which a fixed inset overlay cannot answer by
-       itself. */
+       scrim is `pointer-events:none`, so a press "outside" can never be
+       swallowed by it; the test is simply "the press was not inside the
+       nav". */
     document.addEventListener('pointerdown',outsidePress,true);
     function outsidePress(e){
       if(!nav.isConnected)return document.removeEventListener('pointerdown',outsidePress,true);

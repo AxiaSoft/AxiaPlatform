@@ -1,6 +1,6 @@
 @import url('');
-:root{font-family:"Inter",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:dark;--bg:#080d18;--bg2:#0c1321;--surface:rgba(17,27,45,.76);--surface2:#121d30;--surface3:#18243a;--text:#ffffff;--muted:rgba(255,255,255,.74);--faint:rgba(255,255,255,.56);--line:rgba(170,194,230,.13);--blue:#6aa9ff;--blue2:#3888ff;--blueglow:rgba(55,136,255,.22);--green:#52d5b0;--amber:#f4c879;--red:#ff8791;--shadow:0 28px 80px rgba(0,0,0,.3);--radius:20px;--header:rgba(8,13,24,.72)}
-[data-theme=light]{color-scheme:light;--bg:#f5f8fc;--bg2:#eef3f9;--surface:rgba(255,255,255,.78);--surface2:#fff;--surface3:#edf3fb;--text:#000000;--muted:rgba(0,0,0,.74);--faint:rgba(0,0,0,.56);--line:rgba(42,69,107,.13);--blue:#246fd1;--blue2:#327fe5;--blueglow:rgba(53,126,222,.12);--green:#148b6b;--amber:#a87819;--red:#c34556;--shadow:0 25px 70px rgba(43,70,108,.12);--header:rgba(245,248,252,.76)}
+:root{font-family:"Inter",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:dark;--bg:#080d18;--bg2:#0c1321;--surface:rgba(17,27,45,.76);--surface2:#121d30;--surface3:#18243a;--text:#ffffff;--muted:rgba(255,255,255,.74);--faint:rgba(255,255,255,.56);--line:rgba(170,194,230,.13);--blue:#6aa9ff;--blue2:#3888ff;--blueglow:rgba(55,136,255,.22);--green:#52d5b0;--amber:#f4c879;--red:#ff8791;--shadow:0 28px 80px rgba(0,0,0,.3);--radius:20px;--header:rgba(8,13,24,.72);--scrim:rgba(4,8,16,.55)}
+[data-theme=light]{color-scheme:light;--bg:#f5f8fc;--bg2:#eef3f9;--surface:rgba(255,255,255,.78);--surface2:#fff;--surface3:#edf3fb;--text:#000000;--muted:rgba(0,0,0,.74);--faint:rgba(0,0,0,.56);--line:rgba(42,69,107,.13);--blue:#246fd1;--blue2:#327fe5;--blueglow:rgba(53,126,222,.12);--green:#148b6b;--amber:#a87819;--red:#c34556;--shadow:0 25px 70px rgba(43,70,108,.12);--header:rgba(245,248,252,.76);--scrim:rgba(31,53,84,.22)}
 *{box-sizing:border-box}html{scroll-behavior:smooth}/* The body is a column at least one viewport tall and main takes the slack, so
    the footer rests on the bottom edge even when a route is short — an empty
    account page, a policy page on a tall monitor — instead of floating in the
@@ -228,15 +228,28 @@ img{max-width:100%}
    background:var(--bg2);border:1px solid var(--line);border-radius:18px;
    box-shadow:0 26px 60px rgba(0,0,0,.5);
    animation:mobileNavIn .2s cubic-bezier(.2,.72,.24,1) both}
- /* The scrim that makes the page behind recede is a pseudo-element on the
-    nav itself, because the menu is the only thing inserted into <body> on
-    press. It is positioned fixed, so it stays put while the panel's own list
-    scrolls; `inset: -100vh -100vw` and a huge negative z-index keep it behind
-    the panel and over the page.
-    pointer-events are off on it: the backdrop is visual, and a tap outside is
-    handled by the page's own listener rather than by a hit target that would
-    swallow the first tap. */
- .mobile-nav:before{content:"";position:fixed;inset:0;z-index:-1;background:rgba(4,8,16,.55);backdrop-filter:blur(3px);animation:mobileScrimIn .2s ease both}
+ /* The wash behind the panel, so the page it covers recedes.
+
+    It used to be `.mobile-nav:before` with `z-index:-1`, which looks like it
+    puts the scrim behind the panel but does the opposite. The nav is
+    `position:fixed` with a z-index, so it is a stacking context; the scrim is
+    a *child* of it, and a stacking context paints its own background first and
+    its negative-z children second. The scrim therefore landed on top of the
+    panel's own solid background and under its text - the panel was painted
+    `--bg2`, then covered by a 55% near-black wash.
+
+    In dark mode that is invisible: a dark wash over a dark panel. In light mode
+    it turned `#eef3f9` into `#6d7279` - the muddy grey the phone menu showed.
+    The colour was not wrong; it was in the wrong place.
+
+    So the wash is no longer a child of the panel. It is a sibling element
+    (`.mobile-scrim`), inserted behind it, which is the only arrangement that
+    cannot paint over the surface it is supposed to sit behind. It also gets
+    `pointer-events:none` - the old rule's comment claimed that but the
+    declaration was never written, so on a phone the wash was silently eating
+    taps meant for the page. */
+ .mobile-scrim{position:fixed;inset:0;z-index:59;background:var(--scrim);
+   pointer-events:none;animation:mobileScrimIn .2s ease both}
  @keyframes mobileScrimIn{from{opacity:0}to{opacity:1}}
  .mobile-nav-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 4px 8px}
  .mobile-nav-title{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);font-weight:600}
@@ -253,7 +266,7 @@ img{max-width:100%}
  .mobile-nav .close-mobile{flex:none;width:32px;height:32px;border-radius:9px}
 }
 @keyframes mobileNavIn{from{opacity:0;transform:translateY(-10px) scale(.98)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.mobile-nav,.mobile-nav:before{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.mobile-nav,.mobile-scrim{animation:none!important}}
 
 /* Requested pointer effects: selected marks/cards get real pointer-driven 3D tilt and a local light spot. */
 /* The wordmark is 4.74:1, so a width in the 40s renders it about 10px tall —
@@ -1913,7 +1926,7 @@ html[data-perf="low"] .modal-overlay,
 html[data-perf="low"] .modal,
 html[data-perf="low"] .chat-panel,
 html[data-perf="low"] .mobile-nav,
-html[data-perf="low"] .mobile-nav:before,
+html[data-perf="low"] .mobile-scrim,
 html[data-perf="low"] .preview-bar,
 html[data-perf="low"] .cover-label,
 html[data-perf="low"] .catalog-drawer-btn,
