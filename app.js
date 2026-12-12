@@ -2772,9 +2772,34 @@ function catalogDrawer(items, active){
    panel keeps its full-height sidebar geometry. */
 const DRAWER_ANCHOR_MIN=821;   // the same breakpoint the header uses
 function anchorDrawerToButton(layer, btn){
-  if(!btn)return;
-  const r=btn.getBoundingClientRect();
+  /* Below the breakpoint the panel is a bottom sheet and needs no anchor. */
   if(window.innerWidth < DRAWER_ANCHOR_MIN)return;
+  /* On a desktop the anchored rule is also what makes the layer visible
+     (`display:block`), so bailing out when the button is missing left the
+     panel undisplayed - "there is no drawer at all". A button that cannot be
+     measured now falls back to a centred panel near the top of the window
+     rather than to nothing. */
+  if(!btn){
+    const style=layer.style;
+    style.setProperty('--drawer-anchor-top','96px');
+    style.setProperty('--drawer-anchor-start','50%');
+    style.setProperty('--drawer-anchor-width','320px');
+    layer.dataset.anchored='';
+    layer.dataset.floating='';
+    return;
+  }
+  const r=btn.getBoundingClientRect();
+  /* A button that has not been laid out yet - zero width and height - would
+     give a panel 0px wide. */
+  if(!r.width||!r.height){
+    const style=layer.style;
+    style.setProperty('--drawer-anchor-top','96px');
+    style.setProperty('--drawer-anchor-start','50%');
+    style.setProperty('--drawer-anchor-width','320px');
+    layer.dataset.anchored='';
+    layer.dataset.floating='';
+    return;
+  }
   /* `inset-inline-start` in the stylesheet is measured from whichever edge the
      page starts on, so the number has to be too. In Persian the page starts on
      the right, and the button's distance from that edge is its `right` inset

@@ -201,7 +201,7 @@ class TheDesktopDrawerOpensUnderItsButton(unittest.TestCase):
         self.assertIn('min-width: 821px', CSS[start:i])
 
     def test_the_panel_is_positioned_with_logical_properties(self):
-        i = CSS.index('.drawer-layer[data-anchored] .drawer {')
+        i = CSS.index('.drawer-layer[data-anchored] .drawer{')
         block = CSS[i:CSS.index('}', CSS.index('{', i))]
         self.assertIn('inset-inline-start', block,
                       'a physical left would be on the wrong side in Persian')
