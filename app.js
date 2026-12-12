@@ -2829,6 +2829,110 @@ function anchorDrawerToButton(layer, btn){
   style.setProperty('--drawer-anchor-width',`${Math.round(r.width)}px`);
   layer.dataset.anchored='';
 }
+/* ---------------------------------------------------------- dragging a sheet
+   The phone drawer is a sheet on the bottom edge with a grab handle drawn on
+   it, and the handle was a promise the panel did not keep: it said "drag me"
+   and nothing happened. A sheet you cannot push back down is worse than one
+   with no handle, because the handle is itself an instruction.
+
+   The drag is deliberately narrow in scope:
+
+     * it only exists below the anchor breakpoint, i.e. only where the panel is
+       a sheet. On a desktop the panel hangs under its button and has no edge
+       to be pushed off, so a vertical drag there means nothing;
+     * it only starts on the handle or the header. The list below is a scroll
+       region, and a drag that begins in a scroll region has to be a scroll -
+       taking it for a dismissal would make the list impossible to read on a
+       phone with eight categories in it;
+     * it tracks the finger one-to-one until release, then commits or snaps
+       back against the same threshold the eye expects: a third of the panel,
+       or a flick. Distance alone would ignore a short fast throw; velocity
+       alone would ignore a slow deliberate push.
+
+   Nothing here is modal. The page stays live behind the sheet, and letting go
+   without passing the threshold leaves the drawer exactly as it was.
+*/
+const DRAWER_DRAG_COMMIT=0.32;    // share of the panel's height
+const DRAWER_DRAG_FLICK=0.55;     // px per ms - a quick throw, not a nudge
+function bindDrawerDrag(layer, panel, close){
+  const head=panel.querySelector('.drawer-head');
+  let dragging=false, startY=0, lastY=0, lastT=0, offset=0, velocity=0;
+  /* A press that began on a control is a press, not a drag: the close button
+     sits inside the header and must stay a tap target. */
+  const onControl=el=>!!(el && el.closest && el.closest('button,a,input,textarea,select'));
+
+  function begin(e){
+    if(window.innerWidth>=DRAWER_ANCHOR_MIN)return;   // not a sheet here
+    if(e.button!==undefined && e.button!==0)return;   // primary pointer only
+    /* The handle is a pseudo-element, so a press on it reports the panel as
+       the target - that is why `target===panel` is part of the test and not
+       just the header. */
+    const inHandle=e.target===panel;
+    const inHead=head && head.contains(e.target);
+    if(!inHandle && !inHead)return;
+    if(onControl(e.target))return;
+    dragging=true; startY=e.clientY; lastY=e.clientY; lastT=performance.now();
+    offset=0; velocity=0;
+    panel.classList.add('is-dragging');
+    /* Capture keeps the move events coming to this panel even when the finger
+       outruns it, which is what stops the sheet being left mid-air with the
+       pointer already off it. */
+    if(panel.setPointerCapture && e.pointerId!==undefined){
+      try{panel.setPointerCapture(e.pointerId)}catch(_){}
+    }
+    e.preventDefault();
+  }
+
+  function move(e){
+    if(!dragging)return;
+    const now=performance.now();
+    const delta=e.clientY-lastY;
+    const span=Math.max(1, now-lastT);
+    velocity=delta/span;                 // px per ms, last sampled
+    lastY=e.clientY; lastT=now;
+    /* Downward only. The sheet is already against the bottom edge, so an
+       upward drag has nowhere to go; clamping keeps the panel from detaching
+       into the page and exposing a gap under it. */
+    offset=Math.max(0, e.clientY-startY);
+    panel.style.transform=`translateY(${offset}px)`;
+  }
+
+  function end(e){
+    if(!dragging)return;
+    dragging=false;
+    panel.classList.remove('is-dragging');
+    if(panel.releasePointerCapture && e && e.pointerId!==undefined){
+      try{panel.releasePointerCapture(e.pointerId)}catch(_){}
+    }
+    const height=panel.getBoundingClientRect().height || 1;
+    const farEnough=offset > height*DRAWER_DRAG_COMMIT;
+    const flicked=velocity > DRAWER_DRAG_FLICK && offset > 12;
+    if(farEnough || flicked){
+      /* Do not clear the inline transform here. `close` drops `is-open` first
+         and only then clears the drag transform, so the sheet keeps going
+         down from where the finger left it. Clearing first would let it snap
+         up to 0 for a frame before the exit started - a visible bounce in the
+         wrong direction. */
+      close(false);
+      return;
+    }
+    /* Not far enough: snap home. Clearing the inline transform lets the
+       sheet's own transition carry it back, which is the same curve it opens
+       with, so a cancelled drag looks like a decision reversed rather than a
+       second animation. */
+    panel.style.transform='';
+    offset=0;
+  }
+
+  panel.addEventListener('pointerdown',begin,{passive:false});
+  panel.addEventListener('pointermove',move,{passive:true});
+  panel.addEventListener('pointerup',end);
+  panel.addEventListener('pointercancel',end);
+  /* If the panel is closed mid-drag by some other path (Escape, a route
+     change), the inline transform must not outlive it. */
+  return ()=>{ panel.style.transform=''; panel.classList.remove('is-dragging'); };
+}
+
 function openCatalogDrawer(items, active){
   if($('#catalog-drawer'))return;
   document.body.insertAdjacentHTML('beforeend', catalogDrawer(items, active));
@@ -2853,6 +2957,10 @@ function openCatalogDrawer(items, active){
     document.removeEventListener('keydown',onKey);
     document.removeEventListener('pointerdown',onOutside,true);
     window.removeEventListener('resize',reanchor);
+    /* A drag that was still in flight when something else closed the panel
+       would otherwise leave an inline transform on an element that is about to
+       be removed, and a `.is-dragging` class that disables its transition. */
+    if(typeof endDrag==='function')endDrag();
     const done=()=>{layer.remove();if(refocus&&btn)btn.focus()};
     reduced?done():window.setTimeout(done,260);
   };
@@ -2878,6 +2986,11 @@ function openCatalogDrawer(items, active){
   }
   document.addEventListener('keydown',onKey);
   document.addEventListener('pointerdown',onOutside,true);
+  /* The sheet can be pushed back down by its handle or its header. `close`
+     gets `refocus=false` from there: the finger that threw the sheet away is
+     not asking for the keyboard to jump back to the trigger. */
+  const panel=layer.querySelector('.drawer')||layer;
+  const endDrag=bindDrawerDrag(layer, panel, close);
   $$('[data-drawer-close]', layer).forEach(el=>el.onclick=()=>close());
   $$('.drawer-item', layer).forEach(button=>button.onclick=()=>{
     const id=button.dataset.filter;
