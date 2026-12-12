@@ -133,7 +133,7 @@ class TheDrawerIsAMenuNotAModal(unittest.TestCase):
         layer = layer[:layer.index('}')]
         self.assertIn('pointer-events:none', layer.replace(' ', ''))
         # and the panel opts back in.
-        self.assertRegex(CSS, r'\.drawer-layer\[data-anchored\] \.drawer \{[^}]*pointer-events:\s*auto')
+        self.assertRegex(CSS, r'\.drawer-layer\[data-anchored\] \.drawer\{[^}]*pointer-events:\s*auto')
 
     def test_a_phone_gets_a_sheet_not_a_sidebar(self):
         sheet = CSS[CSS.index('@media (max-width: 820px)', CSS.index('.drawer-layer')):]

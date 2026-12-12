@@ -1110,77 +1110,130 @@ body.preview-open .topbar { visibility: hidden; }
 .catalog-drawer-btn .drawer-caret{width:14px;height:14px;color:var(--faint);transform:rotate(90deg);flex:none}
 html[dir="rtl"] .catalog-drawer-btn .drawer-caret{transform:rotate(-90deg)}
 
-/* The layer exists only to hold the panel in a fixed frame: it is click-through
-   (`pointer-events:none`) and has no background of its own. There is no scrim
-   any more - dimming the page and then putting the panel in the corner of it
-   was the modal reading the visitor objected to. */
+/* --------------------------------------------------------------- the drawer
+   A real drawer: a solid surface that comes out of the edge of the screen,
+   with the list of categories on it.
+
+   It is rebuilt here because the previous version had stopped being a drawer
+   at all. The base rule for the panel had been removed when the modal parts
+   were taken out, so what was left was a positioned box with no background and
+   no border - a transparent rectangle whose only visible contents were the
+   rows. On a wide screen it opened under its button (right position, invisible
+   surface); anywhere the two media queries did not both apply, it opened with
+   no geometry at all, which is why it read as "there is no drawer here".
+
+   The rules are ordered from the general to the specific: one opaque base that
+   always applies, then the phone's bottom sheet, then the desktop panel
+   hanging under its trigger. No `backdrop-filter` anywhere - the surface is
+   solid, which is the ask, and it is also the cheap thing to paint. */
+
 .drawer-layer{position:fixed;inset:0;z-index:70;display:flex;pointer-events:none}
-/* On a phone the panel is a sheet on the bottom edge, not a sidebar. It is
-   anchored to the bottom of the viewport and rises into place, which puts the
-   list where a thumb already is and leaves the top half of the screen showing
-   the page it belongs to. */
+
+/* The panel itself. Opaque `--surface2`, a hairline border, a real shadow.
+   Everything below overrides position and size; none of it has to remember to
+   supply a background again. */
+.drawer{
+  position:absolute;
+  display:flex;
+  flex-direction:column;
+  box-sizing:border-box;
+  background:var(--surface2);          /* opaque in both themes: #121d30 / #fff */
+  border:1px solid var(--line);
+  box-shadow:0 30px 70px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.28);
+  color:var(--text);
+  pointer-events:auto;
+  overflow:hidden;
+  z-index:1;
+  /* Stated, not inherited. The desktop rule below starts the panel at
+     `opacity:0` so it can fade in; without an explicit 1 here, a panel shown on
+     the phone path (which does not set opacity at all) would stay invisible,
+     and the drawer would be a rectangle of nothing again. */
+  opacity:1;
+}
+
+/* ---------------------------------------------------------------- a phone
+   A sheet on the bottom edge. It rises into place, keeps to 72% of the
+   viewport, and never covers the header - the page it belongs to stays
+   visible above it. */
 @media (max-width: 820px) {
   .drawer-layer{display:block}
-  .drawer{position:absolute;inset-inline:0;inset-block-end:0;width:100%;height:auto;max-height:min(72vh,560px);border:0;border-top-left-radius:20px;border-top-right-radius:20px;border-top:1px solid var(--line);padding:16px 16px max(18px,env(safe-area-inset-bottom));pointer-events:auto;transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.72,.24,1)}
-  .drawer-layer.is-open .drawer{transform:translateY(0)}
+  .drawer{
+    inset-inline:0;
+    inset-block-end:0;
+    width:100%;
+    height:auto;
+    max-height:min(72vh,560px);
+    border:0;
+    border-top:1px solid var(--line);
+    border-top-left-radius:20px;
+    border-top-right-radius:20px;
+    padding:16px 16px max(18px,env(safe-area-inset-bottom));
+    opacity:1;
+    transform:translateY(100%);
+    transition:transform .28s cubic-bezier(.2,.72,.24,1);
+  }
+  .drawer-layer.is-open .drawer{transform:translateY(0);opacity:1}
   /* The grab handle: it says "this came up from the edge and goes back down",
      which is the one thing a sheet cannot say in words. */
-  .drawer:before{content:"";display:block;width:42px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 12px;flex:none}
+  .drawer:before{content:"";display:block;flex:none;width:42px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 12px}
   .drawer-note{display:none}
   .drawer-head h2{font-size:17px}
   .drawer-list{gap:8px;margin-top:12px}
   .drawer-item{padding:14px 15px;font-size:14px}
 }
-/* Wide screens: `display:none` until the anchor is measured, so an unanchored
-   panel can never flash at 0,0. */
-/* On a wide screen the panel opens under the button that opened it.
 
-   The button carries a caret, and a caret pointing down at a panel that
-   appears on the far edge of the window is the whole complaint: the drawer read
-   as a second, unrelated surface rather than as the list belonging to that one
-   control. It is a dropdown-shaped panel now - aligned to the button's inline
-   start, hanging from its lower edge, no taller than the space below it - while
-   staying the full-height sidebar below the breakpoint, where there is no
-   button to align to and the screen is the only sensible frame.
+/* --------------------------------------------------------------- a desktop
+   The panel hangs from the button that opened it: same inline start, its top
+   edge just below the button, no taller than the room it has.
 
-   The geometry is read from the button at open time (anchorDrawerToButton in
-   app.js) and arrives as custom properties. Nothing here hardcodes a side, so
-   the Persian mirror and a window resize both land in the right place. */
+   The geometry is measured from the button (anchorDrawerToButton in app.js) and
+   arrives as custom properties, because the button sits in a centred container
+   whose width follows the window, and in Persian the whole page mirrors.
+   `display:none` until that measurement exists, so an unanchored panel can
+   never flash at the top-left corner; the base rule above is what it lands on
+   the moment it is shown. */
+/* The fallback panel: centred over the page, because the button could not be
+   measured. It is a real panel all the same - solid, bordered, scrolled - so a
+   broken measurement costs the visitor a dropdown arrow, not the drawer. */
 @media (min-width: 821px) {
-  .drawer-layer[data-anchored] { display: block; }
-  .drawer-layer[data-anchored] .drawer {
-    /* The layer is click-through so the page stays usable; the panel itself
-       has to opt back into receiving the pointer. */
-    pointer-events: auto;
-    position: absolute;
-    inset-block-start: var(--drawer-anchor-top, 80px);
-    inset-inline-start: var(--drawer-anchor-start, auto);
-    width: min(calc(var(--drawer-anchor-width, 260px) + 120px), 420px);
-    max-width: calc(100vw - 32px);
-    height: auto;
-    max-height: min(62vh, 560px);
-    padding: 18px 16px 16px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: 0 30px 70px rgba(0, 0, 0, .48);
-    /* Opening downward from the button rather than sliding in from an edge:
-       a panel that grows out of the control it belongs to reads as that
-       control's list, which is what it is. */
-    transform: translateY(-8px) scale(.985);
-    transform-origin: top center;
-    opacity: 0;
-    transition: transform .18s cubic-bezier(.2,.72,.24,1), opacity .18s ease;
+  .drawer-layer[data-anchored]{display:block}
+  .drawer-layer[data-floating] .drawer{
+    inset-inline-start:50%;
+    transform:translateX(-50%) translateY(-8px) scale(.985);
+    transform-origin:top center;
   }
-  html[dir="rtl"] .drawer-layer[data-anchored] .drawer { transform: translateY(-8px) scale(.985); }
-  .drawer-layer[data-anchored].is-open .drawer { transform: translateY(0) scale(1); opacity: 1; }
-  /* The head is a dropdown header here, not a dialog title: it needs the note
-     gone (the list is short and self-evident) and less air around the title. */
-  .drawer-layer[data-anchored] .drawer-note { display: none; }
-  .drawer-layer[data-anchored] .drawer-head h2 { font-size: 15px; margin-top: 4px; }
-  .drawer-layer[data-anchored] .drawer-head .eyebrow { font-size: 9px; }
-  .drawer-layer[data-anchored] .drawer-list { gap: 6px; margin-top: 12px; }
-  .drawer-layer[data-anchored] .drawer-item { padding: 9px 11px; font-size: 12.5px; }
+  .drawer-layer[data-floating].is-open .drawer{transform:translateX(-50%) translateY(0) scale(1)}
+  html[dir="rtl"] .drawer-layer[data-floating] .drawer{transform:translateX(50%) translateY(-8px) scale(.985)}
+  html[dir="rtl"] .drawer-layer[data-floating].is-open .drawer{transform:translateX(50%) translateY(0) scale(1)}
+  .drawer-layer[data-anchored] .drawer{
+    /* The layer is click-through so the page behind stays usable; the panel is
+       the one thing in it that has to receive the pointer. Without this the
+       drawer drew perfectly and ignored every click, which reads as "this is
+       not a real drawer" even though it is on screen. */
+    pointer-events:auto;
+    inset-block-start:var(--drawer-anchor-top,80px);
+    inset-inline-start:var(--drawer-anchor-start,auto);
+    width:min(calc(var(--drawer-anchor-width,260px) + 140px),420px);
+    max-width:calc(100vw - 32px);
+    height:auto;
+    max-height:min(62vh,560px);
+    padding:16px 14px 14px;
+    border-radius:14px;
+    transform:translateY(-8px) scale(.985);
+    transform-origin:top center;
+    opacity:0;
+    transition:transform .18s cubic-bezier(.2,.72,.24,1),opacity .18s ease;
+  }
+  .drawer-layer[data-anchored].is-open .drawer{transform:translateY(0) scale(1);opacity:1}
+  /* A dropdown header, not a dialog title: the note goes (the list is short and
+     self-evident) and the title loses the air it had in a dialog head. */
+  .drawer-layer[data-anchored] .drawer-note{display:none}
+  .drawer-layer[data-anchored] .drawer-head h2{font-size:15px;margin-top:2px}
+  .drawer-layer[data-anchored] .drawer-head .eyebrow{font-size:9px}
+  .drawer-layer[data-anchored] .drawer-list{gap:5px;margin-top:10px}
+  .drawer-layer[data-anchored] .drawer-item{padding:9px 11px;font-size:12.5px}
 }
+
 .drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex:none}
 .drawer-head h2{font-size:20px;font-weight:600;letter-spacing:-.02em;margin:7px 0 0}
 .drawer-note{margin:12px 0 18px;font-size:11.5px;line-height:1.75;color:var(--muted);flex:none}
@@ -1188,12 +1241,18 @@ html[dir="rtl"] .catalog-drawer-btn .drawer-caret{transform:rotate(-90deg)}
    a panel taller than the screen; the head and the close button must stay put
    while the list moves under them. */
 .drawer-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:7px;scrollbar-width:thin;scrollbar-color:rgba(120,165,225,.4) transparent;padding-inline-end:2px}
-.drawer-item{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;flex:none;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font-size:13px;text-align:start;cursor:pointer;transition:border-color .18s,background .18s,transform .18s}
-.drawer-item:hover,.drawer-item:focus-visible{border-color:rgba(100,163,255,.45);background:var(--surface2);outline:none}
-.drawer-item.is-active{border-color:rgba(82,150,255,.5);background:var(--blueglow)}
+/* The rows are solid too. They used `--surface`, which is the glass token
+   (rgba(...,.76)): over the panel's own opaque background that is merely
+   muddy, and it is the reason the list still looked translucent after the
+   panel itself stopped being. `--surface3` is opaque in both themes. */
+.drawer-item{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;flex:none;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface3);color:var(--text);font-size:13px;text-align:start;cursor:pointer;transition:border-color .18s,background .18s}
+.drawer-item:hover,.drawer-item:focus-visible{border-color:rgba(100,163,255,.45);background:var(--surface3);filter:brightness(1.14);outline:none}
+.drawer-item.is-active{border-color:rgba(82,150,255,.55);background:var(--surface3);box-shadow:inset 0 0 0 1px rgba(82,150,255,.45)}
+.drawer-item.is-active .drawer-item-name{color:var(--blue)}
 .drawer-item-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drawer-item-note{flex:none;max-width:52%;color:var(--faint);font-size:10.5px;line-height:1.5;text-align:end}
 .drawer-item-count{flex:none;min-width:26px;text-align:center;padding:2px 8px;border-radius:99px;background:var(--surface3);color:var(--muted);font-size:10.5px;font-variant-numeric:tabular-nums}
-.drawer-item.is-active .drawer-item-count{background:rgba(82,150,255,.18);color:var(--blue)}
+.drawer-item.is-active .drawer-item-count{background:var(--surface3);color:var(--blue);box-shadow:inset 0 0 0 1px rgba(82,150,255,.45)}
 @media(max-width:650px){.catalog-drawer-btn{width:100%;justify-content:space-between}.catalog-drawer-label{flex:1;text-align:start}}
 @media(prefers-reduced-motion:reduce){.drawer{transition:none}}
 
