@@ -729,7 +729,7 @@ function setLanguage(lang){const faMode=lang==='fa';document.documentElement.lan
    helper app.js owns; it applies the same rule with the same two strings. The
    pair is asserted together in tests/test_round52_*.py so the two copies
    cannot drift into two different names. */
-if(!isArticlePage())document.title=faMode?'اکسی‌اسافت':'AxiaSoft';const desc=document.querySelector('meta[name="description"]');if(desc&&!isArticlePage())desc.content=faMode?'AXIASOFT وب‌سایت، اپلیکیشن موبایل و نرم‌افزار سفارشی می‌سازد.':'AXIASOFT builds thoughtful websites, mobile applications and custom software.';/* The label names the language the button switches *to*, in that language's
+if(!isArticlePage())document.title=faMode?'آکسی‌اسافت':'AxiaSoft';const desc=document.querySelector('meta[name="description"]');if(desc&&!isArticlePage())desc.content=faMode?'AXIASOFT وب‌سایت، اپلیکیشن موبایل و نرم‌افزار سفارشی می‌سازد.':'AXIASOFT builds thoughtful websites, mobile applications and custom software.';/* The label names the language the button switches *to*, in that language's
    own two letters, so it is the same width in both directions: "EN" while the
    page is Persian, "FA" while it is English. It read "EN" in Persian mode and
    "فارسی" in English mode, which mixed the two conventions - an English

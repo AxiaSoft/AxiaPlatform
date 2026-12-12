@@ -156,10 +156,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const layer = doc.getElementById('catalog-drawer');
 
   ck('pressing it opens the drawer', !!layer);
-  ck('the drawer is a modal dialog',
-    layer?.querySelector('[role="dialog"]')?.getAttribute('aria-modal') === 'true');
+  /* Round 53: it is a listbox, not a dialog. The page behind it is live -
+     that is what the report asked for - so the modal markers and the scroll
+     lock are gone, and the rows are options inside the list. */
+  ck('the drawer is a list of options, not a modal',
+    !!layer?.querySelector('[role="listbox"]')
+    && !layer?.querySelector('[role="dialog"]')
+    && !layer?.querySelector('[aria-modal]'));
+  ck('its rows are options',
+    [...(layer?.querySelectorAll('.drawer-item') || [])].every((r) => r.getAttribute('role') === 'option'));
   ck('the trigger reports it is expanded', trigger.getAttribute('aria-expanded') === 'true');
-  ck('the page behind it cannot scroll', doc.body.classList.contains('drawer-open'));
+  ck('the page behind it still scrolls', !doc.body.classList.contains('drawer-open'));
   ck('the drawer is named', !!doc.getElementById('drawer-title'));
 
   const rows = [...doc.querySelectorAll('.drawer-item')];

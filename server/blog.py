@@ -413,7 +413,7 @@ def head_tags(title, description, canonical, origin, base, kind, article=None, i
     # Twitter card carry below, because those are read by a search result or a
     # link preview, where "AxiaSoft" alone would say nothing about the page.
     # Two audiences, two strings, one of them short.
-    tab_title = 'اکسی‌اسافت' if lang == 'fa' else 'AxiaSoft'
+    tab_title = 'آکسی‌اسافت' if lang == 'fa' else 'AxiaSoft'
     blocks = [
         f'<title>{esc(tab_title)}</title>',
         f'<meta name="description" content="{esc(description)}">',

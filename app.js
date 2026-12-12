@@ -546,19 +546,39 @@ function detectLowPower(){
   const cores=navigator.hardwareConcurrency ?? 0;
   const memory=navigator.deviceMemory ?? 0;
   const saveData=!!(navigator.connection && navigator.connection.saveData);
+  const conn=navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   /* Save-Data is the visitor saying so outright, and is trusted alone. */
   if(saveData)return true;
-  /* Everything else is circumstantial, so it has to agree with itself before
-     the glass is taken away. A single core count is not evidence: a browser
-     that caps `hardwareConcurrency` for privacy (Firefox does, to 2 in some
-     configurations) would otherwise be permanently downgraded, and so would
-     every headless test runner. Two weak signals, or one at the floor, is a
-     different story. */
-  let weak=0;
-  if(cores && cores<=2)weak++;
-  if(memory && memory<=2)weak++;
-  if(cores && cores<=1)return true;      // one core is unambiguous
-  return weak>=2;
+  /* The connection is the other unambiguous signal: the glass is a paint cost
+     on a slow device, and a 2G/3G report ("slow-2g", "2g", "3g") is that device
+     saying it cannot keep up. `4g` is what every fast link reports, including
+     fibre, so it is not evidence either way and is skipped. */
+  if(conn && /(^|-)2g$|^3g$/.test(String(conn.effectiveType||'')))return true;
+  /* Core and memory counts are circumstantial, and each browser reports them
+     differently - Firefox caps `hardwareConcurrency` for privacy, Safari
+     reports no `deviceMemory` at all - so the two are weighed together rather
+     than trusted one at a time. The bars moved down for round 53: a phone with
+     four cores and 2GB of RAM is a low-power phone, and it used to keep the
+     glass. Anything at 4GB or above, or with six or more cores, still gets it. */
+  /* Only a *reported* value can be weak. An unreported one (0) is unknown,
+     not zero: a desktop that reports no cores and no memory used to score as
+     the weakest possible device and lost the glass it could easily afford. */
+  let weak=0, known=0;
+  if(cores){
+    known++;
+    if(cores<=2)weak+=2;                 // two cores is unambiguous
+    else if(cores<=4)weak+=1;
+  }
+  if(memory){
+    known++;
+    if(memory<=2)weak+=2;
+    else if(memory<=4)weak+=1;
+  }
+  /* Nothing reported at all: keep the glass. The frame-rate watch behind this
+     will take it off within a second and a half if the device is actually
+     struggling, which is a better answer than assuming it is. */
+  if(!known)return false;
+  return weak>=3;
 }
 function applyPerformanceMode(){
   const low=detectLowPower();
@@ -566,7 +586,58 @@ function applyPerformanceMode(){
   root.dataset.perf=low?'low':'high';
   return low;
 }
+/* The numbers a browser reports are a guess; the frame rate is the device
+   answering the question itself.
+
+   This is the case the detectors miss: a laptop with eight cores and 8GB that
+   is throttled, or a tablet that reports its big cores and runs on little ones.
+   For the first couple of seconds after load - which is when the page is
+   heaviest, the first paint of every card and the ambient layers - a rolling
+   median frame interval is watched. If most frames are slower than ~40fps the
+   device is not keeping up, and the glass comes off the same way it would have
+   on a 2-core phone: one `data-perf` attribute change, no reload, no layout
+   shift.
+
+   It only ever downgrades. A fast device is not promoted on the strength of
+   two seconds of idle time, because the guess and the measurement can only
+   disagree in the direction of "this really is slow" - and a visitor who
+   explicitly asked for ?perf=high is never overridden. */
+function watchFrameRate(){
+  if(typeof requestAnimationFrame!=='function')return;
+  try{ if(new URLSearchParams(location.search).get('perf')==='high')return;
+       if(localStorage.getItem(PERF_KEY)==='high')return; }catch(e){}
+  if(document.documentElement.dataset.perf==='low')return;
+  const samples=[];
+  let last=0, raf=0, frames=0;
+  const stop=()=>{ if(raf)cancelAnimationFrame(raf); raf=0; };
+  const tick=(now)=>{
+    if(last){
+      samples.push(now-last);
+      frames++;
+      /* Long enough to average over ~90 frames, short enough that a visitor
+         feels the page ease rather than reads about it. */
+      if(frames>=90){
+        const sorted=samples.slice().sort((a,b)=>a-b);
+        const median=sorted[Math.floor(sorted.length/2)]||0;
+        if(median>25){                       // slower than ~40fps
+          document.documentElement.dataset.perf='low';
+          document.documentElement.dataset.perfWhy='frame-rate';
+        }
+        stop(); return;
+      }
+    }
+    last=now;
+    raf=requestAnimationFrame(tick);
+  };
+  /* Started after the first paint has had a chance to finish, so the initial
+     layout cost is not mistaken for the device. */
+  raf=requestAnimationFrame(()=>{ last=0; tick(performance.now?performance.now():Date.now()); });
+  /* A tab left in the background stops producing frames; without this the
+     measurement would hang half-finished forever. */
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden)stop(); },{once:false});
+}
 applyPerformanceMode();
+watchFrameRate();
 function themeInit(){let t=localStorage.getItem('axia-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.dataset.theme=t;paintThemeIcon()}
 /* The administrator can choose what a first-time visitor sees. A visitor's own
    saved choice always wins - this only decides the default. */
@@ -578,12 +649,51 @@ function applyThemePreference(){if(!site.default_theme||localStorage.getItem('ax
    right, and did nothing; the theme never changed and nothing was stored.
    A delegated listener covers a button that is added at any time, by any
    page, including one added twice. */
+/* The theme changes under a circle that grows from the control that was
+   pressed, rather than in a single frame.
+
+   The mechanism is the browser's own View Transition, not a clone of the page:
+   `startViewTransition` snapshots the old picture, runs the callback, snapshots
+   the new one, and animates between them. All this file has to supply is the
+   origin - the button's centre - and the final radius, which has to reach the
+   furthest corner of the window or the circle uncovers part of the screen and
+   the change lands in two stages.
+
+   Two fallbacks, both deliberate. A browser without the API gets the old
+   instant change, which is correct, just less pretty. A visitor who asked for
+   reduced motion gets it too: a screen-filling wipe is exactly the sort of
+   full-page movement that setting exists to stop. */
+function switchTheme(event){
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  const apply = () => {
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem('axia-theme', next);
+    paintThemeIcon();
+  };
+  const btn = event && event.target && event.target.closest ? event.target.closest('.theme-toggle') : null;
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!btn || reduced || typeof document.startViewTransition !== 'function') { apply(); return; }
+  const box = btn.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  /* The radius that covers the window from that centre: the distance to the
+     furthest corner, which is not simply half the diagonal unless the origin
+     happens to be the middle of the screen. */
+  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  document.documentElement.style.setProperty('--theme-x', `${Math.round(x)}px`);
+  document.documentElement.style.setProperty('--theme-y', `${Math.round(y)}px`);
+  document.documentElement.style.setProperty('--theme-r', `${Math.round(radius)}px`);
+  document.documentElement.dataset.themeWipe = '1';
+  const transition = document.startViewTransition(apply);
+  /* The flag is what turns the animation on; it is cleared when this run
+     finishes, so a later route change or a browser-initiated snapshot does not
+     inherit a circle from a click that happened minutes ago. */
+  const done = () => { document.documentElement.removeAttribute('data-theme-wipe'); };
+  transition.finished.then(done, done);
+}
 document.addEventListener('click', event => {
   if (!event.target.closest || !event.target.closest('.theme-toggle')) return;
-  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  localStorage.setItem('axia-theme', next);
-  paintThemeIcon();
+  switchTheme(event);
 });
 async function refresh(){try{let x=await api('/api/me');me=x.user;csrf=x.csrf}catch{me=null}let b=$('#accountButton');if(b){const isAdmin=!!me&&me.role==='admin';const label=me?(isAdmin?'Admin panel':'My account'):'Sign in';b.setAttribute('aria-label',label);b.title=label;b.innerHTML='<span class="account-icon">'+ICON(isAdmin?'dashboard':'user')+'</span>';b.classList.toggle('is-signed-in',!!me);}/* The account button goes to the storefront, whichever page it is pressed on.
    `go('/account')` sets location.hash, which is a route into the document you
@@ -882,7 +992,7 @@ const shownCats=cats.filter(c=>products.some(p=>p.category===c.id&&!isAurion(p))
 const activeLabel=productFilter===AURION_TAB?'AURION'
   :productFilter==='All'?AXIA_T('All')
   :(shownCats.find(c=>c.id===productFilter)||{}).label||String(productFilter);
-const drawerHtml=(shownCats.length||hasAurion)?`<div class="catalog-bar"><button type="button" class="catalog-drawer-btn" id="catalog-drawer-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="catalog-drawer">${ICON('layers','drawer-icon')}<span class="catalog-drawer-label">${esc(AXIA_T('Browse by category'))}</span><span class="catalog-drawer-current">${esc(activeLabel)}</span>${ICON('chevron','drawer-caret')}</button></div>`:'';return `<div class="container"><section class="page-head"><div class="eyebrow">The AXIASOFT catalog</div><h1>Made to move you <span class="gradient">forward.</span></h1><p>Explore our product concepts and development starting points. Every engagement can be shaped to fit your goals.</p></section>${drawerHtml}${brandStrip()}<div class="product-grid">${rows===null?aurionCard():rows.map(card).join('')}</div>${(rows===null?1:rows.length)?'':'<div class="empty-state catalog-empty">No products published yet. New products are added from the admin console, each with its own GitHub preview link.</div>'}<section class="section-sm"><div class="card cta-band"><div><h2>Need something more specific?</h2><p>Tell us about the custom product you have in mind.</p></div><a class="button button-primary" href="#/contact">Discuss your project${ICON('arrow','dir-icon')}</a></div></section></div>`}
+const drawerHtml=(shownCats.length||hasAurion)?`<div class="catalog-bar"><button type="button" class="catalog-drawer-btn" id="catalog-drawer-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="catalog-drawer">${ICON('layers','drawer-icon')}<span class="catalog-drawer-label">${esc(AXIA_T('Browse by category'))}</span><span class="catalog-drawer-current">${esc(activeLabel)}</span>${ICON('chevron','drawer-caret')}</button></div>`:'';return `<div class="container"><section class="page-head"><div class="eyebrow">The AXIASOFT catalog</div><h1>Made to move you <span class="gradient">forward.</span></h1><p>Explore our product concepts and development starting points. Every engagement can be shaped to fit your goals.</p></section>${drawerHtml}${brandStrip()}<hr class="catalog-rule" aria-hidden="true"><div class="product-grid">${rows===null?aurionCard():rows.map(card).join('')}</div>${(rows===null?1:rows.length)?'':'<div class="empty-state catalog-empty">No products published yet. New products are added from the admin console, each with its own GitHub preview link.</div>'}<section class="section-sm"><div class="card cta-band"><div><h2>Need something more specific?</h2><p>Tell us about the custom product you have in mind.</p></div><a class="button button-primary" href="#/contact">Discuss your project${ICON('arrow','dir-icon')}</a></div></section></div>`}
 function detail(p){return `<div class="container"><div style="padding-top:34px"><a class="back-link" href="#/products">${ICON('back','dir-icon')} Back to products</a></div><div class="product-detail"><div class="card detail-visual">${productArt(p)}</div><div class="detail-copy"><div class="eyebrow">AXIA PRODUCT</div><h1>${esc(p.title)}</h1><p>${esc(p.description)}</p><div class="detail-meta"><span class="badge">Responsive by design</span><span class="badge">Custom scope</span></div><h3>What it can include</h3><div class="detail-features">${p.features.map(f=>`<div><span class="check">${ICON('check')}</span>${esc(f)}</div>`).join('')}</div><h3>Technology direction</h3><div class="detail-meta">${p.technologies.map(t=>`<span class="badge">${esc(t)}</span>`).join('')}</div>${visible('show_prices')?`<div class="price-box"><div><small>Indicative starting point</small><strong>${esc(p.price_label)}</strong></div><span class="badge">Scope confirmed together</span></div>`:''}${isAurion(p)?`<a class="button button-primary button-block" href="#/aurion">View AURION showcase${ICON('arrow','dir-icon')}</a>`:`<button class="button button-primary button-block" data-order="${p.id}">Request this product${ICON('arrow','dir-icon')}</button>`}<p style="font-size:9px;color:var(--faint);margin-top:12px">No payment is taken here. Scope and any quotation are confirmed before work begins.</p></div></div>${safePreview(p.github_url)?`<div class="card" style="padding:24px;margin-bottom:70px"><div class="eyebrow">Live preview</div><h3 style="font-weight:550">See it on GitHub</h3><p class="preview-disclaimer">This product is presented by its own repository. The link opens in a new tab.</p><a class="button button-primary" href="${esc(safePreview(p.github_url))}" target="_blank" rel="noopener noreferrer">Open preview${ICON('arrow','dir-icon')}</a><p style="font-size:9px;color:var(--faint);margin-top:12px;word-break:break-all">${esc(p.github_url)}</p></div>`:`<div class="card" style="padding:24px;margin-bottom:70px"><div class="eyebrow">See the direction</div><h3 style="font-weight:550">Concept preview</h3><p class="preview-disclaimer">Demonstration content only—not a live customer website or functioning application.</p><div class="preview-frame"><div class="preview-toolbar"><i class="preview-dot"></i><i class="preview-dot" style="background:#ffc457"></i><i class="preview-dot" style="background:#51c99e"></i><span style="margin-left:12px">AXIASOFT concept · ${esc(p.slug)}</span></div><div class="preview-body"><div style="font-size:10px;letter-spacing:.12em;color:#337ada">PRODUCT CONCEPT</div><h2>${esc(p.title)}<br><span style="color:#377cd8">designed around you.</span></h2><p>${esc(p.summary)} This is a demonstration of visual direction only.</p><button style="background:#286fcd;color:white;border:0;padding:12px 18px;border-radius:7px">Discover more</button></div></div></div>`}</div>`}
 function aurionWorkflowCards(){return `<div class="category-grid"><article class="card category-card tilt-hover mouse-light workflow-card"><div class="category-icon">${ICON('terminal')}</div><h3>MetaTrader environment</h3><p>AURION is presented as a concept for the MetaTrader ecosystem. No broker connection or live integration is enabled.</p></article><article class="card category-card tilt-hover mouse-light workflow-card"><div class="category-icon">${ICON('user')}</div><h3>Operator-led</h3><p>Product direction focuses on clarity, deliberate setup and keeping the operator in control.</p></article><article class="card category-card tilt-hover mouse-light workflow-card"><div class="category-icon">${ICON('shield')}</div><h3>Risk-aware</h3><p>Trading involves risk. This symbolic showcase does not execute trades and is not financial advice.</p></article></div>`}
 /* The four showcase durations, in one place. The AURION page shows them as a
@@ -1273,9 +1383,9 @@ function isReadingPage(){
    being read in. A logo in a tab is doing the job a logo does - it says which
    site this is - and the answer is the same on every page. The brand wordmark
    is AxiaSoft in running text (AXIASOFT is the lockup), and in Persian the
-   same name is written اکسی‌اسافت. */
+   same name is written آکسی‌اسافت. */
 function siteName(lang){
-  return (lang || document.documentElement.lang) === 'en' ? 'AxiaSoft' : 'اکسی‌اسافت';
+  return (lang || document.documentElement.lang) === 'en' ? 'AxiaSoft' : 'آکسی‌اسافت';
 }
 function setSiteTitle(lang){
   /* A server-rendered article owns its <title>: it is the headline a search
@@ -2619,20 +2729,28 @@ function catalogDrawer(items, active){
   const rows=items.map(it=>{
     const on=it.id===active?' is-active':'';
     const now=it.id===active?' aria-current="true"':'';
-    return `<button type="button" class="drawer-item${on}" data-filter="${esc(it.id)}"${now}>
+    return `<button type="button" class="drawer-item${on}" role="option" aria-selected="${it.id===active?'true':'false'}" data-filter="${esc(it.id)}"${now}>
       <span class="drawer-item-name">${esc(it.label)}</span>
       ${it.note ? `<span class="drawer-item-note">${esc(it.note)}</span>` : `<span class="drawer-item-count">${it.count}</span>`}
     </button>`;
   }).join('');
-  return `<div class="drawer-layer" id="catalog-drawer" role="presentation">
-    <div class="drawer-backdrop" data-drawer-close></div>
-    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+  /* A list box, not a dialog.
+
+     This is the same surface the tab row used to be - a way to pick one
+     category - so it behaves like a menu: it opens next to its button on a
+     desktop and above the bottom edge on a phone, it does not dim the page, it
+     does not stop the page scrolling, and a tap anywhere outside closes it.
+     It used to be marked up as a modal dialog, which it never was: the page
+     behind it stayed visible and clickable, and the scrim only darkened
+     something the visitor was still meant to be using. */
+  return `<div class="drawer-layer" id="catalog-drawer">
+    <div class="drawer" role="listbox" aria-labelledby="drawer-title" tabindex="-1">
       <div class="drawer-head">
         <div><div class="eyebrow">${esc(AXIA_T('Category'))}</div><h2 id="drawer-title">${esc(AXIA_T('Browse by category'))}</h2></div>
         <button type="button" class="close-button" data-drawer-close aria-label="${esc(AXIA_T('Close'))}">${ICON('close')}</button>
       </div>
       <p class="drawer-note">${esc(AXIA_T('Everything in the catalog, grouped the way the console groups it.'))}</p>
-      <div class="drawer-list">${rows}</div>
+      <div class="drawer-list" role="presentation">${rows}</div>
     </div>
   </div>`;
 }
@@ -2677,48 +2795,54 @@ function openCatalogDrawer(items, active){
   const layer=$('#catalog-drawer');
   anchorDrawerToButton(layer, btn);
   if(btn)btn.setAttribute('aria-expanded','true');
-  document.body.classList.add('drawer-open');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let closing=false;
+  const onOutside=(event)=>{
+    /* A press inside the panel is a choice; a press on the button that opened
+       it is a toggle, and the button's own handler closes it. Everything else
+       is a dismissal, and it fires on pointerdown so the panel is gone before
+       the click lands on whatever was underneath. */
+    if(!layer.contains(event.target) && !(btn && btn.contains(event.target))) close(false);
+  };
   const close=(refocus=true)=>{
     if(closing)return;
     closing=true;
     layer.classList.remove('is-open');
     if(btn)btn.setAttribute('aria-expanded','false');
-    document.body.classList.remove('drawer-open');
     document.removeEventListener('keydown',onKey);
+    document.removeEventListener('pointerdown',onOutside,true);
     window.removeEventListener('resize',reanchor);
     const done=()=>{layer.remove();if(refocus&&btn)btn.focus()};
     reduced?done():window.setTimeout(done,260);
   };
+  /* Published so the trigger can toggle and a route change can dismiss: both
+     live outside this closure, and a second copy of "remove the layer, reset
+     aria-expanded, drop the listeners" is how the panel would get stuck open. */
+  layer.__close = close;
   /* The anchor is a measurement, and a measurement of a centred button in a
      container whose width follows the window goes stale the moment the window
      changes. Re-measuring on resize keeps the panel attached to its button
      instead of sliding off it; crossing back below the breakpoint drops the
-     anchoring entirely, which is what puts the phone sidebar back. */
+     anchoring entirely, which is what puts the phone sheet back. */
   function reanchor(){
     if(window.innerWidth < DRAWER_ANCHOR_MIN){ delete layer.dataset.anchored; return; }
     anchorDrawerToButton(layer, btn);
   }
   window.addEventListener('resize',reanchor);
-  /* Escape closes from anywhere, and Tab stays inside the dialog: a drawer that
-     the pointer can open and the keyboard can wander out of is a trap. */
+  /* Escape closes. There is no Tab trap any more: the page around the panel is
+     still live - that is the whole difference between this and a modal - so the
+     keyboard has to be able to leave it the way it leaves any other menu. */
   function onKey(e){
     if(e.key==='Escape'){e.preventDefault();close();return}
-    if(e.key!=='Tab')return;
-    const focusable=$$('button, [href], input, select, textarea', layer).filter(x=>!x.disabled&&x.offsetParent!==null);
-    if(!focusable.length)return;
-    const first=focusable[0], last=focusable[focusable.length-1];
-    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
-    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
   }
   document.addEventListener('keydown',onKey);
+  document.addEventListener('pointerdown',onOutside,true);
   $$('[data-drawer-close]', layer).forEach(el=>el.onclick=()=>close());
   $$('.drawer-item', layer).forEach(button=>button.onclick=()=>{
     const id=button.dataset.filter;
     close(false);
     /* Same three steps the tab row did: set the filter, keep the address in
-       step so the view is shareable, then repaint the grid. The drawer closes
+       step so the view is shareable, then repaint the grid. The panel closes
        first so the visitor sees the page they were on change under it. */
     productFilter=id;
     go('/products'+(id==='All'?'':'?category='+encodeURIComponent(id)));
@@ -2740,6 +2864,11 @@ function bindFilters() {
   const trigger = $('#catalog-drawer-btn');
   if (trigger) {
     trigger.onclick = () => {
+      /* The button is a toggle now that the panel is not modal: pressing it
+         again while the list is open should put it away, not reopen it. The
+         outside-press listener covers everywhere else. */
+      const open = $('#catalog-drawer');
+      if (open) { if (open.__close) open.__close(); return; }
       const cats = siteCategories();
       const shown = cats.filter(c => products.some(p => p.category === c.id && !isAurion(p)));
       /* AURION is a showcase card drawn by aurionCard(), not a catalog row, so
