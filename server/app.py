@@ -212,27 +212,31 @@ SAFE_PATH_RE = re.compile(r'^/[a-z0-9._/-]*$', re.IGNORECASE)
 # Covers this server can vouch for: an uploaded file, or one of the images
 # shipped in the brand folder. Both are paths inside the public tree, so a
 # stored cover is always something the site itself serves.
-COVER_PATH_RE = re.compile(
-    r'^(?:/uploads/covers/[A-Za-z0-9_-]+\.(?:png|jpg|jpeg|gif|webp|svg)'
-    r'|/brand/[A-Za-z0-9_-]+\.(?:png|jpg|jpeg|webp|svg))$')
+# The rule lives in blog.py, which owns the article side of the same problem,
+# and is re-exported here so products and articles cannot accept different
+# things. `COVER_PATH_RE` stays because a couple of call sites read it.
+COVER_PATH_RE = blog.COVER_PATH_RE
 
 
 def clean_cover(value, limit=300):
     """Validate a product cover.
 
     Two shapes are accepted: a path produced by the upload endpoint, and a full
-    https URL for a cover hosted elsewhere. Anything else — a javascript: URL, a
-    data: URI, a protocol-relative address, a traversal attempt — is refused
+    https URL for a cover hosted elsewhere. Anything else - a javascript: URL, a
+    data: URI, a protocol-relative address, a traversal attempt - is refused
     rather than quietly stored.
+
+    Shares `blog.clean_cover`: the caller there wanted `''` for "unusable" and
+    the caller here wants `None`, and that difference is the only reason this
+    wrapper exists.
     """
+    # Empty is not invalid: a product may have no cover at all, and the caller
+    # treats `None` as "you sent something I cannot use". Only a *present but
+    # unusable* value is refused.
     text = clean(value, limit)
     if not text:
         return ''
-    if COVER_PATH_RE.match(text):
-        return text
-    if text.startswith('https://') and ' ' not in text:
-        return text
-    return None
+    return blog.clean_cover(text, limit) or None
 
 
 # --------------------------------------------------------------------------- #

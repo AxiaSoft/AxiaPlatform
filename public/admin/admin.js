@@ -753,8 +753,19 @@ function editorGlyph(name){
 const ARTICLE_TOOLS=[
  ['h2','Heading','heading'],['h3','Subheading','subheading'],['bold','Bold','bold'],
  ['italic','Italic','italic'],['ul','Bullet list','ul'],['ol','Numbered list','ol'],
- ['quote','Quote','quote'],['code','Code','code'],['link','Link','link'],['hr','Divider','divider']
+ ['quote','Quote','quote'],['code','Code','code'],['link','Link','link'],
+ /* Images and tables are the two things an article needs and the editor could
+    not make. Both insert Markdown the server renderer already understands, so
+    the toolbar needs no new markup vocabulary. */
+ ['image','Image','image'],['table','Table','table'],
+ ['hr','Divider','divider']
 ];
+/* The two new glyphs, as path data in the same 24px family as the rest (which
+   is the form `editorGlyph` takes). */
+Object.assign(EDITOR_GLYPHS, {
+ image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.7" cy="9.6" r="1.5"/><path d="M21 15.5l-4.6-4.6L7 20"/>',
+ table: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M9.5 9.5V20M15 9.5V20"/>'
+});
 
 function editorHTML(a){
  const tags=(a.tags||[]).join(', ');
@@ -775,6 +786,10 @@ function editorHTML(a){
   </div>
   <label class="field"><span>${esc(T('Summary'))} <small>${esc(T('(shown on the blog card and used as the meta description)'))}</small></span><textarea name="summary" rows="2" maxlength="320" placeholder="${esc(T('One or two sentences that make someone want to read on.'))}">${esc(a.summary||'')}</textarea></label>
   <label class="field"><span>${esc(T('Tags'))} <small>${esc(T('(comma separated, up to 6)'))}</small></span><input name="tags" value="${esc(tags)}" placeholder="${esc(T('design, engineering, seo'))}"></label>
+  <div class="field"><span>${esc(T('Cover image'))}</span>
+    ${coverUploader(a.cover||'')}
+    <small class="field-hint">${esc(T('Shown at the top of the article and as its share image. Leave empty for a generated cover.'))}</small>
+  </div>
   <div class="field"><span>${esc(T('Article'))}</span>
     <div class="rte">
       <div class="rte-toolbar">${ARTICLE_TOOLS.map(([cmd,label,glyph])=>`<button type="button" class="rte-btn" data-rte="${cmd}" title="${esc(T(label))}" aria-label="${esc(T(label))}">${editorGlyph(glyph)}</button>`).join('')}</div>
@@ -798,6 +813,22 @@ function markdownToEditorHTML(md){
    if(/^>\s?/m.test(b))return `<blockquote>${esc2(b.replace(/^>\s?/gm,''))}</blockquote>`;
    if(/^```/.test(b))return `<pre>${esc2(b.replace(/^```\w*\n?|```$/g,''))}</pre>`;
    if(/^---$/.test(b))return '<hr>';
+   /* An image on its own line is a figure, so it is visible in the editor.
+      Without this the editor showed the literal `![alt](src)` text and then
+      wrote it back as a paragraph, which is how an article lost its pictures
+      the first time it was edited. */
+   const img=b.match(/^!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+["']([^"']*)["'])?\s*\)$/);
+   if(img)return `<figure class="rte-figure"><img src="${esc2(img[2])}" alt="${esc2(img[1])}"><figcaption>${esc2(img[1])}</figcaption></figure>`;
+   /* A pipe table, kept as a table so it can be seen and edited as one. */
+   const lines=b.split('\n');
+   if(lines.length>1&&lines[0].includes('|')&&/^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/.test(lines[1].trim())){
+     const cells=row=>{let r=row.trim();if(r.startsWith('|'))r=r.slice(1);if(r.endsWith('|'))r=r.slice(0,-1);
+       return r.split('|').map(c=>c.trim())};
+     const head=cells(lines[0]);
+     const body=lines.slice(2).filter(l=>l.includes('|')).map(cells);
+     return `<table class="rte-table"><thead><tr>${head.map(c=>`<th>${esc2(c)}</th>`).join('')}</tr></thead>`
+       +`<tbody>${body.map(r=>`<tr>${head.map((_,n)=>`<td>${esc2(r[n]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+   }
    return `<p>${esc2(b).replace(/\n/g,'<br>')}</p>`;
  }).join('')}
 
@@ -818,6 +849,32 @@ function editorHTMLToMarkdown(root){
    else if(tag==='blockquote')out.push(node.textContent.trim().split('\n').map(l=>'> '+l).join('\n'));
    else if(tag==='pre')out.push('```\n'+node.textContent.replace(/\n+$/,'')+'\n```');
    else if(tag==='hr')out.push('---');
+   /* Images and tables survive a round trip. They used to be flattened to
+     their text content - an image became its alt text, a table became a run
+     of cell words - so opening an article and saving it quietly destroyed
+     both. */
+   else if(tag==='figure'){
+     const img=node.querySelector('img');
+     if(img)out.push(`![${img.getAttribute('alt')||''}](${img.getAttribute('src')||''})`);
+   }
+   else if(tag==='img')out.push(`![${node.getAttribute('alt')||''}](${node.getAttribute('src')||''})`);
+   else if(tag==='table'){
+     const rows=[...node.querySelectorAll('tr')].map(tr=>
+       [...tr.querySelectorAll('th,td')].map(c=>c.textContent.trim().replace(/\|/g,'\\|')));
+     if(rows.length){
+       const width=Math.max(...rows.map(r=>r.length));
+       const pad=r=>{const c=r.slice();while(c.length<width)c.push('');return c};
+       out.push([`| ${pad(rows[0]).join(' | ')} |`,`| ${Array(width).fill('---').join(' | ')} |`,
+         ...rows.slice(1).map(r=>`| ${pad(r).join(' | ')} |`)].join('\n'));
+     }
+   }
+   else if(tag==='ul'){
+     out.push([...node.querySelectorAll(':scope > li')].map(li=>{
+       const box=li.querySelector('input[type=checkbox]');
+       const mark=box?(box.checked?'[x] ':'[ ] '):'';
+       return '- '+mark+li.textContent.trim();
+     }).join('\n'));
+   }
    else out.push(text);
  });
  return out.join('\n\n')}
@@ -843,6 +900,38 @@ function applyFormat(cmd){
  if(cmd==='hr'){document.execCommand('insertHorizontalRule');return}
  if(cmd==='bold'){document.execCommand('bold');return}
  if(cmd==='italic'){document.execCommand('italic');return}
+ /* Inserting an image asks for its address and its alt text, then writes the
+    same Markdown an author would type. The address accepts the paths the upload
+    endpoint returns as well as a full URL; the renderer refuses anything else,
+    so a mistake here shows up as alt text rather than a broken picture. */
+ if(cmd==='image'){
+   const src=prompt('Image address (/uploads/… or https://…)','/uploads/covers/');
+   if(!src)return;
+   const alt=prompt('Describe the image (shown as its caption, and read aloud)','') || '';
+   document.execCommand('insertHTML',false,
+     `<figure class="rte-figure"><img src="${src.replace(/"/g,'&quot;')}" alt="${alt.replace(/</g,'&lt;').replace(/"/g,'&quot;')}">`
+     + (alt?`<figcaption>${alt.replace(/</g,'&lt;')}</figcaption>`:'') + '</figure>');
+   return
+ }
+ /* A table asks for its shape and then for each cell, which is slower than
+    typing the pipes but faster than remembering the syntax for the separator
+    row - the part people get wrong. */
+ if(cmd==='table'){
+   const cols=Math.max(2,Math.min(6,parseInt(prompt('How many columns?','3')||'3',10)||3));
+   const rows=Math.max(2,Math.min(20,parseInt(prompt('How many rows? (including the header)','3')||'3',10)||3));
+   const head=[];for(let c=1;c<=cols;c++)head.push(prompt(`Heading for column ${c}`,`Column ${c}`)||`Column ${c}`);
+   const body=[];
+   for(let r=2;r<=rows;r++){
+     const row=[];
+     for(let c=1;c<=cols;c++)row.push(prompt(`Row ${r-1}, column ${c}`,'')||'');
+     body.push(row)
+   }
+   const escCell=v=>String(v).replace(/\|/g,'\\|');
+   const md=['| '+head.map(escCell).join(' | ')+' |','| '+head.map(()=>'---').join(' | ')+' |',
+     ...body.map(row=>'| '+row.map(escCell).join(' | ')+' |')].join('\n');
+   document.execCommand('insertHTML',false,markdownToEditorHTML(md));
+   return
+ }
  if(cmd==='link'){
    const url=prompt('Link address (https://… or #/path)','https://');
    if(!url)return;
@@ -866,6 +955,9 @@ function readArticleForm(){
  new FormData(form).forEach((v,k)=>{values[k]=v});
  values.body=surface?editorHTMLToMarkdown(surface):'';
  values.tags=(values.tags||'').split(',').map(t=>t.trim()).filter(Boolean);
+ /* The uploader keeps its address in `cover_image`; the API calls the column
+    `cover`. Without this the field was collected and dropped on the floor. */
+ values.cover=values.cover_image||'';
  values.id=+(form.dataset.id||0)||undefined;
  return values}
 
