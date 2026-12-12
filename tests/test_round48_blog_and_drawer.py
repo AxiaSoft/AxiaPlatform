@@ -234,11 +234,21 @@ class TheCategoriesAreADrawer(unittest.TestCase):
         self.assertIn('catalog-drawer-current', APP)
         self.assertIn('activeLabel', APP)
 
-    def test_the_drawer_is_a_dialog(self):
+    def test_the_drawer_is_a_menu_not_a_dialog(self):
+        """Round 53: the report was that it opened like a modal.
+
+        It was one - `role="dialog"`, `aria-modal`, a dimmed backdrop and a
+        scroll lock - for a list of four categories that the visitor is meant
+        to pick from while still seeing the page. It is a listbox now, the page
+        behind stays live, and a tap outside dismisses it.
+        """
         body = fn('catalogDrawer')
-        self.assertIn('role="dialog"', body)
-        self.assertIn('aria-modal="true"', body)
+        self.assertIn('role="listbox"', body)
+        self.assertNotIn('role="dialog"', body)
+        self.assertNotIn('aria-modal', body)
         self.assertIn('aria-labelledby="drawer-title"', body)
+        self.assertIn('role="option"', body,
+                      'the rows have to be options inside the listbox')
 
     def test_it_is_opened_from_the_trigger(self):
         self.assertIn('openCatalogDrawer(', fn('bindFilters'))
@@ -277,17 +287,31 @@ class TheCategoriesAreADrawer(unittest.TestCase):
     def test_escape_closes_it(self):
         self.assertIn("e.key==='Escape'", fn('openCatalogDrawer'))
 
-    def test_focus_stays_inside(self):
+    def test_the_keyboard_can_leave_it(self):
+        """Round 53 removed the Tab trap with the modal.
+
+        Trapping Tab is what a dialog does, because a dialog is a room the page
+        is not in. This is a menu over a page the visitor is still using, so
+        Tab has to be able to walk out of it exactly as it walks out of the
+        header. Escape still closes it.
+        """
         body = fn('openCatalogDrawer')
-        self.assertIn("e.key!=='Tab'", body)
-        self.assertIn('.focus()', body)
+        self.assertNotIn("e.key!=='Tab'", body)
+        self.assertIn("e.key==='Escape'", body)
+        self.assertIn('.focus()', body, 'opening still moves focus into the list')
 
-    def test_the_page_behind_it_does_not_scroll(self):
-        self.assertIn("document.body.classList.add('drawer-open')", fn('openCatalogDrawer'))
-        self.assertIn('body.drawer-open{overflow:hidden}', CSS)
+    def test_the_page_behind_it_still_scrolls(self):
+        body = fn('openCatalogDrawer')
+        self.assertNotIn("classList.add('drawer-open')", body)
+        self.assertNotIn('body.drawer-open{overflow:hidden}', CSS)
 
-    def test_the_backdrop_closes_it(self):
-        self.assertIn('data-drawer-close', fn('catalogDrawer'))
+    def test_a_press_outside_closes_it(self):
+        """There is no backdrop to click any more, so the page itself is it."""
+        body = fn('openCatalogDrawer')
+        self.assertIn("addEventListener('pointerdown'", body)
+        self.assertIn('onOutside', body)
+        self.assertIn('data-drawer-close', fn('catalogDrawer'),
+                      'the panel keeps its own close button')
 
 
 class TheGridDidNotChangeShape(unittest.TestCase):
@@ -319,13 +343,20 @@ class TheGridDidNotChangeShape(unittest.TestCase):
 
 class TheDrawerIsStyled(unittest.TestCase):
 
-    def test_the_panel_slides_from_the_inline_start(self):
-        panel = rule(CSS, '.drawer')
-        self.assertIn('translateX(-100%)', panel)
-        rtl = CSS[CSS.index('html[dir="rtl"] .drawer{'):]
-        rtl = rtl[:rtl.index('}')]
-        self.assertIn('translateX(100%)', rtl,
-                      'the panel must enter from the other edge in Persian')
+    def test_the_panel_rises_from_the_bottom_edge(self):
+        """Round 53: a sheet on a phone, not a sidebar from the side.
+
+        The sidebar version slid in from the inline-start edge, which in
+        Persian is the right one - and covered the whole screen height. A sheet
+        that rises from the bottom puts the list where the thumb already is and
+        leaves the page it belongs to visible above it.
+        """
+        sheet = CSS[CSS.index('@media (max-width: 820px)', CSS.index('.drawer-layer')):]
+        self.assertIn('inset-block-end:0', sheet.replace(' ', ''))
+        self.assertIn('translateY(100%)', sheet.replace(' ', ''))
+        self.assertIn('max-height:min(72vh,560px)', sheet.replace(' ', ''))
+        # And the old full-height sidebar geometry is gone from the phone.
+        self.assertNotIn('height:100%', rule(CSS, '.drawer'))
 
     def test_its_list_scrolls_inside_the_panel(self):
         lst = rule(CSS, '.drawer-list')

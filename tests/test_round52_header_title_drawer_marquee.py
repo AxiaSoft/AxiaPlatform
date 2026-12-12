@@ -67,11 +67,11 @@ class TheTabNamesTheSite(unittest.TestCase):
     def test_the_static_page_starts_with_the_brand(self):
         m = re.search(r'<title>([^<]*)</title>', HTML)
         self.assertIsNotNone(m)
-        self.assertEqual(m.group(1), 'اکسی‌اسافت',
+        self.assertEqual(m.group(1), 'آکسی‌اسافت',
                          'the Persian page must not flash a headline first')
 
     def test_the_language_switch_renames_the_tab(self):
-        self.assertIn("document.title=faMode?'اکسی‌اسافت':'AxiaSoft'", I18N)
+        self.assertIn("document.title=faMode?'آکسی‌اسافت':'AxiaSoft'", I18N)
 
     def test_every_write_goes_through_one_helper(self):
         """A title written in six places drifts in five of them."""
@@ -301,12 +301,16 @@ class TheThemeControlIsAPill(unittest.TestCase):
 
     def test_pressing_it_switches_the_theme(self):
         # A delegated listener, so a header built after boot is covered too.
+        # Round 53 moved the body of the change into switchTheme(), which is
+        # what lets the circular reveal wrap it in a view transition.
         i = APP.index("closest('.theme-toggle')", APP.index('if (!event.target.closest'))
-        block = APP[i - 120:i + 420]
+        block = APP[i - 120:i + 160]
         self.assertIn("closest('.theme-toggle')", block)
-        self.assertIn("dataset.theme = next", block.replace('  ', ' '))
-        self.assertIn('localStorage.setItem', block)
-        self.assertIn('paintThemeIcon', block)
+        self.assertIn('switchTheme(event)', block)
+        fn_body = fn('switchTheme')
+        self.assertIn("dataset.theme = next", fn_body)
+        self.assertIn('localStorage.setItem', fn_body)
+        self.assertIn('paintThemeIcon', fn_body)
 
     def test_the_default_on_the_static_page_matches_the_script(self):
         # index.html hard-codes the first position. If the script decided dark

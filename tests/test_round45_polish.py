@@ -149,11 +149,22 @@ class LowPower(unittest.TestCase):
         self.assertIn('reduced.matches || lowPower()', EFFECTS)
 
     def test_one_weak_signal_is_not_enough(self):
-        # A browser that caps hardwareConcurrency for privacy reports 2 and
-        # must not be permanently downgraded; only two agreeing signals, or a
-        # single core, take the glass away.
-        self.assertRegex(APP, r'return weak\s*>=\s*2;')
-        self.assertRegex(APP, r'if\(cores\s*&&\s*cores\s*<=\s*1\)\s*return true')
+        """Round 53 raised the sensitivity, not the certainty.
+
+        The bars moved down - a 4-core 2GB phone now counts as weak, where it
+        used to keep the glass - because the report was that glass was not
+        auto-disabling on devices it should. What did not change is the rule
+        that a single circumstantial number is not proof: the score has to
+        reach the threshold, and an unreported value is unknown rather than
+        zero.
+        """
+        self.assertRegex(APP, r'return weak\s*>=\s*3;')
+        # Two cores alone still scores 2, which is not enough on its own.
+        self.assertRegex(APP, r'if\(cores\s*<=\s*2\)\s*weak\s*\+=\s*2;')
+        # Nothing reported is not "weak", it is unknown.
+        self.assertIn('if(!known)return false;', APP)
+        # And a reported floor is still unambiguous.
+        self.assertRegex(APP, r'if\(!known\)return false;\s*return weak\s*>=\s*3;')
 
     def test_save_data_is_trusted_on_its_own(self):
         self.assertIn('if(saveData)return true;', APP)

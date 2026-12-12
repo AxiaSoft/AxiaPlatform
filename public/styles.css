@@ -345,7 +345,16 @@ html[lang="fa"],html[lang="fa"] body,html[lang="fa"] body *{font-family:"Vazirma
 
    The selector is scoped to the Latin-only controls, and the !important is
    needed because the rule above is !important too and matches every element.
-   Persian text anywhere else keeps Vazirmatn. */
+   Persian text anywhere else keeps Vazirmatn.
+
+   `.brand-name` used to be on this list, and that was the bug behind "the
+   brand name in the header has no font". The element carries whatever the
+   operator typed as the brand's name - «آریا», «هما» - so forcing Inter on it
+   meant asking for a face whose unicode-range stops at Latin. The Arabic
+   letters were not shaped by Inter at all: they fell through to the next entry
+   in the stack, Arial, which is exactly the mismatch that reads as "no font".
+   The name is text in the page's language, so it belongs in the page's face,
+   and it is not on this list any more. */
 /* The toggle carries the code of the language it switches *to*, in that
    language's own letters: "EN" in Persian mode, "FA" in English mode. Both are
    Latin capitals, so the rule could be unconditional - it is still scoped to
@@ -353,9 +362,7 @@ html[lang="fa"],html[lang="fa"] body,html[lang="fa"] body *{font-family:"Vazirma
    Persian and a Latin-face control inside it needs the exception. */
 html[lang="fa"] .language-toggle,
 html[lang="fa"] .language-btn,
-html[lang="fa"] .brand-name,
 html[lang="fa"] .preview-bar-slug,
-html[lang="fa"] .brand-pick-copy strong[dir="ltr"],
 html[lang="fa"] code,
 html[lang="fa"] .mono {
   font-family: "Inter", ui-sans-serif, system-ui, -apple-system,
@@ -509,6 +516,30 @@ html[lang="fa"] .category-card .arrow-link{left:17px;bottom:16px}
    supplied marks are blue-on-white and lose all contrast on the dark surface.
    -------------------------------------------------------------------------- */
 .brand-picker { margin: 26px 0 6px; }
+/* The line between "which brand?" and the products themselves.
+
+   Two unrelated groups sat one under the other with only white space between
+   them: the brand tiles are a chooser, the grid below is its result, and
+   nothing said where one stopped and the other began - on a phone, with the
+   tiles stacked and the taglines hidden, the first product card read as a
+   fifth brand. A rule is the smallest thing that answers "is this the same
+   list?", and it is drawn only when there is a chooser above it (the element
+   is emitted next to the grid; a site with no brands gets the plain grid). */
+.catalog-rule {
+  border: 0;
+  height: 1px;
+  /* A hairline in a soft gradient rather than a solid colour: the page's
+     surfaces are translucent, and a hard 1px line across a blurred background
+     reads heavier than the cards it separates. The ends fade so it does not
+     look like the border of a container that is not there. */
+  background: linear-gradient(90deg, transparent, var(--line) 12%, var(--line) 88%, transparent);
+  margin: 30px 0 26px;
+}
+/* On a phone the two groups are closer together, so the rule is what carries
+   the separation: it keeps its margin while the tiles lose theirs. */
+@media (max-width: 650px) {
+  .catalog-rule { margin: 22px 0 20px; }
+}
 /* The heading and the "Show all" reset sit on one line, and both are centred
    over the tile row: the group is the thing being chosen from, so the words
    that introduce it belong over the middle of it rather than over its start
@@ -825,6 +856,10 @@ html[data-brand] #brand-mark {
 html[data-brand] #brand-mark img { width: 100%; height: 100%; object-fit: contain; }
 /* A brand mark is a bare symbol, so its name has to be set as text beside it. */
 .brand-name {
+  /* Inherits the page's own face on purpose - see the note in the Latin-control
+     list. This text is an operator-typed brand name, which may be Persian; the
+     only font that can set it is the one the rest of the page is set in. */
+  font-family: inherit;
   font-size: 17px;
   font-weight: 750;
   line-height: 1;
@@ -1054,11 +1089,10 @@ body.preview-open .topbar { visibility: hidden; }
    wraps, and it sits in the one place on the page where the visitor is trying
    to reach the products. The row is a single button now, and it opens this.
 
-   A drawer from the inline-start edge, which is the right edge in Persian and
-   the left in English - `inset-inline-start` and the same transform do both
-   without a second rule. It is a dialog, so it carries the modal overlay's
-   weight: the page behind it dims, does not scroll, and comes back exactly
-   where it was. */
+   It is a menu, not a dialog: the page behind stays live and undimmed, the
+   page keeps scrolling, and a tap outside puts the list away. The panel hangs
+   under its button on a desktop and rises from the bottom edge on a phone,
+   which is where a thumb can reach it. */
 /* The category trigger is centred, because the two things it sits between are:
    the page head is centred, and the brand tiles below it are a centred group.
    A control hugging the start edge between two centred blocks reads as a
@@ -1076,16 +1110,29 @@ body.preview-open .topbar { visibility: hidden; }
 .catalog-drawer-btn .drawer-caret{width:14px;height:14px;color:var(--faint);transform:rotate(90deg);flex:none}
 html[dir="rtl"] .catalog-drawer-btn .drawer-caret{transform:rotate(-90deg)}
 
-.drawer-layer{position:fixed;inset:0;z-index:70;display:flex}
-html[dir="rtl"] .drawer-layer{flex-direction:row-reverse}
-.drawer-backdrop{position:absolute;inset:0;background:rgba(2,7,15,.66);backdrop-filter:blur(6px);opacity:0;transition:opacity .24s ease}
-.drawer-layer.is-open .drawer-backdrop{opacity:1}
-/* The panel starts off the inline-start edge and slides in. `translate` on the
-   panel and `opacity` on the backdrop are the only animated properties, so the
-   open is a compositor job rather than a layout one. */
-.drawer{position:relative;width:min(390px,92vw);height:100%;display:flex;flex-direction:column;gap:0;padding:22px 20px max(24px,env(safe-area-inset-bottom));background:var(--bg2);border-inline-end:1px solid var(--line);box-shadow:0 40px 90px rgba(0,0,0,.5);overflow:hidden;transform:translateX(-100%);transition:transform .28s cubic-bezier(.2,.72,.24,1)}
-html[dir="rtl"] .drawer{transform:translateX(100%)}
-.drawer-layer.is-open .drawer{transform:translateX(0)}
+/* The layer exists only to hold the panel in a fixed frame: it is click-through
+   (`pointer-events:none`) and has no background of its own. There is no scrim
+   any more - dimming the page and then putting the panel in the corner of it
+   was the modal reading the visitor objected to. */
+.drawer-layer{position:fixed;inset:0;z-index:70;display:flex;pointer-events:none}
+/* On a phone the panel is a sheet on the bottom edge, not a sidebar. It is
+   anchored to the bottom of the viewport and rises into place, which puts the
+   list where a thumb already is and leaves the top half of the screen showing
+   the page it belongs to. */
+@media (max-width: 820px) {
+  .drawer-layer{display:block}
+  .drawer{position:absolute;inset-inline:0;inset-block-end:0;width:100%;height:auto;max-height:min(72vh,560px);border:0;border-top-left-radius:20px;border-top-right-radius:20px;border-top:1px solid var(--line);padding:16px 16px max(18px,env(safe-area-inset-bottom));pointer-events:auto;transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.72,.24,1)}
+  .drawer-layer.is-open .drawer{transform:translateY(0)}
+  /* The grab handle: it says "this came up from the edge and goes back down",
+     which is the one thing a sheet cannot say in words. */
+  .drawer:before{content:"";display:block;width:42px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 12px;flex:none}
+  .drawer-note{display:none}
+  .drawer-head h2{font-size:17px}
+  .drawer-list{gap:8px;margin-top:12px}
+  .drawer-item{padding:14px 15px;font-size:14px}
+}
+/* Wide screens: `display:none` until the anchor is measured, so an unanchored
+   panel can never flash at 0,0. */
 /* On a wide screen the panel opens under the button that opened it.
 
    The button carries a caret, and a caret pointing down at a panel that
@@ -1102,6 +1149,9 @@ html[dir="rtl"] .drawer{transform:translateX(100%)}
 @media (min-width: 821px) {
   .drawer-layer[data-anchored] { display: block; }
   .drawer-layer[data-anchored] .drawer {
+    /* The layer is click-through so the page stays usable; the panel itself
+       has to opt back into receiving the pointer. */
+    pointer-events: auto;
     position: absolute;
     inset-block-start: var(--drawer-anchor-top, 80px);
     inset-inline-start: var(--drawer-anchor-start, auto);
@@ -1144,9 +1194,8 @@ html[dir="rtl"] .drawer{transform:translateX(100%)}
 .drawer-item-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drawer-item-count{flex:none;min-width:26px;text-align:center;padding:2px 8px;border-radius:99px;background:var(--surface3);color:var(--muted);font-size:10.5px;font-variant-numeric:tabular-nums}
 .drawer-item.is-active .drawer-item-count{background:rgba(82,150,255,.18);color:var(--blue)}
-body.drawer-open{overflow:hidden}
-@media(max-width:650px){.drawer{width:min(340px,94vw)}.catalog-drawer-btn{width:100%;justify-content:space-between}.catalog-drawer-label{flex:1;text-align:start}}
-@media(prefers-reduced-motion:reduce){.drawer{transition:none}.drawer-backdrop{transition:none}}
+@media(max-width:650px){.catalog-drawer-btn{width:100%;justify-content:space-between}.catalog-drawer-label{flex:1;text-align:start}}
+@media(prefers-reduced-motion:reduce){.drawer{transition:none}}
 
 /* Under prefers-reduced-motion the belt must not move at all — a scrolling
    line is exactly the kind of thing the setting exists to stop. The track keeps
@@ -1384,6 +1433,47 @@ html[dir="rtl"] .theme-toggle[data-theme="dark"] .theme-thumb { transform: trans
 @media(prefers-reduced-motion:reduce) {
   .theme-thumb, .theme-toggle, .theme-track { transition: none !important }
 }
+
+/* The circular theme change.
+
+   `::view-transition-new(root)` is the "after" snapshot, sitting above the
+   "before" one. Clipping it to a circle that grows from the button means the
+   new theme is revealed outward from the control the visitor pressed, which is
+   the animation; the old theme is simply what is uncovered underneath it.
+
+   The three numbers come from app.js as custom properties, because the circle
+   has to start at the actual button and end past the furthest corner of the
+   actual window - and both change with the layout and the language. Defaults
+   are supplied so a missing property degrades to a small circle in the middle
+   rather than to a broken clip. */
+html[data-theme-wipe]::view-transition-old(root),
+html[data-theme-wipe]::view-transition-new(root) {
+  animation-duration: .52s;
+  animation-timing-function: cubic-bezier(.22, .68, .24, 1);
+  /* The snapshots are stacked, not cross-faded: the new theme is a hard-edged
+     circle over the old one. `mix-blend-mode: normal` is what stops the
+     browser's default cross-fade from washing both themes through each other
+     in the middle of the wipe. */
+  mix-blend-mode: normal;
+}
+html[data-theme-wipe]::view-transition-new(root) {
+  animation-name: themeCircleIn;
+  clip-path: circle(0 at var(--theme-x, 50%) var(--theme-y, 50%));
+}
+html[data-theme-wipe]::view-transition-old(root) {
+  /* It must not fade out ahead of the circle: the old theme is the ground the
+     new one is painted over. */
+  animation: none;
+  opacity: 1;
+}
+@keyframes themeCircleIn {
+  from { clip-path: circle(0 at var(--theme-x, 50%) var(--theme-y, 50%)); }
+  to   { clip-path: circle(var(--theme-r, 150vmax) at var(--theme-x, 50%) var(--theme-y, 50%)); }
+}
+/* A view transition takes the page out of the accessibility tree's normal
+   ordering for its duration; nothing here is interactive during a half-second
+   wipe, but the pointer must not select the frozen snapshots either. */
+html[data-theme-wipe]::view-transition { pointer-events: none; }
 
 /* A focus ring that follows the control's own radius.
 
@@ -1749,14 +1839,28 @@ html[dir="rtl"] .theme-toggle[data-theme="dark"] .theme-thumb { transform: trans
    frosted. `!important` is used sparingly and only to beat later, more
    specific rules that would otherwise re-enable a blur on hover. */
 
+/* Every surface that blurs. The list used to name eight selectors and miss
+   four that are on the same page at the same time - the body's own gradient
+   wash, the footer, the cover chip inside a product card and the category
+   button - so an old phone kept some of the glass it was supposed to lose,
+   which is why the setting looked like it did nothing. `*` is not an option
+   (it would also strip the blur from things added later that need it), so the
+   list is explicit and complete. */
 html[data-perf="low"] .topbar,
 html[data-perf="low"] .card,
 html[data-perf="low"] .button-quiet,
 html[data-perf="low"] .orbit-tag,
 html[data-perf="low"] .modal-overlay,
+html[data-perf="low"] .modal,
 html[data-perf="low"] .chat-panel,
 html[data-perf="low"] .mobile-nav,
-html[data-perf="low"] .preview-bar {
+html[data-perf="low"] .mobile-nav:before,
+html[data-perf="low"] .preview-bar,
+html[data-perf="low"] .cover-label,
+html[data-perf="low"] .catalog-drawer-btn,
+html[data-perf="low"] .drawer,
+html[data-perf="low"] .footer,
+html[data-perf="low"] body {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
