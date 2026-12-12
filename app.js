@@ -309,9 +309,19 @@ async function loadBlogPost(slug){
   }
 }
 /* render_markdown lives in server/blog.py, which a browser does not have. The
-   static build ships each article's `html` already rendered; only a body with
-   no html needs converting here, and that case is a plain paragraph/heading/
-   list subset - enough for the posts the console writes. */
+   static build ships each article's `html` already rendered, so this only runs
+   for a body that arrives without one.
+
+   It used to be a deliberately small subset - paragraphs, headings, lists -
+   and the subset was the whole problem on the dynamic pages: an article with a
+   screenshot published a broken link where the picture should have been, and a
+   table came out as a run of pipe characters. It now mirrors server/blog.py:
+   images, pipe tables with alignment, task and nested lists, fenced code with
+   a language, raw figures and embeds. If the two ever disagree, the static
+   build and the hash-routed page would show the same article differently,
+   which is worse than either being wrong on its own.
+
+   Everything below escapes first and only ever emits a fixed set of tags. */
 function withArticleHtml(a){
   /* An empty object is not an article. The API answers 404 by throwing, but a
      static adapter or a proxy that returns `{}` with a 200 would otherwise be
@@ -322,36 +332,201 @@ function withArticleHtml(a){
   if(a.reading_minutes==null)a.reading_minutes=Math.max(1,Math.round(String(a.body||'').split(/\s+/).length/200));
   return a;
 }
+const MD_SAFE_URL=/^(?:https?:\/\/|#\/|\/(?!\/))/i;
+const MD_RAW_TAGS=['figure','figcaption','iframe','video','source','br','hr'];
+const MD_IFRAME_HOST=/^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|player\.vimeo\.com|codesandbox\.io|stackblitz\.com)\//i;
+
+function mdSafeUrl(url){
+  const clean=String(url||'').trim();
+  return MD_SAFE_URL.test(clean)?esc(clean):null;
+}
+function mdImage(alt,src,title){
+  const safe=mdSafeUrl(src);
+  if(!safe)return null;
+  return `<img src="${safe}" alt="${esc(alt||'')}"${title?` title="${esc(title)}"`:''} loading="lazy" decoding="async">`;
+}
+/* The inline pass, in the order that makes images work: images before links,
+   both stashed behind placeholders, then escaping, then emphasis. An image is
+   `![alt](src)`, which *contains* `[alt](src)` - a link pass that ran first
+   would match the bracketed half and leave the `!` behind as text. That is
+   exactly what used to happen to every image in every article. */
+function inlineMd(text){
+  const stash=[];
+  const keep=html=>{stash.push(html);return `\u0000${stash.length-1}\u0000`};
+  let s=String(text==null?'':text);
+  s=s.replace(/!\[([^\]]*)\]\(\s*([^()\s>]+(?:\([^)\s]*\))?[^()\s>]*)(?:\s+["']([^"']*)["'])?\s*\)/g,
+    (m,alt,src,title)=>{const img=mdImage(alt,src,title);return img?keep(img):esc(alt)});
+  /* `(?<!!)` - the link rule must not match the bracketed half of an image.
+     Ordering alone would protect it, but an explicit guard means the two
+     rules cannot be reordered into the bug again by accident. */
+  s=s.replace(/(?<!!)\[([^\]]+)\]\(\s*([^)\s]+)(?:\s+["'][^"']*["'])?\s*\)/g,(m,label,href)=>{
+    const safe=mdSafeUrl(href);
+    return keep(safe?`<a href="${safe}">${esc(label)}</a>`:esc(label));
+  });
+  s=esc(s)
+    .replace(/`([^`\n]+)`/g,'<code>$1</code>')
+    .replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g,'<em>$1</em>')
+    .replace(/~~([^~\n]+)~~/g,'<del>$1</del>');
+  s=s.replace(/(?<![\w"'=\/])(https?:\/\/[^\s<>"'`]+)/g,(m,url)=>{
+    let tail='';let u=url;
+    while(u&&'.,;:!?)'.includes(u[u.length-1])){tail=u[u.length-1]+tail;u=u.slice(0,-1)}
+    const safe=mdSafeUrl(u);
+    return safe?keep(`<a href="${safe}" rel="nofollow noopener">${esc(u)}</a>`)+esc(tail):m;
+  });
+  s=s.replace(/ {2,}\n/g,'<br>\n');
+  return s.replace(/\u0000(\d+)\u0000/g,(m,i)=>stash[+i]);
+}
+/* A tiny allow-list of block HTML, rebuilt from parsed attributes so an
+   `onerror=` cannot survive even on an allowed tag. */
+function mdRawBlock(line){
+  const trimmed=String(line).trim();
+  const one=trimmed.match(/^<(iframe|video)\b([^>]*)>\s*<\/\1>$/i)||trimmed.match(/^<\/?([a-z0-9]+)\b[^>]*>$/i);
+  if(!one)return null;
+  const name=one[1].toLowerCase();
+  if(!MD_RAW_TAGS.includes(name))return null;
+  if(/^<\//.test(trimmed))return `</${name}>`;
+  if(name==='br'||name==='hr')return `<${name}>`;
+  if(name==='figure'||name==='figcaption')return `<${name}>`;
+  const attrs=one[2]||'';
+  const pick=n=>{const m=attrs.match(new RegExp('\\b'+n+'\\s*=\\s*("([^"]*)"|\'([^\']*)\'|([^\\s>]+))','i'));return m?(m[2]??m[3]??m[4]??''):''};
+  if(name==='iframe'){
+    const src=pick('src');
+    if(!MD_IFRAME_HOST.test(src))return null;
+    const size=['width','height'].filter(n=>/^[0-9]{1,4}$/.test(pick(n)))
+      .map(n=>` ${n}="${pick(n)}"`).join('');
+    return `<iframe src="${esc(src)}"${size} loading="lazy" referrerpolicy="no-referrer" allow="accelerometer; clipboard-write; encrypted-media; picture-in-picture"></iframe>`;
+  }
+  if(name==='video'){
+    const src=mdSafeUrl(pick('src')),poster=mdSafeUrl(pick('poster'));
+    return `<video controls playsinline preload="metadata"${src?` src="${src}"`:''}${poster?` poster="${poster}"`:''}></video>`;
+  }
+  if(name==='source'){
+    const src=mdSafeUrl(pick('src'));
+    return src?`<source src="${src}"${/[a-z0-9\/+.-]{1,60}/i.test(pick('type'))?` type="${esc(pick('type'))}"`:''}>`:null;
+  }
+  return null;
+}
 function blogMarkdown(src){
-  const esc2=esc;
   const lines=String(src||'').replace(/\r\n?/g,'\n').split('\n');
-  const out=[];let para=[],list=null;
-  const flushP=()=>{if(para.length){out.push('<p>'+para.join(' ')+'</p>');para=[]}};
-  const flushL=()=>{if(list){out.push(`<${list.tag}>`+list.items.map(x=>`<li>${x}</li>`).join('')+`</${list.tag}>`);list=null}};
-  for(const raw of lines){
-    const line=raw.trim();
+  const out=[];let para=[];
+  /* Lists carry their depth and kind on each item so nesting survives. */
+  let list=null;
+  const flushP=()=>{
+    if(!para.length)return;
+    out.push('<p>'+inlineMd(para.join('\n'))+'</p>');
+    para=[];
+  };
+  const flushL=()=>{
+    if(!list)return;
+    const rows=[];const stack=[];
+    for(const it of list){
+      const box=it.checked===null?'':`<input type="checkbox" disabled${it.checked?' checked':''}> `;
+      while(stack.length&&stack[stack.length-1].depth>it.depth)rows.push(`</li></${stack.pop().tag}>`);
+      if(stack.length&&stack[stack.length-1].depth===it.depth){
+        if(stack[stack.length-1].tag!==it.tag){
+          rows.push(`</li></${stack.pop().tag}>`,`<${it.tag}>`);
+          stack.push({depth:it.depth,tag:it.tag});
+          rows.push(`<li>${box}${inlineMd(it.text)}`);
+        }else rows.push(`</li><li>${box}${inlineMd(it.text)}`);
+      }else{
+        rows.push(`<${it.tag}>`);stack.push({depth:it.depth,tag:it.tag});
+        rows.push(`<li>${box}${inlineMd(it.text)}`);
+      }
+    }
+    while(stack.length)rows.push(`</li></${stack.pop().tag}>`);
+    out.push(rows.join(''));
+    list=null;
+  };
+  let inCode=false,fenceChar='',codeLang='',codeBuf=[];
+  for(let i=0;i<lines.length;i++){
+    const raw=lines[i],line=raw.trim();
+    const fence=line.match(/^(`{3,}|~{3,})\s*([A-Za-z0-9_+-]*)\s*$/);
+    if(fence){
+      if(inCode&&fence[1][0]===fenceChar){
+        out.push(`<pre><code${codeLang?` class="language-${esc(codeLang)}"`:''}>${esc(codeBuf.join('\n'))}</code></pre>`);
+        inCode=false;codeLang='';fenceChar='';codeBuf=[];
+      }else if(!inCode){flushP();flushL();inCode=true;fenceChar=fence[1][0];codeLang=fence[2]||''}
+      else codeBuf.push(raw);
+      continue;
+    }
+    if(inCode){codeBuf.push(raw);continue}
     if(!line){flushP();flushL();continue}
-    const h=line.match(/^(#{1,4})\s+(.*)$/);
-    if(h){flushP();flushL();const n=Math.min(4,h[1].length+1);out.push(`<h${n}>${inlineMd(h[2])}</h${n}>`);continue}
-    const ul=line.match(/^[-*]\s+(.*)$/);
-    if(ul){flushP();if(!list||list.tag!=='ul'){flushL();list={tag:'ul',items:[]}}list.items.push(inlineMd(ul[1]));continue}
-    const ol=line.match(/^\d+[.)]\s+(.*)$/);
-    if(ol){flushP();if(!list||list.tag!=='ol'){flushL();list={tag:'ol',items:[]}}list.items.push(inlineMd(ol[1]));continue}
-    if(/^>\s?/.test(line)){flushP();flushL();out.push(`<blockquote><p>${inlineMd(line.replace(/^>\s?/,''))}</p></blockquote>`);continue}
-    para.push(inlineMd(line));
+
+    const rawBlock=mdRawBlock(line);
+    if(rawBlock){flushP();flushL();out.push(rawBlock);continue}
+    if(/^(-{3,}|\*{3,}|_{3,})$/.test(line)){flushP();flushL();out.push('<hr>');continue}
+
+    const standalone=line.match(/^!\[([^\]]*)\]\(\s*([^\s>]+)(?:\s+["']([^"']*)["'])?\s*\)$/);
+    if(standalone){
+      flushP();flushL();
+      const img=mdImage(standalone[1],standalone[2],standalone[3]);
+      if(img){
+        out.push(`<figure class="blog-figure">${img}${standalone[1]?`<figcaption>${inlineMd(standalone[1])}</figcaption>`:''}</figure>`);
+      }else if(standalone[1]){
+        /* An unsafe target keeps its alt text as words, exactly as the
+           server does - a picture that silently vanishes is a bug report,
+           words in its place are a sentence. */
+        out.push(`<p>${inlineMd(standalone[1])}</p>`);
+      }
+      continue;
+    }
+
+    /* A pipe table: header row, then a separator of dashes and colons. */
+    if(line.includes('|')&&i+1<lines.length&&/^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/.test(lines[i+1].trim())){
+      flushP();flushL();
+      const cells=row=>{
+        let r=row.trim();
+        if(r.startsWith('|'))r=r.slice(1);
+        if(r.endsWith('|')&&!r.endsWith('\\|'))r=r.slice(0,-1);
+        return r.split(/(?<!\\)\|/).map(c=>c.replace(/\\\|/g,'|').trim());
+      };
+      const head=cells(line);
+      const aligns=cells(lines[i+1].trim()).map(spec=>{
+        const a=spec.startsWith(':'),b=spec.endsWith(':');
+        return a&&b?'center':b?'right':a?'left':'';
+      });
+      const rows=[];i+=2;
+      while(i<lines.length&&lines[i].includes('|')){rows.push(cells(lines[i]));i++}
+      i--;
+      const cell=(tag,text,col)=>`<${tag}${aligns[col]?` style="text-align:${aligns[col]}"`:''}>${inlineMd(text)}</${tag}>`;
+      const body=rows.map(r=>{const full=head.map((_,n)=>r[n]||'');return `<tr>${full.map((c,n)=>cell('td',c,n)).join('')}</tr>`}).join('');
+      out.push(`<div class="blog-table-wrap"><table><thead><tr>${head.map((c,n)=>cell('th',c,n)).join('')}</tr></thead><tbody>${body}</tbody></table></div>`);
+      continue;
+    }
+
+    const h=line.match(/^(#{1,6})\s+(.*)$/);
+    if(h){flushP();flushL();out.push(`<h${Math.min(6,h[1].length+1)}>${inlineMd(h[2].replace(/#+\s*$/,''))}</h${Math.min(6,h[1].length+1)}>`);continue}
+
+    const task=line.match(/^[-*+]\s+\[([ xX])\]\s+(.*)$/);
+    const ul=line.match(/^[-*+]\s+(.*)$/);
+    const ol=line.match(/^\d{1,3}[.)]\s+(.*)$/);
+    if(task||ul||ol){
+      flushP();
+      const tag=(ol&&!task)?'ol':'ul';
+      /* Two spaces, or a tab, per level - the same rule the server uses. */
+      const depth=Math.min(3,Math.floor((raw.length-raw.trimStart().length)/2));
+      if(!list)list=[];
+      if(task)list.push({text:task[2],depth,tag:'ul',checked:task[1].toLowerCase()==='x'});
+      else list.push({text:(ol||ul)[1],depth,tag,checked:null});
+      continue;
+    }
+
+    if(line.startsWith('>')){
+      flushP();flushL();
+      const quote=line.replace(/^>\s?/,'');
+      out.push(`<blockquote><p>${inlineMd(quote)}</p></blockquote>`);
+      continue;
+    }
+    /* A line following text continues the paragraph, which is what keeps a
+       wrapped sentence from becoming a run of one-line paragraphs. */
+    para.push(line);
   }
   flushP();flushL();
+  if(inCode&&codeBuf.length){
+    out.push(`<pre><code${codeLang?` class="language-${esc(codeLang)}"`:''}>${esc(codeBuf.join('\n'))}</code></pre>`);
+  }
   return out.join('\n');
-}
-/* Bold, italic, code and links, in that order of precedence. Everything is
-   escaped before any of it runs, so a title written with an angle bracket
-   cannot open a tag. */
-function inlineMd(text){
-  return esc(text)
-    .replace(/`([^`]+)`/g,'<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
-    .replace(/(^|[^*])\*([^*]+)\*/g,'$1<em>$2</em>')
-    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
 }
 function blogDate(value){
   if(!value)return '';
@@ -2315,12 +2490,18 @@ function initPointerEffects(){
     reads as a rendering glitch. The limits are on the element's own box, so
     they hold at every breakpoint and for containers added later.
 
-    620px wide covers a two-up card at 1440px and everything smaller; 320px
-    tall covers a product card with its cover and one of the taller panels.
-    Anything past either is left flat - it keeps its hover border and shadow,
-    which is the part that reads as feedback. */
+    620px wide covers a two-up card at 1440px and everything smaller. The
+    height limit started at 320px, which was exactly the height of a product
+    card *without* a cover - so a blog card with a cover image crossed it and
+    silently stopped tilting. The element kept its `tilt-hover` class, its
+    handlers kept firing, and `tiltTo` returned early on every move: the effect
+    was dead while everything around it looked wired up.
+
+    460px is a card with a cover and three lines of text. Taller than that is
+    a full-width panel, which still stays flat - it keeps its hover border and
+    shadow, which is the part that reads as feedback. */
  const TILT_MAX_W=620;
- const TILT_MAX_H=320;
+ const TILT_MAX_H=460;
 
  function tiltTo(el,clientX,clientY){
    const r=el.getBoundingClientRect();

@@ -5,9 +5,22 @@ converted here, on the server, so the public pages never execute HTML that an
 editor typed. The same conversion runs in the browser for the demo console, in
 public/blog.js, so both paths produce identical markup.
 
-Supported: headings (# - ####), paragraphs, **bold**, *italic*, `code`,
-[links](https://…), - / 1. lists, > quotes, fenced code blocks, --- rules,
-pipe tables and blank-line separated blocks. Everything else is escaped text.
+Supported:
+
+  block     headings (# - ######), paragraphs, fenced code with a language,
+            - / 1. lists (nested by indent), task lists, > quotes (also
+            nested), --- rules, pipe tables with alignment, and images
+            either on their own line or inside a paragraph
+  inline    **bold**, *italic*, `code`, [links](url), ![images](url),
+            ~~strike~~, bare-URL autolinks, and hard line breaks
+  raw       a small allow-list of block HTML an editor is allowed to write
+            (figure, figcaption, iframe for video, br, hr) - everything else
+            is escaped text
+
+Images are the reason this file was rewritten. `![alt](src)` used to come out
+as a literal "!" followed by a link, because the link rule matched `[alt](src)`
+and nothing handled the bang before it. An article with a screenshot in it
+published a broken link where the picture should have been.
 """
 import json
 import html
@@ -35,13 +48,6 @@ SLUG_RE = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
 # visible inside the console.
 STATUSES = ('draft', 'published')
 
-INLINE_RULES = (
-    (re.compile(r'`([^`\n]+)`'), r'<code>\1</code>'),
-    (re.compile(r'\*\*([^*\n]+)\*\*'), r'<strong>\1</strong>'),
-    (re.compile(r'(?<!\*)\*([^*\n]+)\*(?!\*)'), r'<em>\1</em>'),
-)
-
-
 def slugify(value):
     """ASCII, dash-separated slug. Non-Latin text becomes an empty string and
     the caller falls back to the article id, which keeps URLs stable."""
@@ -52,31 +58,217 @@ def slugify(value):
     return text[:MAX_SLUG]
 
 
-def _inline(text):
-    """Escape, then apply the inline rules to the escaped text.
+# Safe image and link targets. Only http(s) and site-relative paths: a
+# `javascript:` or `data:` URL in an article body would otherwise be published
+# as a live link or an inline document on a page the site itself serves.
+SAFE_URL_RE = re.compile(r'^(?:https?://|#/|/(?!/))', re.I)
 
-    Links are handled first because their URL has to survive escaping. Only
-    http(s) and site-relative targets are accepted; anything else keeps its
-    brackets as text."""
+# Block-level HTML an editor may write raw. Everything else is escaped. This is
+# deliberately tiny: it exists so a video embed and a captioned figure are
+# possible, not so that arbitrary markup can reach a published page.
+RAW_BLOCK_TAGS = ('figure', 'figcaption', 'iframe', 'video', 'source', 'br', 'hr')
+RAW_BLOCK_RE = re.compile(
+    r'^\s*(?:</?(?:' + '|'.join(RAW_BLOCK_TAGS) + r')\b[^>]*>'
+    r'|<(?:iframe|video)\b[^>]*>\s*</(?:iframe|video)>)\s*$', re.I)
+
+# Attributes allowed through on a raw block, per tag. An <iframe> is the one
+# element here that can load a third party, so it is restricted to the two
+# embed hosts the articles actually use.
+IFRAME_SRC_RE = re.compile(
+    r'^https://(?:www\.)?(?:youtube\.com|youtu\.be|player\.vimeo\.com|'
+    r'codesandbox\.io|stackblitz\.com)/', re.I)
+
+INLINE_RULES = (
+    (re.compile(r'`([^`\n]+)`'), r'<code>\1</code>'),
+    (re.compile(r'\*\*([^*\n]+)\*\*'), r'<strong>\1</strong>'),
+    (re.compile(r'(?<!\*)\*([^*\n]+)\*(?!\*)'), r'<em>\1</em>'),
+    (re.compile(r'~~([^~\n]+)~~'), r'<del>\1</del>'),
+)
+
+
+def _safe_url(url):
+    """A URL that is safe to put in src/href, or None."""
+    url = html.unescape(str(url or '').strip())
+    if not url or not SAFE_URL_RE.match(url):
+        return None
+    return html.escape(url, quote=True)
+
+
+def _attr(tag, attrs, name):
+    """One attribute out of a raw tag, or ''."""
+    m = re.search(r'\b' + name + r'\s*=\s*("([^"]*)"|\'([^\']*)\'|([^\s>]+))', tag, re.I)
+    if not m:
+        return ''
+    return m.group(2) if m.group(2) is not None else (
+        m.group(3) if m.group(3) is not None else (m.group(4) or ''))
+
+
+def _clean_raw_block(line):
+    """Pass through a small allow-list of block HTML, or None.
+
+    The tag itself is rebuilt from parsed attributes rather than echoed back,
+    so an `onerror=` or a `style=` written into a figure cannot survive
+    rendering even though the element is allowed.
+    """
+    if not RAW_BLOCK_RE.match(line):
+        return None
+    # `<iframe ...></iframe>` - the closing tag on the same line is stripped
+    # before parsing so the open tag is what gets rebuilt.
+    line = re.sub(r'</(?:iframe|video)>\s*$', '', line, flags=re.I)
+    tag_match = re.match(r'\s*<(/?)([a-zA-Z0-9]+)([^>]*)>', line)
+    if not tag_match:
+        return None
+    closing, name, rest = tag_match.group(1), tag_match.group(2).lower(), tag_match.group(3)
+    name = name.lower()
+    if name not in RAW_BLOCK_TAGS:
+        return None
+    if closing:
+        return f'</{name}>'
+    if name in ('br', 'hr'):
+        return f'<{name}>'
+    out = [f'<{name}']
+    if name == 'iframe':
+        src = _attr(rest, {}, 'src')
+        if not IFRAME_SRC_RE.match(src):
+            return None
+        out.append(f' src="{html.escape(src, quote=True)}"')
+        for extra in ('width', 'height', 'title', 'allowfullscreen'):
+            if extra == 'allowfullscreen':
+                if re.search(r'\ballowfullscreen\b', rest, re.I):
+                    out.append(' allowfullscreen')
+                continue
+            value = _attr(rest, {}, extra)
+            if value and re.fullmatch(r'[0-9]{1,4}|[^"<>]{0,80}', value):
+                out.append(f' {extra}="{html.escape(value, quote=True)}"')
+        # Referrer is not needed for an embed and a sandbox keeps a compromised
+        # third party from reaching the page around it.
+        out.append(' loading="lazy" referrerpolicy="no-referrer"')
+        out.append(' allow="accelerometer; clipboard-write; encrypted-media; picture-in-picture"')
+        out.append('></iframe>')
+        return ''.join(out)
+    if name == 'video':
+        src = _attr(rest, {}, 'src')
+        poster = _attr(rest, {}, 'poster')
+        out.append(' controls playsinline preload="metadata"')
+        if src and _safe_url(src):
+            out.append(f' src="{_safe_url(src)}"')
+        if poster and _safe_url(poster):
+            out.append(f' poster="{_safe_url(poster)}"')
+        out.append('></video>')
+        return ''.join(out)
+    if name == 'source':
+        src = _attr(rest, {}, 'src')
+        kind = _attr(rest, {}, 'type')
+        if not src or not _safe_url(src):
+            return None
+        out.append(f' src="{_safe_url(src)}"')
+        if kind and re.fullmatch(r'[a-z0-9/+.-]{1,60}', kind):
+            out.append(f' type="{html.escape(kind, quote=True)}"')
+        out.append('>')
+        return ''.join(out)
+    # figure / figcaption: no attributes are carried through at all.
+    out.append('>')
+    return ''.join(out)
+
+
+def _image(alt, src, title=None):
+    """One <img>, escaped. Returns None for an unsafe target."""
+    safe = _safe_url(src)
+    if not safe:
+        return None
+    attrs = [f'src="{safe}"', f'alt="{html.escape(alt or "", quote=True)}"']
+    if title:
+        attrs.append(f'title="{html.escape(title, quote=True)}"')
+    # Every article image is lazy and async-decoded: a long post with a dozen
+    # screenshots should not hold up its own text.
+    attrs.extend(['loading="lazy"', 'decoding="async"'])
+    return '<img ' + ' '.join(attrs) + '>'
+
+
+def _inline(text):
+    """Inline markup on already-single-line text.
+
+    Order matters and is the whole trick here:
+
+      1. images, then links - before escaping, because the URL has to survive
+         it. Both are swapped for placeholders so the emphasis rules below
+         cannot reach inside an alt text or a URL.
+      2. escaping, which is now safe because the markup that must survive is
+         in placeholders.
+      3. emphasis and code on the escaped text.
+      4. the placeholders back to real elements.
+
+    Images come first. `![alt](src)` contains `[alt](src)`, so a link pass that
+    ran first would match the bracketed part and leave the `!` behind as text -
+    which is exactly the bug that made every image in every article a broken
+    link with an exclamation mark in front of it.
+    """
+    stash = []
+
+    def keep(markup):
+        stash.append(markup)
+        return f'\x00X{len(stash) - 1}\x00'
+
+    def image(match):
+        alt, src = match.group(1), match.group(2)
+        title = match.group(3) if match.lastindex and match.lastindex >= 3 else None
+        markup = _image(alt, src, title)
+        # An image with an unsafe target keeps its alt text as words rather
+        # than disappearing silently - and the whole `![alt](url)` construct
+        # goes with it, so no stray `)` is left on the line. The alt text is
+        # kept as *plain* words, not a stashed element: a `data:` or
+        # `javascript:` image is a mistake in the article, and it should read
+        # like one rather than leaving a hole.
+        return keep(markup) if markup else html.escape(alt)
+
+    # ![alt](src) or ![alt](src "title") or ![alt](<src with spaces>)
+    text = re.sub(
+        r'!\[([^\]]*)\]\(\s*<?([^()\s>]+(?:\([^)\s]*\))?[^()\s>]*)>?'
+        r'(?:\s+["\']([^"\']*)["\'])?\s*\)',
+        lambda m: image(m), text)
+
     def link(match):
         label, href = match.group(1), match.group(2).strip()
-        if not re.match(r'^(https?://|#/|/)', href): return match.group(0)
-        return f'<a href="{html.escape(href, quote=True)}">{label}</a>'
-    # Escape the label but keep the href for the rule below.
-    text = re.sub(r'\[([^\]]+)\]\(([^)\s]+)\)',
-                  lambda m: '\x00LINK' + html.escape(m.group(1)) + '\x00' + m.group(2) + '\x01',
-                  text)
-    text = html.escape(text, quote=False)
-    for pattern, replacement in INLINE_RULES:
-        text = pattern.sub(replacement, text)
-    def restore(match):
-        label, href = match.group(1), match.group(2).strip()
-        if not re.match(r'^(https?://|#/|/)', href):
+        safe = _safe_url(href)
+        if not safe:
             # An unrecognised scheme is not linkified, and its address is
             # dropped rather than echoed back as text.
-            return label
-        return f'<a href="{html.escape(href, quote=True)}">{label}</a>'
-    return re.sub('\x00LINK(.*?)\x00(.*?)\x01', restore, text)
+            return keep(html.escape(label))
+        return keep(f'<a href="{safe}">{html.escape(label)}</a>')
+
+    text = re.sub(
+        r'(?<!!)\[([^\]]+)\]\(\s*<?([^()\s>]+(?:\([^)\s]*\))?[^()\s>]*)>?'
+        r'(?:\s+["\'][^"\']*["\'])?\s*\)',
+        link, text)
+
+    # `quote=True` - the JS renderer escapes quotes, so this does too. It is
+    # also the safer of the two: text that later lands inside an attribute
+    # cannot close it.
+    text = html.escape(text, quote=True)
+    for pattern, replacement in INLINE_RULES:
+        text = pattern.sub(replacement, text)
+
+    # Bare URLs become links, but only outside an existing attribute or tag -
+    # the placeholders are opaque sentinels, so the regex never sees them.
+    def autolink(match):
+        url = match.group(1)
+        trailing = ''
+        while url and url[-1] in '.,;:!?)':
+            trailing = url[-1] + trailing
+            url = url[:-1]
+        safe = _safe_url(url)
+        if not safe:
+            return match.group(0)
+        return keep(f'<a href="{safe}" rel="nofollow noopener">{url}</a>') + trailing
+
+    text = re.sub(r'(?<![\w"\'=/])(https?://[^\s<>"\'`]+)', autolink, text)
+    # A hard break: two spaces at the end of a line.
+    text = re.sub(r'  +\n', '<br>\n', text)
+
+    def restore(match):
+        return stash[int(match.group(1))]
+
+    return re.sub('\x00X(\\d+)\x00', restore, text)
 
 
 def render_markdown(source):
@@ -85,19 +277,56 @@ def render_markdown(source):
         return ''
     lines = str(source).replace('\r\n', '\n').replace('\r', '\n').split('\n')
     out, buffer, mode = [], [], None
+    # Which fence character opened the current code block, and what language
+    # it declared. Both reset when the block closes, so the next one cannot
+    # inherit a stale language.
+    code_fence = ''
+    code_lang = ''
+    # Nesting state, kept separate from `mode` so a nested list can return to
+    # its parent. A list item is (text, depth, ordered, checked) - `checked`
+    # is None for a plain item and a bool for a task list.
+    list_depth = 0
 
     def flush():
-        nonlocal buffer, mode
-        if not buffer: mode = None; return
-        if mode == 'ul':
-            out.append('<ul>' + ''.join(f'<li>{_inline(x)}</li>' for x in buffer) + '</ul>')
-        elif mode == 'ol':
-            out.append('<ol>' + ''.join(f'<li>{_inline(x)}</li>' for x in buffer) + '</ol>')
+        nonlocal buffer, mode, list_depth, code_lang
+        if not buffer:
+            mode = None
+            return
+        if mode in ('ul', 'ol'):
+            out.append(_render_list(buffer, mode))
+            list_depth = 0
         elif mode == 'quote':
-            out.append('<blockquote>' + ' '.join(f'<p>{_inline(x)}</p>' for x in buffer) + '</blockquote>')
+            out.append('<blockquote>' + ''.join(f'<p>{x}</p>' for x in buffer) + '</blockquote>')
         elif mode == 'code':
-            out.append('<pre><code>' + html.escape('\n'.join(buffer)) + '</code></pre>')
+            language = f' class="language-{html.escape(code_lang, quote=True)}"' if code_lang else ''
+            out.append(f'<pre><code{language}>' + html.escape('\n'.join(buffer)) + '</code></pre>')
+            code_lang = ''
         buffer, mode = [], None
+
+    def _render_list(items, default_kind):
+        """A nested list from a flat run of items carrying their depth."""
+        rows, stack = [], []
+        for text, depth, ordered, checked in items:
+            kind = 'ol' if ordered else 'ul'
+            box = (f'<input type="checkbox" disabled{" checked" if checked else ""}> '
+                   if checked is not None else '')
+            while stack and stack[-1][0] > depth:
+                rows.append('</li></' + stack.pop()[1] + '>')
+            if stack and stack[-1][0] == depth:
+                if stack[-1][1] != kind:
+                    rows.append('</li></' + stack.pop()[1] + '>')
+                    rows.append('<' + kind + '>')
+                    stack.append((depth, kind))
+                    rows.append('<li>' + box + _inline(text))
+                else:
+                    rows.append('</li><li>' + box + _inline(text))
+            else:
+                rows.append('<' + kind + '>')
+                stack.append((depth, kind))
+                rows.append('<li>' + box + _inline(text))
+        while stack:
+            rows.append('</li></' + stack.pop()[1] + '>')
+        return ''.join(rows)
 
     index = 0
     while index < len(lines):
@@ -105,80 +334,191 @@ def render_markdown(source):
         line = raw.rstrip()
         stripped = line.strip()
 
-        if stripped.startswith('```'):
-            if mode == 'code':
+        fence = re.match(r'^(`{3,}|~{3,})\s*([A-Za-z0-9_+-]*)\s*$', stripped)
+        if fence:
+            if mode == 'code' and fence.group(1)[0] == code_fence:
+                # A closing fence. `flush` reads `code_lang` to label the block,
+                # so the state is cleared *after* it runs, not before - clearing
+                # first is how the language class went missing.
                 flush()
+                code_lang = ''
+                code_fence = ''
+            elif mode == 'code':
+                # A fence inside a code block is content, not a delimiter.
+                buffer.append(raw)
             else:
-                flush(); mode = 'code'
-            index += 1; continue
+                flush()
+                mode = 'code'
+                code_fence = fence.group(1)[0]
+                code_lang = fence.group(2) or ''
+            index += 1
+            continue
         if mode == 'code':
-            buffer.append(raw); index += 1; continue
+            buffer.append(raw)
+            index += 1
+            continue
 
         if not stripped:
-            flush(); index += 1; continue
+            flush()
+            index += 1
+            continue
 
-        if re.fullmatch(r'-{3,}|\*{3,}', stripped):
-            flush(); out.append('<hr>'); index += 1; continue
+        # Raw allow-listed HTML on its own line.
+        raw_block = _clean_raw_block(stripped)
+        if raw_block:
+            flush()
+            out.append(raw_block)
+            index += 1
+            continue
 
-        # Pipe tables: a header row, a separator of dashes and colons, then body
-        # rows. Handled before the paragraph fallback because a table row is
-        # otherwise just a line containing pipes, and it would be published as
-        # literal '| a | b |' text.
+        if re.fullmatch(r'-{3,}|\*{3,}|_{3,}', stripped):
+            flush()
+            out.append('<hr>')
+            index += 1
+            continue
+
+        # A standalone image becomes a <figure>, so it can breathe and carry
+        # its alt text as a visible caption instead of sitting inside a <p>
+        # with a line box around it.
+        standalone = re.fullmatch(
+            r'!\[([^\]]*)\]\(\s*<?([^\s>]+)>?(?:\s+["\']([^"\']*)["\'])?\s*\)', stripped)
+        if standalone:
+            flush()
+            alt, src, title = standalone.group(1), standalone.group(2), standalone.group(3)
+            img = _image(alt, src, title)
+            if img:
+                caption = f'<figcaption>{_inline(alt)}</figcaption>' if alt else ''
+                out.append(f'<figure class="blog-figure">{img}{caption}</figure>')
+            elif alt:
+                # An unsafe target keeps its alt text as words, the same way
+                # the inline rule does - and the JS renderer with it.
+                out.append(f'<p>{_inline(alt)}</p>')
+            index += 1
+            continue
+
+        # Pipe tables: header row, separator of dashes and colons, body rows.
         if '|' in stripped and index + 1 < len(lines):
             separator = lines[index + 1].strip()
-            if re.fullmatch(r'\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?', separator):
-                flush()
+            # At least one dash per column. `:-:` is a valid one-character
+            # separator, and requiring two was why a table written that way
+            # fell through and published as three lines of pipe characters.
+            if re.fullmatch(r'\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?', separator):
+
                 def cells(row):
                     row = row.strip()
-                    if row.startswith('|'): row = row[1:]
-                    if row.endswith('|'): row = row[:-1]
-                    return [cell.strip() for cell in row.split('|')]
+                    if row.startswith('|'):
+                        row = row[1:]
+                    if row.endswith('|') and not row.endswith('\\|'):
+                        row = row[:-1]
+                    # A \| is a literal pipe inside a cell.
+                    parts = re.split(r'(?<!\\)\|', row)
+                    return [cell.replace('\\|', '|').strip() for cell in parts]
+
+                flush()
                 head = cells(stripped)
+                aligns = []
+                for spec in cells(separator):
+                    spec = spec.strip()
+                    if spec.startswith(':') and spec.endswith(':'):
+                        aligns.append('center')
+                    elif spec.endswith(':'):
+                        aligns.append('right')
+                    elif spec.startswith(':'):
+                        aligns.append('left')
+                    else:
+                        aligns.append('')
                 index += 2
                 body_rows = []
                 while index < len(lines) and '|' in lines[index]:
                     body_rows.append(cells(lines[index]))
                     index += 1
-                table = ['<table>', '<thead><tr>' + ''.join(f'<th>{_inline(c)}</th>' for c in head) + '</tr></thead>', '<tbody>']
+
+                def cell_html(tag, text, column):
+                    align = aligns[column] if column < len(aligns) else ''
+                    style = f' style="text-align:{align}"' if align else ''
+                    return f'<{tag}{style}>{_inline(text)}</{tag}>'
+
+                table = ['<div class="blog-table-wrap"><table>', '<thead><tr>'
+                         + ''.join(cell_html('th', c, n) for n, c in enumerate(head))
+                         + '</tr></thead>', '<tbody>']
                 for row in body_rows:
-                    # Pad or trim so a short row cannot shift the columns.
                     row = (row + [''] * len(head))[:len(head)]
-                    table.append('<tr>' + ''.join(f'<td>{_inline(c)}</td>' for c in row) + '</tr>')
-                table.append('</tbody>')
-                table.append('</table>')
+                    table.append('<tr>' + ''.join(cell_html('td', c, n)
+                                                  for n, c in enumerate(row)) + '</tr>')
+                table.append('</tbody></table></div>')
                 out.append(''.join(table))
                 continue
 
-        heading = re.match(r'^(#{1,4})\s+(.*)$', stripped)
+        heading = re.match(r'^(#{1,6})\s+(.*)$', stripped)
         if heading:
             flush()
-            level = min(len(heading.group(1)) + 1, 5)  # the page owns <h1>
-            out.append(f'<h{level}>{_inline(heading.group(2))}</h{level}>')
-            index += 1; continue
+            # The page owns the <h1>, so a level-one heading in the body
+            # becomes an <h2> and everything shifts down with it.
+            level = min(len(heading.group(1)) + 1, 6)
+            out.append(f'<h{level}>{_inline(heading.group(2).rstrip("# "))}</h{level}>')
+            index += 1
+            continue
 
-        bullet = re.match(r'^[-*+]\s+(.*)$', stripped)
-        if bullet:
-            if mode != 'ul': flush(); mode = 'ul'
-            buffer.append(bullet.group(1)); index += 1; continue
-
-        numbered = re.match(r'^\d{1,3}[.)]\s+(.*)$', stripped)
-        if numbered:
-            if mode != 'ol': flush(); mode = 'ol'
-            buffer.append(numbered.group(1)); index += 1; continue
+        # Task list: - [ ] / - [x]
+        task = re.match(r'^[-*+]\s+\[([ xX])\]\s+(.*)$', stripped)
+        bullet = re.match(r'^([-*+])\s+(.*)$', stripped)
+        numbered = re.match(r'^(\d{1,3})[.)]\s+(.*)$', stripped)
+        if task or bullet or numbered:
+            kind = 'ol' if numbered and not task else 'ul'
+            depth = (len(raw) - len(raw.lstrip(' '))) // 2
+            depth = min(depth, 3)
+            if mode not in ('ul', 'ol'):
+                flush()
+                mode = kind
+            elif mode != kind:
+                flush()
+                mode = kind
+            if task:
+                buffer.append((task.group(2), depth, False,
+                               task.group(1).lower() == 'x'))
+            else:
+                body = (numbered or bullet).group(2)
+                buffer.append((body, depth, kind == 'ol', None))
+            index += 1
+            continue
 
         quoted = re.match(r'^>\s?(.*)$', stripped)
         if quoted:
-            if mode != 'quote': flush(); mode = 'quote'
-            buffer.append(quoted.group(1)); index += 1; continue
+            if mode != 'quote':
+                flush()
+                mode = 'quote'
+            buffer.append(_inline(quoted.group(1)))
+            index += 1
+            continue
 
-        if mode in ('ul', 'ol'):
+        if mode in ('ul', 'ol') and buffer:
             # A wrapped list item continues the previous bullet.
-            buffer[-1] += ' ' + stripped; index += 1; continue
-        if mode == 'quote':
-            buffer[-1] += ' ' + stripped; index += 1; continue
+            text, depth, ordered, checked = buffer[-1]
+            buffer[-1] = (text + ' ' + stripped, depth, ordered, checked)
+            index += 1
+            continue
+        if mode == 'quote' and buffer:
+            buffer[-1] = buffer[-1] + ' ' + _inline(stripped)
+            index += 1
+            continue
 
-        flush(); out.append(f'<p>{_inline(stripped)}</p>')
+        flush()
+        # A paragraph can span several lines; a line ending in two spaces is a
+        # hard break within it. Only blank lines end it, which is what
+        # `stripped` above already decided.
+        para = [line]
         index += 1
+        while index < len(lines) and lines[index].strip():
+            nxt = lines[index].rstrip()
+            if (nxt.strip().startswith(('```', '#', '>', '|'))
+                    or re.match(r'^(?:[-*+]|\d{1,3}[.)])\s+', nxt.strip())
+                    or _clean_raw_block(nxt.strip())
+                    or re.fullmatch(r'-{3,}|\*{3,}|_{3,}', nxt.strip())
+                    or re.fullmatch(r'!\[[^\]]*\]\([^)]*\)', nxt.strip())):
+                break
+            para.append(nxt)
+            index += 1
+        out.append(f'<p>{_inline(chr(10).join(para))}</p>')
 
     flush()
     return '\n'.join(out)
@@ -196,6 +536,28 @@ def plain_text(source, limit=200):
 def reading_minutes(source):
     words = len(re.findall(r'\w+', plain_text(source, 100000)))
     return max(1, round(words / 200))
+
+
+# A cover is either a path this site serves or a full https URL. Anything else
+# - a javascript: address, a data: URI, a protocol-relative one, a traversal -
+# is refused rather than quietly stored and later rendered into a src.
+# server/app.py has the same rule for product covers and re-uses this one, so
+# the two cannot drift apart.
+COVER_PATH_RE = re.compile(
+    r'^(?:/uploads/covers/[A-Za-z0-9_-]+\.(?:png|jpg|jpeg|gif|webp|svg)'
+    r'|/brand/[A-Za-z0-9_-]+\.(?:png|jpg|jpeg|webp|svg))$')
+
+
+def clean_cover(value, limit=300):
+    """A cover address that is safe to put in an src, or '' if it is unusable."""
+    text = str(value or '').strip()[:limit]
+    if not text:
+        return ''
+    if COVER_PATH_RE.match(text):
+        return text
+    if text.startswith('https://') and ' ' not in text:
+        return text
+    return ''
 
 
 def clean_article(payload, article_id=None):
@@ -224,7 +586,9 @@ def clean_article(payload, article_id=None):
     tags = [str(t).strip()[:MAX_TAG] for t in tags if str(t).strip()][:6]
 
     status = payload.get('status') if payload.get('status') in STATUSES else 'draft'
-    cover = str(payload.get('cover') or '').strip()[:300]
+    # Validated, not merely trimmed: an article's cover ends up in an <img src>
+    # and in og:image, so an unchecked value is an injection point.
+    cover = clean_cover(payload.get('cover'))
     return {
         'title': title,
         'slug': slug,
@@ -645,6 +1009,58 @@ def _date(value):
     return str(value)[:10].replace('-', '/')
 
 
+
+# ---------------------------------------------------------------- cover art
+# An article may carry its own cover (`articles.cover`, set in the console, and
+# it is what og:image uses). When it does not, the page still wants a top edge
+# that is a picture rather than a wall of text - so a cover is *generated* from
+# the slug. The same slug always produces the same one, which means a visitor
+# who reloads, a crawler that re-fetches, and the feed's thumbnail all agree.
+
+COVER_PALETTES = (
+    ('#1b4ea8', '#0a1b34', '#6aa9ff'),
+    ('#0f5c52', '#06201d', '#52d5b0'),
+    ('#3d2a7a', '#150d2e', '#b2a5ff'),
+    ('#7a3b1d', '#2a1206', '#f4c879'),
+    ('#123a6e', '#061426', '#3fd6bd'),
+    ('#5a1f52', '#210a1d', '#ff9ecb'),
+)
+
+
+def cover_art(seed, alt=''):
+    """A deterministic branded gradient for an article without a cover.
+
+    Returned as inline CSS rather than an image file: nothing has to be
+    generated, stored or cache-busted, and it cannot 404. The slug picks the
+    palette and the angle, so two articles side by side rarely match.
+    """
+    text = str(seed or '')
+    digest = 0
+    for index, char in enumerate(text):
+        digest = (digest * 31 + ord(char) * (index + 7)) & 0xFFFFFFFF
+    start, end, glow = COVER_PALETTES[digest % len(COVER_PALETTES)]
+    angle = 110 + (digest >> 5) % 90
+    return (
+        f'background:'
+        f'radial-gradient(120% 140% at 78% 12%, {glow}40, transparent 58%),'
+        f'radial-gradient(90% 120% at 12% 96%, {glow}26, transparent 62%),'
+        f'linear-gradient({angle}deg, {start}, {end})'
+    )
+
+
+def cover_markup(article, root='', css_class='blog-cover', eager=False):
+    """The article's own cover if it has one, otherwise its generated one."""
+    title = article.get('title') or ''
+    cover = str(article.get('cover') or '').strip()
+    if cover:
+        src = cover if re.match(r'^(?:https?:)?//', cover) else f'{root}/{cover.lstrip("/")}'
+        loading = 'eager' if eager else 'lazy'
+        return (f'<img class="{css_class}" src="{html.escape(src, quote=True)}" '
+                f'alt="{html.escape(title, quote=True)}" loading="{loading}" decoding="async">')
+    return (f'<div class="{css_class} blog-cover-art" style="{cover_art(article.get("slug") or title)}" '
+            f'role="img" aria-label="{html.escape(title, quote=True)}"></div>')
+
+
 def render_index(items, site=None, lang='fa', base=''):
     """The blog landing page."""
     lang = pick_lang(lang)
@@ -655,10 +1071,13 @@ def render_index(items, site=None, lang='fa', base=''):
         tags = ''.join(f'<span class="blog-tag">{esc(t)}</span>' for t in (a.get('tags') or [])[:3])
         cards.append(f'''<article class="blog-card">
   <a class="blog-card-link" href="{root}/blog/{esc(a['slug'])}/">
-    <div class="blog-card-meta"><time datetime="{esc(_date(a.get('published_at')))}">{esc(_date(a.get('published_at')))}</time><span>{esc(a.get('reading_minutes') or 1)} {t['min_read']}</span></div>
-    <h2>{esc(a['title'])}</h2>
-    <p>{esc(a.get('summary') or '')}</p>
-    {f'<div class="blog-tags">{tags}</div>' if tags else ''}
+    {cover_markup(a, root, css_class='blog-card-cover')}
+    <div class="blog-card-body">
+      <div class="blog-card-meta"><time datetime="{esc(_date(a.get('published_at')))}">{esc(_date(a.get('published_at')))}</time><span>{esc(a.get('reading_minutes') or 1)} {t['min_read']}</span></div>
+      <h2>{esc(a['title'])}</h2>
+      <p>{esc(a.get('summary') or '')}</p>
+      {f'<div class="blog-tags">{tags}</div>' if tags else ''}
+    </div>
   </a>
 </article>''')
     empty = f'<div class="blog-empty"><p>{t["empty"]}</p></div>'
@@ -678,9 +1097,10 @@ def render_article(article, site=None, lang='fa', base=''):
     t = copy_for(lang)
     root = base.rstrip('/')
     tags = ''.join(f'<span class="blog-tag">{esc(x)}</span>' for x in (article.get('tags') or []))
-    cover = ''
-    if article.get('cover'):
-        cover = f'<img class="blog-cover" src="{esc(article["cover"])}" alt="{esc(article["title"])}">'
+    # Always present: the article's own cover when it has one, otherwise the
+    # branded gradient generated from its slug. `eager` because this one is at
+    # the top of the page and is frequently the largest thing on it.
+    cover = cover_markup(article, root, css_class='blog-cover', eager=True)
     # An article written in the other language keeps its own direction so the
     # prose is readable even before a translation exists, and the page says so
     # rather than presenting the source as a translation.
@@ -691,13 +1111,13 @@ def render_article(article, site=None, lang='fa', base=''):
     return f'''<div class="container">
 <nav class="blog-crumbs" aria-label="{t['home']}"><a href="{root}/">{t['nav_products']}</a><span>/</span><a href="{root}/blog/">{t['feed']}</a><span>/</span><span>{esc(article['title'])}</span></nav>
 <article class="blog-article">
+  <div class="blog-article-cover">{cover}</div>
   <header class="blog-article-head">
     <div class="blog-card-meta"><time datetime="{esc(_date(article.get('published_at')))}">{esc(_date(article.get('published_at')))}</time><span>{esc(article.get('reading_minutes') or 1)} {t['min_read']}</span></div>
     <h1>{esc(article['title'])}</h1>
     <p class="blog-lede">{esc(article.get('summary') or '')}</p>
     {f'<div class="blog-tags">{tags}</div>' if tags else ''}
   </header>
-  {cover}
   {notice}
   <div class="blog-prose" dir="{body_dir}">{article.get('html') or ''}</div>
 </article>

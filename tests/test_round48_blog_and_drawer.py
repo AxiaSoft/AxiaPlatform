@@ -171,10 +171,21 @@ class TheBlogReadsItsOwnData(unittest.TestCase):
         self.assertIn('blogMarkdown(a.body)', fn('withArticleHtml'))
 
     def test_markdown_is_escaped_before_it_is_marked_up(self):
+        """The property, not the spelling.
+
+        Round 59 rewrote `inlineMd` (it had no image support at all), so the
+        local variable stopped being called `text`. What must not change is the
+        order: escape everything, then apply emphasis to the escaped string.
+        """
         body = APP[APP.index('function inlineMd('):]
         body = body[:body.index('\n}')]
-        self.assertIn('esc(text)', body,
-                      'a title with an angle bracket must not open a tag')
+        self.assertRegex(body, r'=\s*esc\(\w+\)',
+                         'a title with an angle bracket must not open a tag')
+        # and the emphasis rules must run on that escaped value, not the input
+        escaped_at = body.index('=esc(') if '=esc(' in body else body.index('= esc(')
+        strong_at = body.index("'<strong>")
+        self.assertLess(escaped_at, strong_at,
+                        'emphasis is applied after escaping, never before')
 
     def test_reading_time_is_estimated_when_absent(self):
         self.assertIn('reading_minutes', fn('withArticleHtml'))

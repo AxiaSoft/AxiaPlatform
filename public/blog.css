@@ -50,7 +50,23 @@
 /* A weak device gets the solid surface for the same reason the storefront
    does: a blur behind every card is the expensive part of the page. */
 html[data-perf="low"] .blog-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg2); }
-.blog-card-link { display: block; padding: 26px; height: 100%; }
+.blog-card-link { display: block; height: 100%; text-decoration: none; }
+/* The cover is the top of the card, edge to edge. It used to not exist on a
+   card at all: the article page printed one and the listing ignored it, so the
+   two views of the same article did not look like the same article. */
+.blog-card-cover {
+  display: block; width: 100%; height: 156px; object-fit: cover;
+  border-bottom: 1px solid var(--line);
+}
+/* The generated cover is a div with a gradient on it; the ratio has to live in
+   CSS because there is no intrinsic size to read. */
+.blog-cover-art { position: relative; overflow: hidden; }
+.blog-cover-art:after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, .16));
+  pointer-events: none;
+}
+.blog-card-body { padding: 22px 26px 26px; }
 .blog-card h2 { font-size: 20px; font-weight: 600; line-height: 1.5; margin: 12px 0 10px; letter-spacing: -0.02em; }
 .blog-card p { color: var(--muted); font-size: 13px; line-height: 1.85; margin: 0; }
 
@@ -129,6 +145,18 @@ html[data-perf="low"] .blog-card { backdrop-filter: none; -webkit-backdrop-filte
 
 .blog-article { max-width: var(--blog-measure); margin-inline: auto; padding-top: 26px; }
 .blog-crumbs { max-width: var(--blog-measure); margin-inline: auto; padding-inline: 0; }
+/* The article's cover, above the title. It bleeds to the edges of the reading
+   column so it reads as a hero rather than an illustration inside the text. */
+.blog-article-cover { margin: 0 0 6px; }
+.blog-article-cover .blog-cover,
+.blog-article-cover .blog-cover-art {
+  display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover;
+  border-radius: 18px; border: 1px solid var(--line);
+}
+@media (max-width: 640px) {
+  .blog-article-cover .blog-cover,
+  .blog-article-cover .blog-cover-art { aspect-ratio: 16 / 10; border-radius: 14px; }
+}
 .blog-article-head { padding: 22px 0 30px; border-bottom: 1px solid var(--line); }
 .blog-article-head h1 {
   font-size: clamp(30px, 4vw, 46px); line-height: 1.32; font-weight: 600;
@@ -163,6 +191,52 @@ html[lang="fa"] .blog-prose blockquote { border-radius: 14px 0 0 14px; }
 }
 .blog-prose pre code { background: none; border: 0; padding: 0; font-size: 13px; line-height: 1.75; }
 .blog-prose hr { border: 0; border-top: 1px solid var(--line); margin: 40px 0; }
+/* An image on its own line is a figure, not a paragraph with a picture in it:
+   it gets room above and below, and its alt text is printed underneath as a
+   caption. Before round 59 an image was not rendered at all, so none of this
+   had anything to style. */
+.blog-figure { margin: 34px 0; }
+.blog-figure img { display: block; width: 100%; height: auto; }
+.blog-figure figcaption {
+  margin-top: 12px; font-size: 12px; line-height: 1.7; color: var(--faint);
+  text-align: center; font-style: normal;
+}
+/* An inline image inside a sentence sits on the baseline of the text rather
+   than resetting the line height. */
+.blog-prose p img { display: inline-block; vertical-align: middle; max-height: 1.6em; width: auto; }
+
+/* A wide table scrolls inside its own frame, so a seven-column comparison does
+   not make the whole page scroll sideways on a phone. The wrapper is the
+   scroll container; the table keeps its own borders. */
+.blog-table-wrap {
+  margin: 26px 0; overflow-x: auto; overscroll-behavior-x: contain;
+  border: 1px solid var(--line); border-radius: 14px;
+  -webkit-overflow-scrolling: touch;
+}
+.blog-table-wrap table { margin: 0; border: 0; border-radius: 0; min-width: 100%; }
+.blog-table-wrap th:first-child, .blog-table-wrap td:first-child { padding-inline-start: 16px; }
+.blog-table-wrap th:last-child, .blog-table-wrap td:last-child { padding-inline-end: 16px; }
+.blog-table-wrap::-webkit-scrollbar { height: 8px; }
+.blog-table-wrap::-webkit-scrollbar-thumb { background: rgba(120, 165, 225, .35); border-radius: 99px; }
+
+/* Task lists: the checkbox is part of the line, not a bullet beside it. */
+.blog-prose li > input[type="checkbox"] {
+  width: 15px; height: 15px; margin-inline-end: 7px; vertical-align: -2px;
+  accent-color: var(--blue); cursor: default;
+}
+.blog-prose li:has(> input[type="checkbox"]) { list-style: none; margin-inline-start: -20px; }
+
+/* Nested lists tighten up: the second level is a detail of the first, not a
+   second section. */
+.blog-prose li > ul, .blog-prose li > ol { margin: 8px 0 4px; }
+.blog-prose ul ul, .blog-prose ol ol, .blog-prose ul ol, .blog-prose ol ul { padding-inline-start: 22px; }
+
+/* An embedded video is content, so it keeps 16:9 and never overflows. */
+.blog-prose iframe, .blog-prose video {
+  display: block; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; height: auto;
+  margin: 30px 0; border: 1px solid var(--line); border-radius: 14px; background: #000;
+}
+.blog-prose del { color: var(--faint); }
 .blog-prose img { max-width: 100%; border-radius: 14px; border: 1px solid var(--line); }
 /* Comparison tables are the whole point of some posts, so they get a real
    style rather than the browser default. Every colour is a token, which is what
