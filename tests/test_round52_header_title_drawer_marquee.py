@@ -3,7 +3,7 @@
 1. «استودیوی مستقل نرم‌افزار · نورنبرگ» sat above the home headline and said
    the same thing the hero already said, in the corner of the eye. Removed.
 2. The browser tab named a headline. It names the site now, in the language
-   the page is being read in: آکسی اسافت in Persian, AxiaSoft in English.
+   the page is being read in: آکسیاسافت in Persian, AxiaSoft in English.
 3. AURION was the fifth item in a four-item menu. It is a product, so it lives
    in the catalog, where the other products are.
 4. On a desktop the category drawer opened as a full-height panel on the far

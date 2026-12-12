@@ -1383,9 +1383,9 @@ function isReadingPage(){
    being read in. A logo in a tab is doing the job a logo does - it says which
    site this is - and the answer is the same on every page. The brand wordmark
    is AxiaSoft in running text (AXIASOFT is the lockup), and in Persian the
-   same name is written آکسی اسافت. */
+   same name is written آکسیاسافت. */
 function siteName(lang){
-  return (lang || document.documentElement.lang) === 'en' ? 'AxiaSoft' : 'آکسی اسافت';
+  return (lang || document.documentElement.lang) === 'en' ? 'AxiaSoft' : 'آکسیاسافت';
 }
 function setSiteTitle(lang){
   /* A server-rendered article owns its <title>: it is the headline a search
