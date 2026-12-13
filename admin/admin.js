@@ -26,6 +26,10 @@ const PAGE_PERMISSION = {
   refunds: 'sales',
   activity: 'activity',
   admins: 'admins',
+  // Round 62. Owner-only, like administrators: this page names the engine, the
+  // file path and every table's row count, which is server configuration
+  // rather than shop data.
+  database: 'database',
 };
 const ALL_PAGES = Object.keys(PAGE_PERMISSION);
 function myPermissions(){
@@ -39,7 +43,7 @@ function can(permission){
 function allowedPage(page){ return can(PAGE_PERMISSION[page] || 'activity'); }
 function allowedPages(){ return ALL_PAGES.filter(allowedPage); }
 const PAGES=ALL_PAGES;
-const state={me:null,csrf:null,page:'dashboard',overview:null,orders:[],products:[],customers:[],tickets:[],refunds:[],audit:[],articles:[],articleDraft:null,agent:null,admins:null,adminForm:null,settings:null,savedSettings:null,siteTab:'identity',search:'',statusFilter:'All',productFilter:'All',categoryFilter:'All',productSort:'manual',selected:new Set(),dirty:false,menu:false,loading:false,lastSync:null,customerId:null,customer:null,foldCategories:false,productDraft:null};
+const state={me:null,csrf:null,page:'dashboard',overview:null,orders:[],products:[],customers:[],tickets:[],refunds:[],audit:[],articles:[],articleDraft:null,agent:null,admins:null,adminForm:null,settings:null,savedSettings:null,siteTab:'identity',search:'',statusFilter:'All',productFilter:'All',categoryFilter:'All',productSort:'manual',selected:new Set(),dirty:false,menu:false,loading:false,lastSync:null,customerId:null,customer:null,foldCategories:false,productDraft:null,db:null,dbError:'',dbTarget:''};
 async function api(path,{method='GET',body,headers={}}={}){
  const h={'Content-Type':'application/json',...headers};
  if(method!=='GET'&&path!=='/api/login'){if(!state.csrf){const session=await fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).catch(()=>({}));state.csrf=session.csrf||null}if(state.csrf)h['X-CSRF-Token']=state.csrf}
@@ -50,6 +54,16 @@ async function api(path,{method='GET',body,headers={}}={}){
 }
 function toast(message,isError=false){const stack=$('.toast-stack')||(()=>{const d=document.createElement('div');d.className='toast-stack';document.body.append(d);return d})();const item=document.createElement('div');item.className='toast'+(isError?' error':'');item.textContent=message;stack.append(item);setTimeout(()=>item.remove(),3800)}
 function fmtNum(n){return new Intl.NumberFormat(document.documentElement.lang==='fa'?'fa-IR':'en').format(Number(n)||0)}
+/* A file size, in the console's language. Three units is enough: a database
+   that reaches gigabytes has a different problem than this line can solve. */
+function fmtBytes(n){
+  if(n==null||isNaN(n))return '—';
+  const units=['B','KB','MB','GB'];
+  let v=Number(n)||0,i=0;
+  while(v>=1024&&i<units.length-1){v/=1024;i++}
+  const num=new Intl.NumberFormat(document.documentElement.lang==='fa'?'fa-IR':'en',{maximumFractionDigits:i?1:0}).format(v);
+  return num+' '+units[i];
+}
 function pillClass(s){const x=String(s||'').toLowerCase();if(['delivered','closed','approved','available','published','active'].includes(x))return'green';if(['submitted','under review','open','awaiting confirmation','quotation sent','in progress','showcase'].includes(x))return'amber';if(['cancelled','rejected','hidden','inactive'].includes(x))return'red';return'blue'}
 function pill(s){return`<span class="pill ${pillClass(s)}">${esc(s||'Unknown')}</span>`}
 /* The console's sidebar used to draw a different character per page from
@@ -60,7 +74,7 @@ function pill(s){return`<span class="pill ${pillClass(s)}">${esc(s||'Unknown')}<
 const ICON=(n,c)=>typeof AXIA_ICON==='function'?AXIA_ICON(n,c):'';
 function iconFor(page){
   return ICON(({dashboard:'dashboard',site:'settings',orders:'order',products:'package',
-    customers:'users',support:'inbox',refunds:'refund',activity:'clock'})[page]||'spark','nav-icon');
+    customers:'users',support:'inbox',refunds:'refund',activity:'clock',database:'layers'})[page]||'spark','nav-icon');
 }
 function loginView(error=''){
  root.innerHTML=`<main class="login-wrap"><section class="login-card"><div class="login-brand"><span class="logo-mark"><img src="/AxiaPlatform/brand/axiasoft-original.webp" alt="" width="37" height="37" decoding="async"></span><div><strong>AXIASOFT</strong><small>ADMIN CONSOLE</small></div><span style="margin-left:auto"><button id="languageToggle" class="language-btn" aria-label="Switch language">${document.documentElement.lang==='fa'?'EN':'فارسی'}</button></span></div><div class="eyebrow">Restricted workspace</div><h1>Administrator sign in</h1><p class="muted">Use your AXIASOFT administrator account to access operational records and tools.</p>${error?`<div class="error-note" role="alert">${esc(error)}</div>`:''}<form data-form="login"><div class="field" style="margin-bottom:12px"><label for="loginEmail">Administrator email</label><input id="loginEmail" name="email" type="email" autocomplete="username" required maxlength="254" placeholder="name@company.com"></div><div class="field"><label for="loginPassword">Password</label><input id="loginPassword" name="password" type="password" autocomplete="current-password" required maxlength="256" placeholder="Your password"></div><button class="btn btn-primary" style="width:100%;margin-top:18px;min-height:42px">Sign in securely ${ICON('arrow','dir-icon')}</button></form><div class="secure-note"><span class="secure-dot"></span> Server-verified administrator role · secure session</div><p class="setup-command">No default administrator credentials are provided. To create or reset an admin account, run <code>python3 provision_admin.py</code> from the server directory.</p></section></main>`;
@@ -80,7 +94,7 @@ function shell(){
    window.addEventListener('resize',window.__axiaNavResize,{passive:true});
    window.addEventListener('orientationchange',window.__axiaNavResize,{passive:true});
  }
- const navAll=[['dashboard','Overview'],['site','Website'],['products','Products'],['articles','Blog articles'],['orders','Project requests'],['customers','Customers'],['support','Support'],['refunds','Refunds'],['activity','Activity log'],['admins','Administrators']];
+ const navAll=[['dashboard','Overview'],['site','Website'],['products','Products'],['articles','Blog articles'],['orders','Project requests'],['customers','Customers'],['support','Support'],['refunds','Refunds'],['activity','Activity log'],['admins','Administrators'],['database','Database']];
  const nav=navAll.filter(([id])=>allowedPage(id));
  root.innerHTML=`<div class="admin-shell"><div class="side-scrim" data-act="close-nav"></div><aside class="sidebar" id="sidebar"><a href="/" class="side-brand"><span class="logo-mark"><img src="/AxiaPlatform/brand/axiasoft-original.webp" alt="" width="37" height="37" decoding="async"></span><span><strong>AXIASOFT</strong><small>ADMIN CONSOLE</small></span></a><div class="side-label">Workspace</div><nav class="nav-list">${nav.map(([id,label])=>`<button class="side-link ${state.page===id?'active':''}" data-page="${id}"><span class="nav-glyph">${iconFor(id)}</span><span>${T(label)}</span>${id==='refunds'&&state.overview?.counts?.refunds?`<span class="nav-count">${fmtNum(state.overview.counts.refunds)}</span>`:''}${id==='orders'&&state.overview?.counts?.pending?`<span class="nav-count">${fmtNum(state.overview.counts.pending)}</span>`:''}</button>`).join('')}</nav><div class="side-label" style="margin-top:23px">Website</div><a class="side-link" href="/"><span class="nav-glyph">${ICON('external')}</span><span>Open public website</span></a><div class="sidebar-bottom"><div class="sidebar-foot"><span class="avatar">${esc((state.me?.name||'A').slice(0,1).toUpperCase())}</span><div class="user-min"><strong>${esc(state.me?.name||'Administrator')}</strong><small>${esc(state.me?.email||'')}</small></div><button class="icon-btn" data-act="logout" title="Sign out" aria-label="Sign out">${ICON('logout')}</button></div></div></aside><section class="workspace"><header class="topbar"><div class="top-left"><button class="icon-btn mobile-toggle" data-act="toggle-nav" aria-label="Open navigation">${ICON('menu')}</button><div class="crumb">AXIASOFT <span style="color:var(--faint)">/</span> <strong>${nav.find(x=>x[0]===state.page)?.[1]||'Overview'}</strong></div></div><div class="top-right"><button class="language-btn" id="languageToggle" aria-label="Switch language">${document.documentElement.lang==='fa'?'EN':'فارسی'}</button><button class="icon-btn" data-act="theme" title="Toggle color theme" aria-label="Toggle color theme">${themeGlyph()}</button><button class="icon-btn" data-act="refresh" title="Refresh data" aria-label="Refresh data">${ICON('refresh')}</button><div class="top-user"><span class="avatar">${esc((state.me?.name||'A').slice(0,1).toUpperCase())}</span><div class="user-min-top"><strong>${esc(state.me?.name||'Administrator')}</strong><small>Administrator</small></div></div></div></header><main class="content" id="pageContent"><div class="panel" style="height:190px"><div class="skeleton" style="width:170px;margin:14px 0"></div><div class="skeleton" style="width:78%;height:50px;margin:14px 0"></div><div class="skeleton" style="width:55%"></div></div></main></section></div>`;
 }
@@ -361,7 +375,29 @@ function safeHttp(u){const v=String(u||'').trim();return /^https:\/\/[^\s<>"']+$
    the hero copy, contact details, which sections are published, and the
    first-visit theme. Fields write into the same JSON document the server and
    the static build both understand. */
-const SITE_TABS=[['identity','Identity'],['brands','Site brands'],['hero','Home hero'],['sections','Visibility'],['contact','Contact & links'],['faq','Questions'],['danger','Maintenance']];
+/* The occasions the console offers, with the two colours its chip previews.
+   This mirrors OCCASIONS in server/site_settings.py - the server is what
+   validates the id, so the list here only has to be a superset of what an
+   operator may pick, never a different alphabet. */
+const OCCASION_CHOICES=[
+ {id:'none',label:'No occasion'},
+ {id:'nowruz',label:'Nowruz',swatch:'#2f9e6e',swatch2:'#ffd166'},
+ {id:'yalda',label:'Yalda night',swatch:'#d1495b',swatch2:'#ff8fa3'},
+ {id:'ramadan',label:'Ramadan',swatch:'#3d8bd4',swatch2:'#e8d8a8'},
+ {id:'eid_fitr',label:'Eid al-Fitr',swatch:'#c9a227',swatch2:'#a8e6cf'},
+ {id:'eid_ghadir',label:'Eid al-Ghadir',swatch:'#2f9e6e',swatch2:'#ffd166'},
+ {id:'chaharshanbe_suri',label:'Chaharshanbe Suri',swatch:'#e8663d',swatch2:'#ffd166'},
+ {id:'sizdah_bedar',label:'Sizdah Bedar',swatch:'#3e9e4f',swatch2:'#a8e063'},
+ {id:'muharram',label:'Muharram',swatch:'#5b6b7d',swatch2:'#c8d2df'},
+ {id:'new_year',label:'New Year',swatch:'#c9a227',swatch2:'#f5e28a'},
+ {id:'christmas',label:'Christmas',swatch:'#c0392b',swatch2:'#2f9e6e'},
+ {id:'valentine',label:"Valentine's Day",swatch:'#d64570',swatch2:'#ffc2d1'},
+ {id:'halloween',label:'Halloween',swatch:'#e8862f',swatch2:'#9b59b6'},
+ {id:'eid_mubarak',label:'Eid (global)',swatch:'#2f9e6e',swatch2:'#ffd166'},
+ {id:'diwali',label:'Diwali',swatch:'#e8a33d',swatch2:'#d64570'},
+ {id:'lunar_new_year',label:'Lunar New Year',swatch:'#d1342b',swatch2:'#e8a33d'}
+];
+const SITE_TABS=[['identity','Identity'],['appearance','Appearance'],['brands','Site brands'],['hero','Home hero'],['sections','Visibility'],['contact','Contact & links'],['faq','Questions'],['danger','Maintenance']];
 const SECTION_FIELDS=[['show_catalog','Product catalog','The products grid and product pages'],['show_services','Services page','Website, mobile and custom software services'],['show_aurion','AURION showcase','The AURION concept page and its links'],['show_about','About page','The studio story and values'],['show_contact','Contact entry points','Contact links, the header CTA and request buttons'],['show_assistant','Support assistant','The floating AXIA chat guide on the storefront'],['show_prices','Price labels','Indicative price labels on product cards and detail pages']];
 /* The same sun/moon the storefront draws. The console had the old ◐/☼ pair,
    which is illegible at this size and says nothing in the light theme. */
@@ -413,6 +449,32 @@ function baseUrl(path){
  if(base!=='/'&&raw.startsWith(base))return raw;
  return base+raw.replace(/^\//,'');
 }
+/* Which rows of a repeatable list are expanded.
+
+   Round 62: twelve brands at ten fields each is a hundred and twenty inputs,
+   and an operator who only wanted to rename one of them had to scroll past all
+   of them to find the save button. Each row is now a header that opens - and
+   one list opens one row at a time, because the point is to see the list, not
+   to see every row's fields at once.
+
+   A row with nothing filled in opens itself. That is the row an operator just
+   pressed "Add" to get, and a collapsed blank row would look like the button
+   had done nothing. Its identity is its subscript, so a row that is still
+   blank can be found without a key of its own. */
+function isRowOpen(kind, item, index){
+  const open = state.openRows || (state.openRows = {});
+  const list = open[kind] || (open[kind] = []);
+  if(index !== undefined && list.includes(index)) return true;
+  /* A brand with no id and no name is one nobody has described yet. */
+  if(kind === 'brand') return !String(item && (item.id || item.name) || '').trim();
+  if(kind === 'faq') return !String(item && (item.q || item.qA) || '').trim();
+  return false;
+}
+function setRowOpen(kind, index, on){
+  const open = state.openRows || (state.openRows = {});
+  const list = open[kind] || (open[kind] = []);
+  open[kind] = on ? [index] : list.filter(i => i !== index);
+}
 function brandDraft(){
  if(!Array.isArray(state.siteBrands))state.siteBrands=(siteVal('brands')||[]).map(b=>({...b}));
  return state.siteBrands;
@@ -428,16 +490,25 @@ function brandSwatch(b){
  return `<span class="brand-swatch-glyph" aria-hidden="true">${esc(initial)}</span>`;
 }
 function brandRowHTML(b,i){
- return `<div class="brand-edit" data-brand-row="${i}">
+ /* The index has to be passed. setRowOpen() records the row the operator
+    opened by position, and a render that asks isRowOpen() without one can
+    only ever see the auto-open blank row - every real row collapsed again the
+    instant it was clicked. */
+ const open = isRowOpen('brand', b, i);
+ return `<div class="brand-edit${open?' is-open':''}" data-brand-row="${i}">
   <div class="brand-edit-head">
-   <span class="brand-swatch" style="--swatch:${esc(b.accent||'#1f5fa8')}">${brandSwatch(b)}</span>
-   <div><strong>${esc(b.name||T('New brand'))}</strong><span class="muted">${esc(b.nameFa||'')}</span></div>
+   <button class="row-toggle" type="button" data-act="brand-toggle" data-i="${i}" aria-expanded="${open?'true':'false'}" aria-controls="brand-body-${i}">
+    <span class="brand-swatch" style="--swatch:${esc(b.accent||'#1f5fa8')}">${brandSwatch(b)}</span>
+    <span class="row-toggle-text"><strong>${esc(b.name||T('New brand'))}</strong><span class="muted">${esc(b.nameFa||'')}</span></span>
+    <span class="row-caret">${ICON('down')}</span>
+   </button>
    <div class="brand-edit-actions">
     <button class="btn btn-sm btn-quiet" type="button" data-act="brand-up" data-i="${i}" ${i===0?'disabled':''} title="${T('Move up')}">${ICON('up')}</button>
     <button class="btn btn-sm btn-quiet" type="button" data-act="brand-down" data-i="${i}" ${i===brandDraft().length-1?'disabled':''} title="${T('Move down')}">${ICON('down')}</button>
     <button class="btn btn-sm btn-quiet danger" type="button" data-act="brand-remove" data-i="${i}" title="${T('Remove this brand')}">${T('Remove')}</button>
    </div>
   </div>
+  <div class="row-body" id="brand-body-${i}"${open?'':' hidden'}>
   <div class="setting-grid">
    <div class="field"><label for="b-${i}-id">${T('Id')}</label><input id="b-${i}-id" data-brand="${i}" data-field="id" maxlength="31" value="${esc(b.id)}" placeholder="arya"><span class="field-hint">${T('Lowercase letters, numbers and hyphens. Used in the link.')}</span></div>
    <div class="field"><label for="b-${i}-name">${T('Name (English)')}</label><input id="b-${i}-name" data-brand="${i}" data-field="name" maxlength="40" value="${esc(b.name)}" placeholder="Arya"></div>
@@ -448,6 +519,7 @@ function brandRowHTML(b,i){
    <div class="field"><label for="b-${i}-accentSoft">${T('Soft accent')}</label><input id="b-${i}-accentSoft" type="color" data-brand="${i}" data-field="accentSoft" value="${esc(b.accentSoft||b.accent||'#3f8ad8')}"><span class="field-hint">${T('The lighter half of the gradient.')}</span></div>
    <div class="field brand-asset-field"><label>${T('Header mark')}</label>${brandAssetField(i,'mark',b.mark,T('Small square emblem shown in the header.'))}</div>
    <div class="field brand-asset-field"><label>${T('Card logo')}</label>${brandAssetField(i,'logo',b.logo,T('Wider lockup for the brand card. Falls back to the mark.'))}</div>
+  </div>
   </div>
  </div>`;
 }
@@ -481,21 +553,27 @@ function faqRowHTML(x,i){
     falls back to the English text — but keeping the two inputs side by side is
     what stops an operator from writing an English answer and forgetting there
     is a Persian site. */
- return `<div class="brand-edit" data-faq-row="${i}">
+ const open = isRowOpen('faq', x, i);
+ return `<div class="brand-edit${open?' is-open':''}" data-faq-row="${i}">
   <div class="brand-edit-head">
-   <span class="brand-swatch" style="--swatch:#2f6fd0"><span class="brand-swatch-glyph" aria-hidden="true">?</span></span>
-   <div><strong>${esc(x.q||T('New question'))}</strong><span class="muted">${esc(x.qFa||'')}</span></div>
+   <button class="row-toggle" type="button" data-act="faq-toggle" data-i="${i}" aria-expanded="${open?'true':'false'}" aria-controls="faq-body-${i}">
+    <span class="brand-swatch" style="--swatch:#2f6fd0"><span class="brand-swatch-glyph" aria-hidden="true">?</span></span>
+    <span class="row-toggle-text"><strong>${esc(x.q||T('New question'))}</strong><span class="muted">${esc(x.qFa||'')}</span></span>
+    <span class="row-caret">${ICON('down')}</span>
+   </button>
    <div class="brand-edit-actions">
     <button class="btn btn-sm btn-quiet" type="button" data-act="faq-up" data-i="${i}" ${i===0?'disabled':''} title="${T('Move up')}">${ICON('up')}</button>
     <button class="btn btn-sm btn-quiet" type="button" data-act="faq-down" data-i="${i}" ${i===faqDraft().length-1?'disabled':''} title="${T('Move down')}">${ICON('down')}</button>
     <button class="btn btn-sm btn-quiet danger" type="button" data-act="faq-remove" data-i="${i}">${T('Remove')}</button>
    </div>
   </div>
+  <div class="row-body" id="faq-body-${i}"${open?'':' hidden'}>
   <div class="setting-grid">
    <div class="field full"><label for="f-${i}-q">${T('Question (English)')}</label><input id="f-${i}-q" data-faq="${i}" data-field="q" maxlength="160" value="${esc(x.q||'')}" placeholder="Does AURION place trades?"><span class="field-hint">${T('Shown on the AURION page and its plan landing.')}</span></div>
    <div class="field full"><label for="f-${i}-a">${T('Answer (English)')}</label><textarea id="f-${i}-a" data-faq="${i}" data-field="a" maxlength="900" rows="3" placeholder="No. This showcase does not connect to a broker or execute trades.">${esc(x.a||'')}</textarea><span class="field-hint">${T('Two or three sentences is the sweet spot. This is the whole answer a visitor reads.')}</span></div>
    <div class="field full"><label for="f-${i}-qFa">${T('Question (Persian)')}</label><input id="f-${i}-qFa" data-faq="${i}" data-field="qFa" maxlength="160" dir="rtl" value="${esc(x.qFa||'')}" placeholder="آیا اوریون معامله انجام می‌دهد؟"><span class="field-hint">${T('Leave empty to show the English question on the Persian site.')}</span></div>
    <div class="field full"><label for="f-${i}-aFa">${T('Answer (Persian)')}</label><textarea id="f-${i}-aFa" data-faq="${i}" data-field="aFa" maxlength="900" rows="3" dir="rtl" placeholder="نه. این نمایش به کارگزاری متصل نمی‌شود و معامله‌ای اجرا نمی‌کند.">${esc(x.aFa||'')}</textarea><span class="field-hint">${T('Leave empty to show the English answer on the Persian site.')}</span></div>
+  </div>
   </div>
  </div>`;
 }
@@ -521,6 +599,58 @@ function brandsTabHTML(){
    <button class="btn btn-quiet" type="button" data-act="settings-reset">Discard changes</button>
   </div></form></div>`;
 }
+/* The maintenance controls.
+
+   Round 62, part 9: an operator had three ways to take the site out of service
+   - hide the catalog, hide a section, or stop the server - and all three are
+   the wrong shape for "quiet for an afternoon". These are the switches that
+   are the right shape: a whole-site notice with the operator's own wording, and
+   two narrower pauses for the contact form and product requests, for rebuilding
+   one half of the site without closing the other.
+
+   Every one of them is a settings field the public site reads, so turning the
+   site back on is the same click that turned it off. Nothing here writes a file
+   or restarts anything. */
+function maintenancePanelHTML(st){
+  const on=!!st.maintenance_mode;
+  return `<div class="maint-panel${on?' is-on':''}">
+   <div class="maint-head">
+     <div><strong>${esc(T('Maintenance mode'))}</strong>
+       <p>${esc(T('Every page shows the message instead of its content. This console stays open.'))}</p></div>
+     <span class="pill ${on?'amber':'green'}" role="status">${esc(on?T('The site is closed'):T('The site is open'))}</span>
+   </div>
+   <label class="field"><span>${esc(T('The message visitors read'))}</span>
+     <input name="maintenance_message" maxlength="240" value="${esc(st.maintenance_message||'')}"
+       placeholder="${esc(T('We are making a few changes. The site will be back shortly.'))}">
+     <span class="field-hint">${esc(T('Write it for the person who arrived, not for the team doing the work.'))}</span></label>
+   <div class="maint-switches">
+     ${switchField('maintenance_mode','Close the site','Shows the message above on every page except this one.',on)}
+     ${switchField('pause_contact','Pause the contact form','The page stays, the form is replaced by your email address.',!!st.pause_contact)}
+     ${switchField('pause_checkout','Pause product requests','Cards and product pages stay; requesting one shows the message above.',!!st.pause_checkout)}
+   </div>
+   <div class="form-actions">
+     <button class="btn btn-primary" type="submit">${esc(T('Save these controls'))}</button>
+     ${on?`<button class="btn btn-quiet" type="button" data-act="preview-site" data-target="/">${esc(T('See what a visitor sees'))}</button>`:''}
+   </div>
+  </div>
+  <div class="panel-head"><div><h2>${esc(T('The announcement bar'))}</h2><p>${esc(T('A line across the top of every page, which a visitor can dismiss.'))}</p></div></div>
+  <div class="maint-panel">
+   <div class="maint-switches">
+     ${switchField('announcement_enabled','Show the bar','Off means no bar, whatever the text says.',!!st.announcement_enabled)}
+   </div>
+   <label class="field"><span>${esc(T('What it says'))}</span>
+     <input name="announcement_text" maxlength="200" value="${esc(st.announcement_text||'')}"></label>
+   <div class="field-row">
+     <label class="field"><span>${esc(T('Where it points'))}</span>
+       <input name="announcement_link" maxlength="300" value="${esc(st.announcement_link||'')}" placeholder="${esc(T('A full address, or a path on this site such as #/contact.'))}"></label>
+     <label class="field"><span>${esc(T('Tone'))}</span>
+       <input name="announcement_tone" maxlength="10" value="${esc(st.announcement_tone||'info')}" placeholder="info, promo, warning"></label>
+   </div>
+   <label class="field"><span>${esc(T('Show it again to everybody'))}</span>
+     <input name="show_banner_again" type="number" min="0" max="999" value="${Number(st.show_banner_again)||0}">
+     <span class="field-hint">${esc(T('Raise this number to show a new message to visitors who dismissed the old one.'))}</span></label>
+  </div>`;
+}
 function siteTabHTML(){
  const t=state.siteTab;
  window.__tSeen=String(t);
@@ -544,8 +674,37 @@ function siteTabHTML(){
    <div class="field full"><label for="s-footer_note">Footer note</label><input id="s-footer_note" name="footer_note" maxlength="120" value="${esc(siteVal('footer_note'))}"><span class="field-hint">The short sentence next to the footer logo.</span></div></div>
    <div class="form-actions"><button class="btn btn-primary" type="submit">Save contact details</button><button class="btn btn-quiet" type="button" data-act="settings-reset">Discard changes</button></div></form></div>`;
  }
+ if(t==='appearance'){
+  /* Round 62: both halves of "what the site looks like" in one place. The
+     default theme decides what a first-time visitor gets; the occasion decides
+     whether the whole site is wearing a palette today. They are separate
+     questions - a visitor's own light/dark choice outranks both - so they sit
+     side by side rather than in two tabs an operator has to remember. */
+  const s=state.settings||{};
+  const current=s.occasion||'none';
+  const occ=OCCASION_CHOICES;
+  const swatch=o=>o.swatch?`<span class="occasion-swatch" style="--a:${esc(o.swatch)};--b:${esc(o.swatch2||o.swatch)}"></span>`:'';
+  return `<div class="panel form-panel"><div class="panel-head"><div><h2>${T('Appearance')}</h2><p>${T('The default theme, and an occasion palette for the whole site.')}</p></div></div>
+   <form data-form="settings">
+    <div class="setting-grid">
+     <div class="field"><label for="s-default_theme">${T('Default theme')}</label>${picker('default_theme', [['dark','Dark'],['light','Light'],['system','Match the device']].map(([v,l])=>({value:v,label:T(l)})), s.default_theme||'dark', {id:'s-default_theme', label:T('Default theme'), onPick:'pickerMarkDirty'})}<span class="field-hint">${T("A visitor's own saved choice always wins.")}</span></div>
+     <div class="field"><label for="s-occasion_strength">${T('How far the occasion reaches')}</label>${picker('occasion_strength',[['subtle','Accents only'],['full','Whole page']].map(([v,l])=>({value:v,label:T(l)})), s.occasion_strength||'subtle', {id:'s-occasion_strength', label:T('Strength'), onPick:'pickerMarkDirty'})}<span class="field-hint">${T('Accents only re-tints buttons and glows, not the page background.')}</span></div>
+    </div>
+    <div class="field full" style="margin-top:14px"><label>${T('Occasion')}</label>
+     <div class="occasion-grid" role="radiogroup" aria-label="${esc(T('Occasion'))}">
+      ${occ.map(o=>`<button type="button" class="occasion-chip ${o.id===current?'active':''}" role="radio" aria-checked="${o.id===current?'true':'false'}" data-act="occasion-pick" data-id="${esc(o.id)}">${swatch(o)}<span>${esc(T(o.label))}</span>${o.id===current?`<span class="occasion-check">${ICON('check')}</span>`:''}</button>`).join('')}
+     </div>
+     <span class="field-hint">${T('The site adopts this when you save. Turning it back to none restores the normal colours.')}</span>
+    </div>
+    <div class="notice">${T('Occasions move every year, so nothing here is scheduled.')} ${T('Turn one on while it runs, and back to none when it ends.')}</div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">${T('Save appearance')}</button><button class="btn btn-quiet" type="button" data-act="preview-site" data-target="/">${T('Preview the site')} ${ICON('external')}</button></div>
+   </form></div>`;
+ }
  if(t==='danger'){
-  return `<div class="panel"><div class="panel-head"><div><h2>Maintenance</h2><p>Bulk actions for the catalog and the browser demo.</p></div></div>
+  const st=state.settings||{};
+  return `<div class="panel"><div class="panel-head"><div><h2>Maintenance</h2><p>Switch parts of the site off while you work on it, and run the bulk actions.</p></div></div>
+   <form data-form="settings">${maintenancePanelHTML(st)}</form>
+   <div class="panel-head"><div><h2>Bulk actions</h2><p>Catalog-wide changes and the browser demo.</p></div></div>
    <div class="danger-grid">
     <div class="danger-card"><strong>Publish every hidden product</strong><p>Puts all hidden products back in the public catalog. Order history is untouched.</p><button class="btn btn-quiet" data-act="bulk-publish-all">Publish all</button></div>
     <div class="danger-card"><strong>Hide the whole catalog</strong><p>Removes the products page from the site navigation and shows a short notice there.</p><button class="btn btn-danger" data-act="hide-catalog">Hide catalog</button></div>
@@ -743,29 +902,46 @@ const EDITOR_GLYPHS={
  quote:'<path d="M7 7h4v4a4 4 0 0 1-4 4M15 7h4v4a4 4 0 0 1-4 4"/>',
  code:'<path d="m9 8-4 4 4 4M15 8l4 4-4 4"/>',
  link:'<path d="M10 14a4 4 0 0 0 5.6 0l3-3A4 4 0 0 0 13 5.4L11.5 7M14 10a4 4 0 0 0-5.6 0l-3 3A4 4 0 0 0 11 18.6L12.5 17"/>',
- divider:'<path d="M4 12h16"/>'
+ divider:'<path d="M4 12h16"/>',
+ paragraph:'<path d="M13 5H9.5a3.5 3.5 0 0 0 0 7H13zM13 5v14M17 5v14"/>',
+ strike:'<path d="M7 12a5 5 0 0 1 0-3 5 5 0 0 1 5-2c2 0 3.4.6 4.4 1.6M17 12a5 5 0 0 1-.4 4 5 5 0 0 1-4.6 2c-2 0-3.6-.7-4.6-1.9M4 12h16"/>',
+ codeinline:'<path d="M9 8 5 12l4 4M15 8l4 4-4 4"/><path d="M3 20h18" opacity=".35"/>',
+ tasklist:'<path d="M4 7l1.5 1.5L8 6M4 14l1.5 1.5L8 13M11 7h9M11 14h9"/>',
+ undo:'<path d="M9 7H6a3 3 0 0 0 0 6h4M9 7 6.5 4.5M9 7 6.5 9.5M12 18h6a3 3 0 0 0 0-6H9"/>',
+ redo:'<path d="M15 7h3a3 3 0 0 1 0 6h-4M15 7l2.5-2.5M15 7l2.5 2.5M12 18H6a3 3 0 0 1 0-6h9"/>',
+ image:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.7" cy="9.6" r="1.5"/><path d="M21 15.5l-4.6-4.6L7 20"/>',
+ table:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M9.5 9.5V20M15 9.5V20"/>'
 };
 function editorGlyph(name){
   const path=EDITOR_GLYPHS[name]||'';
   return `<svg class="icon rte-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`;
 }
 
-const ARTICLE_TOOLS=[
- ['h2','Heading','heading'],['h3','Subheading','subheading'],['bold','Bold','bold'],
- ['italic','Italic','italic'],['ul','Bullet list','ul'],['ol','Numbered list','ol'],
- ['quote','Quote','quote'],['code','Code','code'],['link','Link','link'],
- /* Images and tables are the two things an article needs and the editor could
-    not make. Both insert Markdown the server renderer already understands, so
-    the toolbar needs no new markup vocabulary. */
- ['image','Image','image'],['table','Table','table'],
- ['hr','Divider','divider']
+/* The toolbar, in the order a writer reaches for things.
+
+   Round 62 asked for a Word-like editor, and the honest gap was not the number
+   of buttons - it was that every button that needed an argument opened a
+   window.prompt(): a browser widget in the browser's font and the browser's
+   language, one question at a time, no way to go back and change what you
+   typed, and nothing to look at while you type it. Image, table and link each
+   opened one to three of them. They open the console's own dialog now.
+
+   The tools themselves are grouped the way a word processor groups them - the
+   block style first, then the character styles, then the inserts - because a
+   flat row of twelve identical buttons is the other thing that does not feel
+   like Word. Groups are separated by a rule, not by a gap: a gap between two
+   buttons in this console means "these are different things", and these are
+   not, they are the same toolbar. */
+const ARTICLE_TOOL_GROUPS=[
+ [['h2','Heading','heading'],['h3','Subheading','subheading'],['paragraph','Paragraph','paragraph']],
+ [['bold','Bold','bold'],['italic','Italic','italic'],['strike','Strikethrough','strike'],
+  ['codeinline','Inline code','codeinline']],
+ [['ul','Bullet list','ul'],['ol','Numbered list','ol'],['tasklist','Task list','tasklist'],
+  ['quote','Quote','quote'],['code','Code block','code']],
+ [['link','Link','link'],['image','Image','image'],['table','Table','table'],
+  ['hr','Divider','divider'],['undo','Undo','undo'],['redo','Redo','redo']],
 ];
-/* The two new glyphs, as path data in the same 24px family as the rest (which
-   is the form `editorGlyph` takes). */
-Object.assign(EDITOR_GLYPHS, {
- image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.7" cy="9.6" r="1.5"/><path d="M21 15.5l-4.6-4.6L7 20"/>',
- table: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M9.5 9.5V20M15 9.5V20"/>'
-});
+const ARTICLE_TOOLS=ARTICLE_TOOL_GROUPS.flat();
 
 /* ---- translation panel ---------------------------------------------------
    Which languages this article exists in, which is stale, and a button to
@@ -836,7 +1012,7 @@ function editorHTML(a){
   </div>
   <div class="field"><span>${esc(T('Article'))}</span>
     <div class="rte">
-      <div class="rte-toolbar">${ARTICLE_TOOLS.map(([cmd,label,glyph])=>`<button type="button" class="rte-btn" data-rte="${cmd}" title="${esc(T(label))}" aria-label="${esc(T(label))}">${editorGlyph(glyph)}</button>`).join('')}</div>
+      <div class="rte-toolbar" role="toolbar" aria-label="${esc(T('Formatting'))}">${ARTICLE_TOOL_GROUPS.map(group=>`<span class="rte-group">${group.map(([cmd,label,glyph])=>`<button type="button" class="rte-btn" data-rte="${cmd}" title="${esc(T(label))}" aria-label="${esc(T(label))}">${editorGlyph(glyph)}</button>`).join('')}</span>`).join('')}</div>
       <div class="rte-surface" id="articleBody" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${esc(T('Article body'))}" spellcheck="true">${markdownToEditorHTML(a.body||'')}</div>
     </div>
     <small class="field-hint">${esc(T('Line breaks make paragraphs. Use the toolbar for headings, lists, quotes, code and links.'))}</small>
@@ -867,8 +1043,24 @@ function markdownToEditorHTML(md){
    /* A pipe table, kept as a table so it can be seen and edited as one. */
    const lines=b.split('\n');
    if(lines.length>1&&lines[0].includes('|')&&/^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/.test(lines[1].trim())){
+     /* A pipe inside a cell is escaped as \| by every table author and by the
+        insert dialog above, so the split must not treat that backslash as a
+        column break - otherwise a cell reading "Ada|Lovelace" comes out as two
+        cells and the row grows a column that nothing asked for. Split on an
+        unescaped pipe, then unescape what is left. */
+     const splitRow=row=>{
+       const out=[]; let cur='';
+       for(let i=0;i<row.length;i++){
+         const ch=row[i];
+         if(ch==='\\'&&row[i+1]==='|'){cur+='|';i++;continue}
+         if(ch==='|'){out.push(cur);cur='';continue}
+         cur+=ch;
+       }
+       out.push(cur);
+       return out.map(c=>c.trim())
+     };
      const cells=row=>{let r=row.trim();if(r.startsWith('|'))r=r.slice(1);if(r.endsWith('|'))r=r.slice(0,-1);
-       return r.split('|').map(c=>c.trim())};
+       return splitRow(r)};
      const head=cells(lines[0]);
      const body=lines.slice(2).filter(l=>l.includes('|')).map(cells);
      return `<table class="rte-table"><thead><tr>${head.map(c=>`<th>${esc2(c)}</th>`).join('')}</tr></thead>`
@@ -932,58 +1124,183 @@ function editorHTMLToMarkdown(root){
 function applyFormat(cmd){
  const surface=$('#articleBody'); if(!surface)return;
  surface.focus();
- const sel=window.getSelection();
- const wrap={
-   bold:['strong',null], italic:['em',null], h2:['h2',null], h3:['h3',null],
-   ul:['ul','insertUnorderedList'], ol:['ol','insertOrderedList'],
-   quote:['blockquote','formatBlock'], code:['pre','formatBlock'], hr:['hr','insertHorizontalRule']
- }[cmd];
- if(cmd==='h2'||cmd==='h3'){document.execCommand('formatBlock',false,cmd==='h2'?'h2':'h3');return}
+ /* Block-level commands are handed to execCommand, which the browser already
+    implements correctly and, more importantly, reversibly: pressing Heading
+    twice returns the line to a paragraph, and undo steps back through each
+    press. Re-implementing block formatting by hand would lose the undo stack,
+    which is the one thing a writer reaches for.
+ 
+    The switch is written out rather than looked up in a table because the
+    commands take different arguments: formatBlock wants a tag name, undo wants
+    none at all. */
+ if(cmd==='h2'||cmd==='h3'){document.execCommand('formatBlock',false,cmd);return}
+ if(cmd==='paragraph'){document.execCommand('formatBlock',false,'p');return}
  if(cmd==='ul'||cmd==='ol'){document.execCommand(cmd==='ul'?'insertUnorderedList':'insertOrderedList');return}
  if(cmd==='quote'){document.execCommand('formatBlock',false,'blockquote');return}
  if(cmd==='code'){document.execCommand('formatBlock',false,'pre');return}
  if(cmd==='hr'){document.execCommand('insertHorizontalRule');return}
  if(cmd==='bold'){document.execCommand('bold');return}
  if(cmd==='italic'){document.execCommand('italic');return}
- /* Inserting an image asks for its address and its alt text, then writes the
-    same Markdown an author would type. The address accepts the paths the upload
-    endpoint returns as well as a full URL; the renderer refuses anything else,
-    so a mistake here shows up as alt text rather than a broken picture. */
- if(cmd==='image'){
-   const src=prompt('Image address (/uploads/… or https://…)','/uploads/covers/');
-   if(!src)return;
-   const alt=prompt('Describe the image (shown as its caption, and read aloud)','') || '';
+ if(cmd==='strike'){document.execCommand('strikeThrough');return}
+ if(cmd==='undo'){document.execCommand('undo');return}
+ if(cmd==='redo'){document.execCommand('redo');return}
+ /* Inline code is a character style like bold, so it is a wrap and not a
+    block. It writes <code>, which the round-trip already reads. */
+ if(cmd==='codeinline'){wrapSelection('code');return}
+ /* A task list has no execCommand of its own. The renderer already reads a
+    `- [ ]` item, so the command inserts two to tick. */
+ if(cmd==='tasklist'){
    document.execCommand('insertHTML',false,
-     `<figure class="rte-figure"><img src="${src.replace(/"/g,'&quot;')}" alt="${alt.replace(/</g,'&lt;').replace(/"/g,'&quot;')}">`
-     + (alt?`<figcaption>${alt.replace(/</g,'&lt;')}</figcaption>`:'') + '</figure>');
+     '<ul class="rte-tasks"><li><input type="checkbox"> </li><li><input type="checkbox"> </li></ul>');
    return
  }
- /* A table asks for its shape and then for each cell, which is slower than
-    typing the pipes but faster than remembering the syntax for the separator
-    row - the part people get wrong. */
- if(cmd==='table'){
-   const cols=Math.max(2,Math.min(6,parseInt(prompt('How many columns?','3')||'3',10)||3));
-   const rows=Math.max(2,Math.min(20,parseInt(prompt('How many rows? (including the header)','3')||'3',10)||3));
-   const head=[];for(let c=1;c<=cols;c++)head.push(prompt(`Heading for column ${c}`,`Column ${c}`)||`Column ${c}`);
+ /* The three that need an argument open a dialog rather than a prompt. */
+ if(cmd==='image'){openEditorDialog('image');return}
+ if(cmd==='table'){openEditorDialog('table');return}
+ if(cmd==='link'){openEditorDialog('link');return}
+}
+/* Wrap whatever is selected in an inline element and keep it selected, so the
+   next keystroke lands inside the mark the operator just applied. */
+function wrapSelection(tag){
+ const sel=window.getSelection();
+ if(!sel||sel.isCollapsed||!sel.rangeCount)return;
+ const range=sel.getRangeAt(0);
+ const el=document.createElement(tag);
+ try{ range.surroundContents(el) }
+ catch(e){
+   /* surroundContents refuses a range that spans element boundaries - half a
+      bold word and half a plain one. Extracting the contents wraps the same
+      text without losing either half. */
+   el.appendChild(range.extractContents());
+   range.insertNode(el);
+ }
+ sel.removeAllRanges();
+ const after=document.createRange();
+ after.selectNodeContents(el);
+ sel.addRange(after);
+}
+/* The insert dialogs.
+
+   These used to be window.prompt() calls: the browser's own widget, in the
+   browser's font and the browser's language, one blocking question at a time,
+   with no way to go back and change an answer. A three-column three-row table
+   asked thirteen questions in a row. They are one dialog each now, with every
+   field on screen and the table growing its cells as the shape changes, so the
+   whole thing is decided before anything is written.
+
+   Nothing here invents a new markup vocabulary: each dialog writes the
+   Markdown the server's renderer already reads. That is the property that
+   keeps this preview and the published page from disagreeing. */
+let editorDialogKind='';
+function openEditorDialog(kind){
+ editorDialogKind=kind;
+ if(kind==='link')return showModal(`<div class="modal-head"><h2>${esc(T('Add a link'))}</h2></div>
+   <label class="field"><span>${esc(T('Address'))}</span>
+     <input id="ed-link-url" value="https://" placeholder="https://…" autocomplete="off"></label>
+   <label class="field"><span>${esc(T('Text'))}</span>
+     <input id="ed-link-text" placeholder="${esc(T('Leave empty to show the address'))}" autocomplete="off"></label>
+   <p class="field-hint">${esc(T('A full address, or a path on this site such as #/contact.'))}</p>
+   <div class="modal-actions"><button class="btn btn-quiet" type="button" data-act="backdrop-close">${esc(T('Cancel'))}</button>
+     <button class="btn btn-primary" type="button" data-act="editor-insert">${esc(T('Insert'))}</button></div>`);
+ if(kind==='image')return showModal(`<div class="modal-head"><h2>${esc(T('Add an image'))}</h2></div>
+   <label class="field"><span>${esc(T('Address'))}</span>
+     <input id="ed-image-url" value="/uploads/covers/" placeholder="/uploads/…" autocomplete="off"></label>
+   <label class="field"><span>${esc(T('Description'))}</span>
+     <input id="ed-image-alt" placeholder="${esc(T('What the picture shows'))}" autocomplete="off"></label>
+   <p class="field-hint">${esc(T('The description is the caption, and it is what a screen reader reads out.'))}</p>
+   <div class="modal-actions"><button class="btn btn-quiet" type="button" data-act="backdrop-close">${esc(T('Cancel'))}</button>
+     <button class="btn btn-primary" type="button" data-act="editor-insert">${esc(T('Insert'))}</button></div>`);
+ /* No `return` on the showModal() call below: the grid has to be drawn after
+    the dialog is in the document, and `return showModal(...)` left the
+    function before that line ever ran - the cells were never built. */
+ if(kind==='table'){
+  showModal(`<div class="modal-head"><h2>${esc(T('Add a table'))}</h2></div>
+   <div class="field-row">
+     <label class="field"><span>${esc(T('Columns'))}</span>
+       <input id="ed-table-cols" type="number" min="2" max="6" value="3"></label>
+     <label class="field"><span>${esc(T('Rows'))}</span>
+       <input id="ed-table-rows" type="number" min="2" max="20" value="3"></label>
+   </div>
+   <div id="ed-table-grid" class="editor-grid"></div>
+   <p class="field-hint">${esc(T('The first row is the heading.'))}</p>
+   <div class="modal-actions"><button class="btn btn-quiet" type="button" data-act="backdrop-close">${esc(T('Cancel'))}</button>
+     <button class="btn btn-primary" type="button" data-act="editor-insert">${esc(T('Insert'))}</button></div>`);
+  /* Drawn after the dialog is in the document, which is when #ed-table-grid
+     first exists. */
+  editorTableGrid();
+  return
+ }
+}
+/* The table's cell inputs, rebuilt when either count changes.
+
+   The values already typed are read out by position and written back after the
+   rebuild, so changing the number of rows does not silently discard a cell the
+   operator has already filled in - which is exactly what thirteen sequential
+   prompts could not offer at all. */
+function editorTableGrid(){
+ /* The dialog lives in #overlayRoot, not in #pageContent, so these lookups have
+    to run against the whole document - $() is scoped to the page and would find
+    nothing, which is exactly how the grid came out empty the first time. */
+ const box=document.querySelector('#ed-table-grid'); if(!box)return;
+ const cols=Math.max(2,Math.min(6,parseInt(document.querySelector('#ed-table-cols').value,10)||3));
+ const rows=Math.max(2,Math.min(20,parseInt(document.querySelector('#ed-table-rows').value,10)||3));
+ const before={};
+ box.querySelectorAll('[data-cell]').forEach(i=>{before[i.dataset.cell]=i.value});
+ const cells=[];
+ for(let r=0;r<rows;r++){
+   for(let c=0;c<cols;c++){
+     const head=r===0;
+     const label=head?T('Heading')+' '+(c+1):T('Cell')+' '+(r+1)+'.'+(c+1);
+     cells.push(`<label class="editor-cell${head?' is-head':''}"><span>${esc(label)}</span>`
+       + `<input data-cell="${r}:${c}" value="${esc(before[r+':'+c]||'')}" autocomplete="off"></label>`)
+   }
+ }
+ box.style.setProperty('--cols',String(cols));
+ box.innerHTML=cells.join('');
+}
+/* What the dialog writes into the article. */
+function insertFromEditorDialog(){
+ const inDialog=id=>document.querySelector('#'+id);
+ const surface=$('#articleBody'); if(!surface)return;
+ const kind=editorDialogKind;
+ if(kind==='link'){
+   const url=((inDialog('ed-link-url')||{}).value||'').trim();
+   if(!url||url==='https://'){toast(T('That address is empty.'));return}
+   const text=((inDialog('ed-link-text')||{}).value||'').trim()||url;
+   closeModal(); surface.focus();
+   document.execCommand('insertHTML',false,`<a href="${esc(url)}">${esc(text)}</a>`);
+   return
+ }
+ if(kind==='image'){
+   const url=((inDialog('ed-image-url')||{}).value||'').trim();
+   if(!url){toast(T('That address is empty.'));return}
+   const alt=((inDialog('ed-image-alt')||{}).value||'').trim();
+   closeModal(); surface.focus();
+   document.execCommand('insertHTML',false,
+     `<figure class="rte-figure"><img src="${esc(url)}" alt="${esc(alt)}">`
+     + (alt?`<figcaption>${esc(alt)}</figcaption>`:'') + '</figure>');
+   return
+ }
+ if(kind==='table'){
+   const cols=Math.max(2,Math.min(6,parseInt(inDialog('ed-table-cols').value,10)||3));
+   const rows=Math.max(2,Math.min(20,parseInt(inDialog('ed-table-rows').value,10)||3));
+   const cell=(r,c)=>{const i=document.querySelector(`[data-cell="${r}:${c}"]`);return i?i.value:''};
+   /* A pipe inside a cell would end the column, so it is escaped - which is
+      the one piece of table syntax people get wrong by hand. */
+   const escCell=v=>String(v).replace(/\|/g,'\\|');
+   const head=[];for(let c=0;c<cols;c++)head.push(escCell(cell(0,c))||escCell(T('Heading')+' '+(c+1)));
    const body=[];
-   for(let r=2;r<=rows;r++){
-     const row=[];
-     for(let c=1;c<=cols;c++)row.push(prompt(`Row ${r-1}, column ${c}`,'')||'');
+   for(let r=1;r<rows;r++){
+     const row=[];for(let c=0;c<cols;c++)row.push(escCell(cell(r,c)));
      body.push(row)
    }
-   const escCell=v=>String(v).replace(/\|/g,'\\|');
-   const md=['| '+head.map(escCell).join(' | ')+' |','| '+head.map(()=>'---').join(' | ')+' |',
-     ...body.map(row=>'| '+row.map(escCell).join(' | ')+' |')].join('\n');
+   const md=['| '+head.join(' | ')+' |','| '+head.map(()=>'---').join(' | ')+' |',
+     ...body.map(row=>'| '+row.join(' | ')+' |')].join('\n');
+   closeModal(); surface.focus();
    document.execCommand('insertHTML',false,markdownToEditorHTML(md));
    return
  }
- if(cmd==='link'){
-   const url=prompt('Link address (https://… or #/path)','https://');
-   if(!url)return;
-   if(sel&&!sel.isCollapsed)document.execCommand('createLink',false,url);
-   else document.execCommand('insertHTML',false,`<a href="${url.replace(/"/g,'&quot;')}">${url.replace(/</g,'&lt;')}</a>`);
-   return
- }}
+}
 
 function openArticle(id){
  const cached=(state.articles||[]).find(a=>a.id===id);
@@ -1200,10 +1517,81 @@ function adminsHTML(){
     </div>`;
 }
 
+/* ------------------------------------------------------------ the database
+   Round 62. What this page is, and what it deliberately is not:
+
+   It IS a true readout of the running database - engine, version, file size,
+   every table's row count, and whether any table the code expects is missing.
+   It is also where an operator finds out which other engines this build can
+   reach, and the four commands it takes to move to one.
+
+   It is NOT a dropdown that repoints the live connection. Changing the engine a
+   running process uses means a new configuration, a new schema and a copy of
+   the data; doing it from a form would either drop the data or leave a
+   half-migrated database, and neither is something a shop should be able to do
+   by mis-clicking. The switch is a restart with AXIA_DB_URL, and the copy is
+   `python3 server/db_move.py`. The panel writes both out so nobody has to
+   remember them. */
+function databaseHTML(){
+  const d = state.db;
+  if(!d) return pageHead('Infrastructure','Database',T('Where this installation keeps its data.'),'')
+    + `<div class="panel" style="padding:26px"><div class="skeleton" style="width:40%;margin-bottom:12px"></div><div class="skeleton" style="width:70%"></div></div>`;
+  if(d.error || state.dbError){
+    return pageHead('Infrastructure','Database',T('Where this installation keeps its data.'),'')
+      + `<div class="panel" style="padding:18px;border-color:rgba(255,90,110,.35)"><p style="margin:0;color:var(--red)">${esc(d.error||state.dbError)}</p></div>`;
+  }
+  const rows = (d.tables||[]).map(t=>`<tr><td><span class="cell-main">${esc(t)}</span></td>
+      <td style="text-align:end;font-variant-numeric:tabular-nums">${d.counts[t]==null?`<span class="cell-sub">${esc(T('unreadable'))}</span>`:fmtNum(d.counts[t])}</td></tr>`).join('');
+  const totalRows = (d.tables||[]).reduce((n,t)=>n+(d.counts[t]||0),0);
+  const health = d.ok
+    ? `<span class="pill green">${esc(T('Healthy'))}</span>`
+    : `<span class="pill red">${esc(T('Needs attention'))}</span>`;
+  /* One card per engine, including the ones this build cannot reach yet. The
+     unreachable ones are shown greyed with their install line rather than
+     hidden: "the option is not there" and "the option is there but needs
+     psycopg" are very different messages to an operator. */
+  const engines = (d.engines||[]).map(e=>`
+    <div class="engine-card ${e.current?'is-current':''} ${e.ready?'':'is-missing'}">
+      <div class="engine-head"><strong>${esc(e.label)}</strong>${e.current?`<span class="pill green">${esc(T('In use'))}</span>`:(e.ready?`<span class="pill">${esc(T('Available'))}</span>`:`<span class="pill amber">${esc(T('Not installed'))}</span>`)}</div>
+      <p>${esc(T(e.note))}</p>
+      ${e.install?`<code class="engine-install">${esc(e.install)}</code>`:''}
+      ${d.switch&&d.switch.engine===e.id?`<ol class="engine-steps">${d.switch.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}
+    </div>`).join('');
+  return `${pageHead('Infrastructure','Database',
+      T('The engine this installation runs on, what is in it, and how to move it elsewhere.'),
+      `<button class="btn btn-quiet" data-act="db-refresh">${ICON('refresh')} ${esc(T('Re-check'))}</button>`)}
+    <div class="db-summary">
+      <div class="db-stat"><small>${esc(T('Engine'))}</small><strong>${esc(d.engine_label)}</strong><span>${esc(d.version||'')}</span></div>
+      <div class="db-stat"><small>${esc(T('Status'))}</small><strong>${health}</strong><span>${fmtNum(totalRows)} ${esc(T('rows in'))} ${fmtNum((d.tables||[]).length)} ${esc(T('tables'))}</span></div>
+      <div class="db-stat"><small>${esc(T('Where'))}</small><strong>${d.file_based?fmtBytes(d.size_bytes):esc(T('Remote server'))}</strong><span>${d.file_based&&d.path?`<code>${esc(d.path)}</code>`:'<code>'+esc(d.url||'AXIA_DB_URL')+'</code>'}</span></div>
+    </div>
+    ${(d.missing||[]).length?`<div class="panel" style="padding:16px;border-color:rgba(255,90,110,.35)"><p style="margin:0;color:var(--red)">${esc(T('These tables are missing and the server needs them:'))} ${esc(d.missing.join(', '))} — ${esc(T('run python3 -m server.db to create them.'))}</p></div>`:''}
+    <div class="db-grid">
+      <div class="panel" style="padding:14px">
+        <div class="panel-head"><div><h2>${esc(T('Tables'))}</h2><p>${esc(T('Rows in each table of the live database.'))}</p></div></div>
+        <div class="scroll-region"><div class="table-wrap" style="border:0"><table class="data-table" style="min-width:0">${rows}</table></div></div>
+      </div>
+      <div class="panel" style="padding:14px">
+        <div class="panel-head"><div><h2>${esc(T('Supported engines'))}</h2><p>${esc(T('What this build can talk to.'))}</p></div></div>
+        <div class="scroll-region"><div class="engine-list">${engines}</div></div>
+      </div>
+    </div>
+    <div class="notice">${esc(T('Switching engines is a restart, not a setting.'))} ${esc(T('It needs a new schema and a copy of the data.'))} ${esc(T('The panel never rewrites the live connection on its own.'))}</div>`;
+}
 function actionLabel(s){return({create:'Created',update:'Updated',unpublish:'Unpublished',status_change:'Changed order status',ticket_status:'Changed ticket status',ticket_reply:'Replied to ticket',refund_decision:'Recorded refund decision',customer_access:'Changed customer access',settings:'Updated website settings',login:'Signed in',register:'Registered'})[s]||s}
-function contentHTML(){switch(state.page){case'site':return siteHTML();case'articles':return articlesHTML();case'orders':return ordersHTML();case'products':return state.productDraft ? productDraftHTML() : productsHTML();case'customers':return customersHTML();case'support':return supportHTML();case'refunds':return refundsHTML();case'activity':return activityHTML();case'admins':return adminsHTML();default:return overviewHTML()}}
+function contentHTML(){switch(state.page){case'site':return siteHTML();case'articles':return articlesHTML();case'orders':return ordersHTML();case'products':return state.productDraft ? productDraftHTML() : productsHTML();case'customers':return customersHTML();case'support':return supportHTML();case'refunds':return refundsHTML();case'activity':return activityHTML();case'admins':return adminsHTML();case'database':return databaseHTML();default:return overviewHTML()}}
 async function fetchPageData(){state.loading=true;try{
- if(state.page==='dashboard'){
+ /* The database panel does not share the shape below: it reads one endpoint
+    and nothing else, and an error in it is shown in the panel rather than
+    toasted away. It must NOT return early, though - the paint at the end of
+    this function is what replaces the loading skeleton, and an early return
+    left the page blank behind it. */
+ if(state.page==='database'){
+  state.dbError='';
+  try{state.db=await api('/api/admin/database?to='+encodeURIComponent(state.dbTarget||''))}
+  catch(e){state.db=null;state.dbError=e.message||String(e)}
+ }
+ else if(state.page==='dashboard'){
 state.overview=await api('/api/admin/overview');
 state.orders=state.overview.orders||[];
 state.products=state.overview.products||[];
@@ -1240,7 +1628,7 @@ state.dirty=false}
   loginView(e.status===403?T('Administrator access required. Please sign in with an administrator account.'):T(e.message));return}toast(e.message,true)}finally{state.loading=false}
  $('#pageContent')&&($('#pageContent').innerHTML=contentHTML());updateNav();
 }
-function updateNav(){ $$('.side-link[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===state.page));const title=$('.crumb strong');if(title)title.textContent=({dashboard:'Overview',site:'Website',orders:'Project requests',products:'Products',customers:'Customers',support:'Support',refunds:'Refunds',activity:'Activity log'})[state.page]||'Overview';const side=$('#sidebar');if(side)side.classList.remove('open');$('.side-scrim')?.classList.remove('show') }
+function updateNav(){ $$('.side-link[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===state.page));const title=$('.crumb strong');if(title)title.textContent=({dashboard:'Overview',site:'Website',orders:'Project requests',products:'Products',customers:'Customers',support:'Support',refunds:'Refunds',activity:'Activity log',admins:'Administrators',database:'Database'})[state.page]||'Overview';const side=$('#sidebar');if(side)side.classList.remove('open');$('.side-scrim')?.classList.remove('show') }
 async function loadSession(){try{const s=await api('/api/me');state.me=s.user;state.csrf=s.csrf}catch{state.me=null;state.csrf=null}if(!state.me){loginView();return}if(state.me.role!=='admin'){deniedView();return}if(!root.querySelector('.admin-shell'))shell();await fetchPageData()}
 async function nav(page){
 if(state.dirty&&!await confirmDialog({title:'Discard your changes?',
@@ -1320,6 +1708,17 @@ document.addEventListener('toggle', e => {
   const fold = e.target.closest && e.target.closest('[data-fold="categories"]');
   if (fold) state.foldCategories = fold.open;
 }, true);
+
+/* The table dialog's cell grid follows its two numbers.
+
+   `input`, not `change` and not `click`: typing a number fires input per
+   keystroke, and a spinner's arrows fire change once per click. Listening on
+   click would never see either, which is how the grid came out stuck at the
+   shape it opened with. */
+document.addEventListener('input',e=>{
+  const id=e.target && e.target.id;
+  if(id==='ed-table-cols'||id==='ed-table-rows')editorTableGrid();
+});
 
 document.addEventListener('click',e=>{
   const btn=e.target.closest('[data-picker-btn]');
@@ -1532,6 +1931,7 @@ return}
  if(rteBtn){applyFormat(rteBtn.dataset.rte);return}
  const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act;
  if(act==='close-modal'||(act==='backdrop-close'&&e.target===b)){closeModal();return}
+ if(act==='editor-insert'){insertFromEditorDialog();return}
  if(act==='goto-categories'){state.page='products';state.foldCategories=true;if(location.hash!=='#products')history.replaceState(null,'','#products');fetchPageData().then(()=>{document.querySelector('#categoriesPanel')?.scrollIntoView({behavior:'smooth',block:'center'});const f=$('[data-form="category-add"] input');if(f)f.focus();});return}
  if(act==='move-category'){moveCategory(b);return}
  if(act==='delete-category'){deleteCategory(b);return}
@@ -1576,11 +1976,20 @@ return}
   const clear=$('[data-act="brand-asset-clear"]',box); if(clear)clear.hidden=true;
   return;
  }
+ /* Picking an occasion is a form-level decision, not a keystroke: the chip row
+    re-renders so the tick moves, and the value is held in state until Save.
+    Writing it straight to the server would make the website change under a
+    visitor's feet while the operator is still deciding between two palettes. */
+ if(act==='occasion-pick'){const id=String(b.dataset.id||'');if(!OCCASION_CHOICES.some(o=>o.id===id))return;state.settings={...(state.settings||{}),occasion:id};state.dirty=true;$('#pageContent').innerHTML=contentHTML();return}
  if(act==='brand-add'){const list=brandDraft();if(list.length>=12){toast('Twelve brands is the maximum.');return}list.push({id:'',name:'',nameFa:'',tagline:'',taglineFa:'',accent:'#1f5fa8',accentSoft:'#3f8ad8',mark:'',logo:''});state.dirty=true;$('#pageContent').innerHTML=contentHTML();const last=$('.brand-edit:last-child [data-field="id"]');last?.focus();return}
+ /* Opening one row closes the others: the list is meant to stay a list. */
+ if(act==='db-refresh'){state.db=null;$('#pageContent').innerHTML=contentHTML();await fetchPageData();$('#pageContent').innerHTML=contentHTML();toast(T('Re-read the database.'));return}
+ if(act==='brand-toggle'){const i=Number(b.dataset.i);const was=isRowOpen('brand',brandDraft()[i],i);setRowOpen('brand',i,!was);$('#pageContent').innerHTML=contentHTML();if(!was)$(`[data-brand-row="${i}"] .row-toggle`)?.focus();return}
  if(act==='brand-remove'){const i=Number(b.dataset.i);brandDraft().splice(i,1);state.dirty=true;$('#pageContent').innerHTML=contentHTML();return}
  if(act==='brand-up'){const i=Number(b.dataset.i);const list=brandDraft();if(i>0){[list[i-1],list[i]]=[list[i],list[i-1]];state.dirty=true;$('#pageContent').innerHTML=contentHTML()}return}
  if(act==='brand-down'){const i=Number(b.dataset.i);const list=brandDraft();if(i<list.length-1){[list[i+1],list[i]]=[list[i],list[i+1]];state.dirty=true;$('#pageContent').innerHTML=contentHTML()}return}
  if(act==='faq-add'){const list=faqDraft();if(list.length>=20){toast(T('Twenty questions is the maximum.'));return}list.push({q:'',qFa:'',a:'',aFa:''});state.dirty=true;$('#pageContent').innerHTML=contentHTML();const last=$('[data-faq-row]:last-child [data-field="q"]');last?.focus();return}
+ if(act==='faq-toggle'){const i=Number(b.dataset.i);setRowOpen('faq',i,!isRowOpen('faq',faqDraft()[i],i));$('#pageContent').innerHTML=contentHTML();$(`[data-faq-row="${i}"] .row-toggle`)?.focus();return}
  if(act==='faq-remove'){const i=Number(b.dataset.i);faqDraft().splice(i,1);state.dirty=true;$('#pageContent').innerHTML=contentHTML();return}
  if(act==='faq-up'){const i=Number(b.dataset.i);const list=faqDraft();if(i>0){[list[i-1],list[i]]=[list[i],list[i-1]];state.dirty=true;$('#pageContent').innerHTML=contentHTML()}return}
  if(act==='faq-down'){const i=Number(b.dataset.i);const list=faqDraft();if(i<list.length-1){[list[i+1],list[i]]=[list[i],list[i+1]];state.dirty=true;$('#pageContent').innerHTML=contentHTML()}return}
