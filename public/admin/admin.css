@@ -710,3 +710,33 @@ html[lang="fa"] .article-row h3{line-height:1.65}
 @media(max-width:900px){.activity-panel{height:auto;max-height:calc(100vh - 120px)}}
 @media(max-height:620px){.activity-panel{height:auto;max-height:none}
   .activity-panel .activity-list{max-height:55vh}}
+
+/* ---- translation panel ---------------------------------------------------
+   Sits at the foot of the article editor. One row per language, each with its
+   state and its own button, because the two buttons do different things: one
+   commissions the other language, the other re-does a translation that has
+   gone stale. The badge carries the colour; the words use --text. */
+.tr-panel { max-width: 900px; }
+.tr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tr-row {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px;
+  background: var(--surface);
+}
+.tr-lang { display: grid; gap: 2px; margin-inline-end: auto; min-width: 0; }
+.tr-lang strong { font-size: 11px; font-weight: 600; }
+.tr-lang small {
+  font-size: 9px; color: var(--faint); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; max-width: 46ch;
+}
+.tr-badge {
+  font-size: 8px; font-weight: 600; padding: 3px 8px; border-radius: 99px;
+  border: 1px solid var(--line); color: var(--text); white-space: nowrap;
+}
+.tr-source { background: var(--surface2); }
+.tr-done { background: color-mix(in srgb, var(--green) 12%, transparent);
+  border-color: color-mix(in srgb, var(--green) 34%, transparent); }
+.tr-stale { background: color-mix(in srgb, var(--amber) 14%, transparent);
+  border-color: color-mix(in srgb, var(--amber) 38%, transparent); }
+.tr-missing { background: transparent; color: var(--muted); }
+.tr-row .btn[disabled] { opacity: .45; cursor: not-allowed; }

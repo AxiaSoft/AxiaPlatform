@@ -384,6 +384,34 @@ def write_blog(out, base: str, origin: str, DB_PATH=None) -> None:
             item.pop('body', None)
         return item
 
+    def in_language(article, lang, full=False):
+        """The article as it should read on a page written in `lang`.
+
+        Round 60 made this symmetric. Before, only Persian articles were
+        translated (into English) and an English article on /blog/ was served
+        as-is; the rule a visitor expects is that the page's language wins
+        whichever way the pair runs.
+        """
+        source = 'en' if str(article.get('language') or 'fa') == 'en' else 'fa'
+        if source == lang:
+            item = dict(article)
+            item['language'] = lang
+            item.setdefault('translated', False)
+            if not full:
+                item.pop('body', None)
+            return item
+        # Only the fa -> en direction has stored copy in data/translations.json;
+        # the en -> fa direction is produced by the provider at request time on
+        # the server, and at build time there is no request. Say so plainly.
+        hit = english(article, full=full)
+        if hit:
+            return hit
+        item = dict(article)
+        item['translated'] = False
+        if not full:
+            item.pop('body', None)
+        return item
+
     fa_posts = articles
     # Every article gets an English URL, because the language switch and the
     # hreflang alternates both point at one. A post with no stored translation
@@ -431,9 +459,15 @@ def write_blog(out, base: str, origin: str, DB_PATH=None) -> None:
             item.setdefault('translated', True)
             folder = blog_dir / str(article.get('slug') or '')
             folder.mkdir(parents=True, exist_ok=True)
-            body = blog.render_article(item, lang=lang, base=base.rstrip('/'))
             post_fa = f'{origin}{base}blog/{article.get("slug")}/'
             post_en = f'{origin}{base}en/blog/{article.get("slug")}/'
+            # The rest of the set, in this page's language, for the foot of the
+            # article. The card needs a title and a date, not a body.
+            siblings = [in_language(other, lang) for other in posts
+                        if str(other.get('slug')) != str(article.get('slug'))]
+            body = blog.render_article(item, lang=lang, base=base.rstrip('/'),
+                                       related=siblings,
+                                       article_url=post_en if lang == 'en' else post_fa)
             head = blog.head_tags(
                 title=f"{article.get('title', '')} — AXIASOFT",
                 description=article.get('summary') or blog.plain_text(article.get('body') or '', 160),
@@ -462,7 +496,8 @@ def write_blog(out, base: str, origin: str, DB_PATH=None) -> None:
         folder = written / str(article.get('slug') or '')
         folder.mkdir(parents=True, exist_ok=True)
         item['html'] = rebase(item['html'])
-        body = blog.render_article(item, lang='en', base=base.rstrip('/'))
+        body = blog.render_article(item, lang='en', base=base.rstrip('/'),
+                                   related=[], article_url=f'{origin}{base}en/blog/{item.get("slug")}/')
         (folder / 'index.html').write_text(
             inject_snapshot(inject_adapter(blog.shell(head='', body=body, lang='en', base=base.rstrip('/'),
                                       default_theme=default_theme,

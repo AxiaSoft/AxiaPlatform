@@ -1072,11 +1072,15 @@ class Handler(SimpleHTTPRequestHandler):
         if not trail:
             rows = db.execute("SELECT * FROM articles WHERE status='published' "
                               "ORDER BY COALESCE(published_at, created_at) DESC, id DESC").fetchall()
-            items = [blog.article_out(r) for r in rows]
-            if lang == 'en':
-                items = [blog.localised(r, db, target='en') for r in rows]
-                for item in items:
-                    item.pop('body', None)
+            # Every row is put into the page's language - Persian articles
+            # become English on /en/blog/, and English articles become Persian
+            # on /blog/. Before round 60 only the first direction existed, so
+            # an English post on the Persian site was listed in English.
+            items = []
+            for r in rows:
+                item = blog.localised(r, db, target=lang)
+                item.pop('body', None)
+                items.append(item)
             body = blog.render_index(items, site, lang=lang, base=base)
             fa_url, en_url = f'{origin}{base}/blog/', f'{origin}{base}/en/blog/'
             head = blog.head_tags(
@@ -1099,7 +1103,17 @@ class Handler(SimpleHTTPRequestHandler):
             # the 404 page was the one page that never actually returned 404.
             return self._not_found()
         article = blog.article_page(row, db, lang=lang)
-        body = blog.render_article(article, site, lang=lang, base=base)
+        # The other posts, in the same language as this page, for the foot of
+        # the article. Same published set, minus this one, newest first.
+        siblings = db.execute(
+            "SELECT * FROM articles WHERE status='published' AND id<>? "
+            "ORDER BY COALESCE(published_at, created_at) DESC, id DESC LIMIT 6",
+            (row['id'],)).fetchall()
+        related = []
+        for sibling in siblings:
+            item = blog.localised(sibling, db, target=lang)
+            item.pop('body', None)
+            related.append(item)
         fa_url = f'{origin}{base}/blog/{article["slug"]}/'
         en_url = f'{origin}{base}/en/blog/{article["slug"]}/'
         head = blog.head_tags(
@@ -1108,6 +1122,9 @@ class Handler(SimpleHTTPRequestHandler):
             canonical=en_url if lang == 'en' else fa_url,
             origin=origin, base=base, kind='article', article=article, lang=lang,
             alt_url=fa_url if lang == 'en' else en_url)
+        body = blog.render_article(article, site, lang=lang, base=base,
+                                   related=related,
+                                   article_url=en_url if lang == 'en' else fa_url)
         self._send_html(body, head, lang=lang, base=base, slug=article['slug'],
                         cache='public, max-age=300',
                         default_theme=site.get('default_theme') or '')
@@ -1417,7 +1434,15 @@ class Handler(SimpleHTTPRequestHandler):
 
             if p == '/api/admin/articles':
                 rows = db.execute('SELECT * FROM articles ORDER BY updated_at DESC, id DESC').fetchall()
-                self._send_json({'articles': [blog.article_out(r) for r in rows]}); return
+                # `translations` rides along with every row so the list can mark
+                # an article whose English page has gone stale without a second
+                # request per article. It is one indexed lookup per row.
+                out = []
+                for r in rows:
+                    item = blog.article_out(r)
+                    item['translations'] = blog.translation_state(r, db)
+                    out.append(item)
+                self._send_json({'articles': out}); return
 
             if p.startswith('/api/admin/articles/'):
                 try:
@@ -1427,7 +1452,9 @@ class Handler(SimpleHTTPRequestHandler):
                 row = db.execute('SELECT * FROM articles WHERE id=?', (aid,)).fetchone()
                 if not row:
                     self._send_json({'error': 'Article not found'}, 404); return
-                self._send_json(blog.article_out(row, full=True)); return
+                item = blog.article_out(row, full=True)
+                item['translations'] = blog.translation_state(row, db)
+                self._send_json(item); return
 
             if p == '/api/admin/admins':
                 # Reached only by a role holding 'admins', which is the owner. The
@@ -2223,6 +2250,26 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send_json({'error': 'The service is briefly busy. Please try again.'}, 503); return
             self.audit(user, 'create', 'article', cur.lastrowid)
             self._send_json({'id': cur.lastrowid, 'slug': values['slug']}, 201); return
+
+        if p == '/api/admin/articles/translate' and method == 'POST':
+            # Commission one translation now, from the console. Deliberately a
+            # separate route from PUT: saving an article and paying a provider
+            # to translate it are two decisions, and a save that quietly spent
+            # money would be a bad surprise.
+            try:
+                aid = int(d.get('id'))
+            except (TypeError, ValueError):
+                self._send_json({'error': 'A valid article id is required.'}, 400); return
+            lang = 'fa' if str(d.get('lang') or '').lower().startswith('fa') else 'en'
+            row = db.execute('SELECT * FROM articles WHERE id=?', (aid,)).fetchone()
+            if not row:
+                self._send_json({'error': 'Article not found'}, 404); return
+            result = blog.refresh_translation(row, db, lang)
+            if result.get('error'):
+                self._send_json({'error': result['error'], 'translations': result.get('state')},
+                                503 if not blog.agent_available() else 502); return
+            self.audit(user, 'translate', 'article', aid)
+            self._send_json({'ok': True, 'translations': result}); return
 
         if p == '/api/admin/articles' and method == 'PUT':
             try:
