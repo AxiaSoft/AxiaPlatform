@@ -21,11 +21,36 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
+import db_drivers
+
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DB_PATH = ROOT / 'data' / 'axiasoft.sqlite3'
 
-DB_PATH = Path(os.environ.get('AXIA_DB') or DEFAULT_DB_PATH)
+#: Which engine this process talks to, and how to reach it.
+#:
+#: AXIA_DB_URL is the full form - sqlite:///path, postgresql://user:pass@host/db,
+#: mysql://user:pass@host/db - and is what the console's database panel writes
+#: instructions for. AXIA_DB (a bare path) is kept because every existing
+#: deployment and every test uses it.
+DB_URL = os.environ.get('AXIA_DB_URL') or ''
+if DB_URL:
+    ENGINE, CONNECT = db_drivers.parse_url(DB_URL)
+else:
+    ENGINE = os.environ.get('AXIA_DB_ENGINE') or 'sqlite'
+    CONNECT = {'path': os.environ.get('AXIA_DB') or str(DEFAULT_DB_PATH)}
+
+DB_ENGINE = ENGINE
+DIALECT = db_drivers.DIALECTS[ENGINE]
+# The sqlite3 default is five seconds; the other engines call it a connect
+# timeout, which is the same idea.
 DB_TIMEOUT = float(os.environ.get('AXIA_DB_TIMEOUT') or 5.0)
+
+#: Kept for everything that still asks for the file (backups, the static build,
+#: the console's size readout). Meaningless for a server-backed engine, where it
+#: is None rather than a lie.
+DB_PATH = Path(CONNECT['path']) if ENGINE == 'sqlite' else None
+if DB_PATH is not None and not DB_PATH.is_absolute():
+    DB_PATH = ROOT / DB_PATH
 
 SCHEMA = '''
 PRAGMA foreign_keys=ON;
@@ -63,6 +88,24 @@ CREATE TABLE IF NOT EXISTS article_translations(article_id INTEGER NOT NULL REFE
 SEED_PRODUCTS = []
 
 
+def columns(db, table):
+    """The column names of a table, on whichever engine is configured.
+
+    PRAGMA table_info is SQLite's. PostgreSQL answers the same question from
+    information_schema, and MySQL from SHOW COLUMNS; all three end up as a set
+    of names, which is all migrate() needs.
+    """
+    if ENGINE == 'sqlite':
+        return {row[1] for row in db.execute('PRAGMA table_info(%s)' % table).fetchall()}
+    if ENGINE == 'postgresql':
+        rows = db.execute(
+            'SELECT column_name FROM information_schema.columns '
+            'WHERE table_name = ?', (table,)).fetchall()
+        return {row[0] for row in rows}
+    rows = db.execute('SHOW COLUMNS FROM %s' % table).fetchall()
+    return {row[0] for row in rows}
+
+
 def migrate(db):
     """Add columns introduced after a database was first created.
 
@@ -70,7 +113,7 @@ def migrate(db):
     created before a column existed would raise on every product query. Adding
     the columns here keeps old installations working.
     """
-    cols = {row[1] for row in db.execute('PRAGMA table_info(products)').fetchall()}
+    cols = columns(db, 'products')
     if 'github_url' not in cols:
         db.execute("ALTER TABLE products ADD COLUMN github_url TEXT NOT NULL DEFAULT ''")
     if 'featured' not in cols:
@@ -82,14 +125,14 @@ def migrate(db):
     # column it always was ('customer' | 'admin') so no existing database needs
     # its CHECK constraint rebuilt; the kind of admin lives here, and a NULL
     # reads as 'owner' - which is what every pre-existing admin was.
-    user_cols = {row[1] for row in db.execute('PRAGMA table_info(users)').fetchall()}
+    user_cols = columns(db, 'users')
     if 'admin_role' not in user_cols:
         db.execute("ALTER TABLE users ADD COLUMN admin_role TEXT DEFAULT NULL")
 
     # When the visitor last opened each conversation. Without it there is no way
     # to answer "has the team replied?" - every reply looked the same as no
     # reply, which is the report that started this.
-    ticket_cols = {row[1] for row in db.execute('PRAGMA table_info(tickets)').fetchall()}
+    ticket_cols = columns(db, 'tickets')
     if 'customer_read_at' not in ticket_cols:
         db.execute('ALTER TABLE tickets ADD COLUMN customer_read_at TEXT')
     if 'admin_read_at' not in ticket_cols:
@@ -98,13 +141,43 @@ def migrate(db):
 
 
 def connect():
-    """Open a hardened, autocommit SQLite connection."""
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(str(DB_PATH), timeout=DB_TIMEOUT, isolation_level=None)
-    db.row_factory = sqlite3.Row
-    db.execute('PRAGMA foreign_keys=ON')
-    db.execute('PRAGMA busy_timeout=%d' % int(DB_TIMEOUT * 1000))
-    return db
+    """Open a hardened, autocommit connection to the configured engine.
+
+    SQLite keeps its tuning here - WAL, foreign keys, a busy timeout - because
+    those are the three things that make it survive a multi-threaded server.
+    The server engines get the equivalent: autocommit, and a connect timeout
+    that fails a broken database quickly instead of hanging a request.
+    """
+    if ENGINE == 'sqlite':
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        raw = sqlite3.connect(str(DB_PATH), timeout=DB_TIMEOUT, isolation_level=None)
+        raw.row_factory = sqlite3.Row
+        raw.execute('PRAGMA foreign_keys=ON')
+        raw.execute('PRAGMA busy_timeout=%d' % int(DB_TIMEOUT * 1000))
+    elif ENGINE == 'postgresql':
+        module = db_drivers._import_any('postgresql')
+        if module is None:
+            raise db_drivers.DBError(
+                'PostgreSQL needs psycopg: pip install psycopg', 'unavailable')
+        raw = module.connect(host=CONNECT['host'], port=CONNECT['port'],
+                             user=CONNECT['user'], password=CONNECT['password'],
+                             dbname=CONNECT['database'],
+                             connect_timeout=int(DB_TIMEOUT),
+                             autocommit=True)
+    elif ENGINE == 'mysql':
+        module = db_drivers._import_any('mysql')
+        if module is None:
+            raise db_drivers.DBError(
+                'MySQL needs PyMySQL: pip install pymysql', 'unavailable')
+        # PyMySQL exposes a DB-API connection that autocommits when asked.
+        raw = module.connect(host=CONNECT['host'], port=CONNECT['port'],
+                             user=CONNECT['user'], password=CONNECT['password'],
+                             database=CONNECT['database'],
+                             connect_timeout=int(DB_TIMEOUT),
+                             autocommit=True)
+    else:
+        raise db_drivers.DBError('Unknown database engine: %r' % ENGINE, 'unavailable')
+    return db_drivers.DB(raw, DIALECT, ENGINE)
 
 
 @contextmanager
@@ -136,8 +209,16 @@ def transaction():
 def init():
     """Create the schema and seed the showcase catalog. Safe to run repeatedly."""
     with connection() as db:
-        db.execute('PRAGMA journal_mode=WAL')
-        db.executescript(SCHEMA)
+        if ENGINE == 'sqlite':
+            # WAL and the busy timeout are SQLite's alone: the first lets a
+            # reader work while a writer holds the file, the second is how long
+            # a writer waits instead of failing. The server engines have their
+            # own equivalents and do not want these statements.
+            db.execute('PRAGMA journal_mode=WAL')
+            db.executescript(SCHEMA)
+        else:
+            # The DDL is written once in SQLite's spelling and translated here.
+            db.executescript(db_drivers.translate_schema(SCHEMA, ENGINE))
         migrate(db)
         if db.execute('SELECT count(*) FROM products').fetchone()[0] == 0:
             db.executemany(

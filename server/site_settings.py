@@ -23,13 +23,124 @@ GROUPS = {
     'contact': ['contact_email', 'contact_phone', 'github_url', 'footer_note'],
     'sections': ['show_catalog', 'show_services', 'show_aurion', 'show_about',
                  'show_contact', 'show_assistant', 'show_prices'],
-    'appearance': ['default_theme'],
+    'appearance': ['default_theme', 'occasion', 'occasion_strength'],
+    # Round 62, part 9: the controls an operator needs while the site is being
+    # worked on rather than presented. Each one is a switch the public site
+    # reads, so "maintenance" is a state the storefront can be put into and
+    # taken out of from the console - not a file edited on the server and a
+    # deploy. They are grouped apart from `sections` on purpose: hiding the
+    # catalogue is an editorial decision, taking orders out of service is an
+    # operational one, and an operator looking for the second should not have
+    # to read through the first to find it.
+    'maintenance': ['maintenance_mode', 'maintenance_message', 'pause_checkout',
+                    'pause_contact', 'show_banner_again'],
     # Brands are not a form of scalar fields but a list the console edits with
     # its own editor; it is grouped here so a caller that walks GROUPS to build
     # a settings form knows the key exists and is not silently droppable.
     'brands': ['brands'],
     'categories': ['categories'],
     'faq': ['faq'],
+}
+
+# The occasions the site can wear, and the palette each one means.
+#
+# A theme is six colours, not a stylesheet: the storefront already paints every
+# surface from CSS custom properties, so an occasion only has to replace those
+# variables and the whole site - header, buttons, glows, the CTA band - follows.
+# Keeping them as data rather than as twelve stylesheets is what lets the console
+# offer them as a list and both the server and the browser read the same table.
+#
+# `accent` is the interactive colour (links, buttons, the focus ring), `accentSoft`
+# is the lighter half of its gradient, `glow` is the coloured haze behind the
+# header and cards, `bg`/`surface` tint the page and its panels, and `ink` is the
+# one decorative highlight (a star, a lantern, a snowflake).
+#
+# The Iranian dates move every year, so they are not scheduled here: the admin
+# picks the occasion while it is running and turns it off afterwards. A scheduler
+# that guessed the date would be wrong half the time and impossible to correct
+# without a deploy.
+OCCASIONS = {
+    'none': {
+        'label': 'No occasion', 'labelFa': 'بدون مناسبت',
+        'accent': '', 'accentSoft': '', 'glow': '', 'bg': '', 'surface': '', 'ink': '',
+    },
+    # ---- Iranian occasions -------------------------------------------------
+    'nowruz': {
+        'label': 'Nowruz', 'labelFa': 'نوروز',
+        'accent': '#2f9e6e', 'accentSoft': '#7fd6a8', 'glow': 'rgba(47,158,110,.22)',
+        'bg': '#08150f', 'surface': 'rgba(14,38,27,.78)', 'ink': '#ffd166',
+    },
+    'yalda': {
+        'label': 'Yalda night', 'labelFa': 'شب یلدا',
+        'accent': '#d1495b', 'accentSoft': '#ff8fa3', 'glow': 'rgba(209,73,91,.24)',
+        'bg': '#150a10', 'surface': 'rgba(48,14,26,.78)', 'ink': '#ffb3c1',
+    },
+    'ramadan': {
+        'label': 'Ramadan', 'labelFa': 'رمضان',
+        'accent': '#3d8bd4', 'accentSoft': '#8ec5f2', 'glow': 'rgba(61,139,212,.22)',
+        'bg': '#0a1220', 'surface': 'rgba(16,32,54,.78)', 'ink': '#e8d8a8',
+    },
+    'eid_fitr': {
+        'label': 'Eid al-Fitr', 'labelFa': 'عید فطر',
+        'accent': '#c9a227', 'accentSoft': '#f0d878', 'glow': 'rgba(201,162,39,.22)',
+        'bg': '#12100a', 'surface': 'rgba(40,34,14,.78)', 'ink': '#a8e6cf',
+    },
+    'eid_ghadir': {
+        'label': 'Eid al-Ghadir', 'labelFa': 'عید غدیر',
+        'accent': '#2f9e6e', 'accentSoft': '#ffd166', 'glow': 'rgba(47,158,110,.20)',
+        'bg': '#0a1510', 'surface': 'rgba(14,38,27,.78)', 'ink': '#ffd166',
+    },
+    'chaharshanbe_suri': {
+        'label': 'Chaharshanbe Suri', 'labelFa': 'چهارشنبه‌سوری',
+        'accent': '#e8663d', 'accentSoft': '#ffb37a', 'glow': 'rgba(232,102,61,.24)',
+        'bg': '#150d08', 'surface': 'rgba(48,22,12,.78)', 'ink': '#ffd166',
+    },
+    'sizdah_bedar': {
+        'label': 'Sizdah Bedar', 'labelFa': 'سیزده‌بدر',
+        'accent': '#3e9e4f', 'accentSoft': '#a8e063', 'glow': 'rgba(62,158,79,.22)',
+        'bg': '#09140d', 'surface': 'rgba(16,38,24,.78)', 'ink': '#a8e063',
+    },
+    'muharram': {
+        'label': 'Muharram', 'labelFa': 'محرم',
+        'accent': '#5b6b7d', 'accentSoft': '#93a4b8', 'glow': 'rgba(91,107,125,.20)',
+        'bg': '#0b0f14', 'surface': 'rgba(20,26,34,.80)', 'ink': '#c8d2df',
+    },
+    # ---- global occasions ---------------------------------------------------
+    'new_year': {
+        'label': 'New Year', 'labelFa': 'سال نو میلادی',
+        'accent': '#c9a227', 'accentSoft': '#f5e28a', 'glow': 'rgba(201,162,39,.22)',
+        'bg': '#12100a', 'surface': 'rgba(40,34,14,.78)', 'ink': '#f5e28a',
+    },
+    'christmas': {
+        'label': 'Christmas', 'labelFa': 'کریسمس',
+        'accent': '#c0392b', 'accentSoft': '#2f9e6e', 'glow': 'rgba(192,57,43,.22)',
+        'bg': '#0e0a0a', 'surface': 'rgba(38,16,16,.78)', 'ink': '#f2f2f2',
+    },
+    'valentine': {
+        'label': "Valentine's Day", 'labelFa': 'روز ولنتاین',
+        'accent': '#d64570', 'accentSoft': '#ff9ab5', 'glow': 'rgba(214,69,112,.22)',
+        'bg': '#140a10', 'surface': 'rgba(44,16,28,.78)', 'ink': '#ffc2d1',
+    },
+    'halloween': {
+        'label': 'Halloween', 'labelFa': 'هالووین',
+        'accent': '#e8862f', 'accentSoft': '#9b59b6', 'glow': 'rgba(232,134,47,.22)',
+        'bg': '#0f0c0a', 'surface': 'rgba(34,24,16,.80)', 'ink': '#9b59b6',
+    },
+    'eid_mubarak': {
+        'label': 'Eid (global)', 'labelFa': 'عید (جهانی)',
+        'accent': '#2f9e6e', 'accentSoft': '#ffd166', 'glow': 'rgba(47,158,110,.22)',
+        'bg': '#0a1510', 'surface': 'rgba(14,38,27,.78)', 'ink': '#ffd166',
+    },
+    'diwali': {
+        'label': 'Diwali', 'labelFa': 'دیوالی',
+        'accent': '#e8a33d', 'accentSoft': '#d64570', 'glow': 'rgba(232,163,61,.22)',
+        'bg': '#14100a', 'surface': 'rgba(44,32,14,.78)', 'ink': '#ffd166',
+    },
+    'lunar_new_year': {
+        'label': 'Lunar New Year', 'labelFa': 'سال نو چینی',
+        'accent': '#d1342b', 'accentSoft': '#e8a33d', 'glow': 'rgba(209,52,43,.24)',
+        'bg': '#140a0a', 'surface': 'rgba(44,16,16,.78)', 'ink': '#ffd166',
+    },
 }
 
 SPEC = {
@@ -56,6 +167,34 @@ SPEC = {
     'show_prices': {'type': 'bool'},
 
     'default_theme': {'type': 'enum', 'values': ('dark', 'light', 'system')},
+
+    # ---- maintenance ------------------------------------------------------
+    # Maintenance mode is a whole-site state, not a hidden section: the
+    # storefront still answers, but every route shows the notice instead of its
+    # content, and the console stays reachable so an operator can turn it off.
+    # The default message is written for a visitor, not for an operator - the
+    # person reading it did not schedule the work.
+    'maintenance_mode': {'type': 'bool'},
+    'maintenance_message': {'type': 'text', 'max': 240},
+    # Two narrower switches, because a site being rebuilt is not always a site
+    # to close. Pausing the contact form stops enquiries arriving in a mailbox
+    # nobody is reading; pausing the catalogue stops people ordering a product
+    # whose page is being rewritten. Both leave the rest of the site standing.
+    'pause_checkout': {'type': 'bool'},
+    'pause_contact': {'type': 'bool'},
+    # The announcement bar is otherwise a one-shot: once a visitor dismisses it,
+    # it is dismissed for good, and an operator who changed the message had no
+    # way to make anybody see the new one. Raising this number shows the bar
+    # again to every visitor who dismissed an earlier version.
+    'show_banner_again': {'type': 'int', 'min': 0, 'max': 999},
+
+    # Round 62: occasion theming. The administrator picks a date - Nowruz, Yalda,
+    # Ramadan, Christmas, or "no occasion" - and the public site wears its
+    # palette. The value is an id from OCCASIONS below; the palette itself is
+    # not stored here, it is shipped with both the server and the browser so a
+    # theme can never be half-downloaded or arrive corrupted.
+    'occasion': {'type': 'enum', 'values': tuple(OCCASIONS)},
+    'occasion_strength': {'type': 'enum', 'values': ('subtle', 'full')},
 
     # Which site brands the storefront offers. This used to be a hardcoded list
     # in public/brands.js, which meant adding a brand was a code change and a
@@ -128,6 +267,20 @@ DEFAULTS = {
     'show_prices': True,
 
     'default_theme': 'dark',
+
+    # Off by default, all four of them: a fresh install is an open site, and a
+    # maintenance switch that shipped on would make every new installation look
+    # broken. The message is written so that it reads correctly the moment an
+    # operator flips the switch without editing it.
+    'maintenance_mode': False,
+    'maintenance_message': 'We are making a few changes. The site will be back shortly.',
+    'pause_checkout': False,
+    'pause_contact': False,
+    'show_banner_again': 0,
+
+    # Off by default: an occasion nobody chose must not repaint the site.
+    'occasion': 'none',
+    'occasion_strength': 'subtle',
 
     # Empty on purpose: a fresh install publishes no categories, so the catalog
     # shows one flat grid and no tab row. An operator adds them in the console;
@@ -370,6 +523,22 @@ def clean_value(name, value):
         if text not in values:
             return False, None
         return True, text
+    # A number, kept as a number. It exists for counters like the banner
+    # version, where the value is compared rather than shown, and where a
+    # string would compare as text ("10" sorts before "9"). The range is in the
+    # rule so the console can render the same bounds it is held to.
+    if kind == 'int':
+        try:
+            number = int(str(value).strip())
+        except (TypeError, ValueError):
+            return False, None
+        low = rule.get('min')
+        high = rule.get('max')
+        if low is not None and number < low:
+            return False, None
+        if high is not None and number > high:
+            return False, None
+        return True, number
     if kind == 'brands':
         # Handled before the text branch, because a list is not text. It is
         # checked here so a caller that only looks at SPEC still works.

@@ -73,25 +73,33 @@ const blogCss = read('blog.css').replace(/\n/g, '');
 {
   const { w, doc, errors } = await boot('#/products');
   const toggle = doc.querySelector('#languageToggle');
-  /* Round 52 took AURION out of the top bar, so the word is read where it
-     still renders: the phone menu. The product itself is unchanged. */
   doc.querySelector('#mobileMenuButton')?.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
   await new Promise((r) => setTimeout(r, 120));
-  const aurion = doc.querySelector('.mobile-nav a[href*="aurion"]');
 
   ck('the Persian page boots without a script error', errors.length === 0, errors.slice(0, 2).join('|'));
   ck('the page is actually in Persian', doc.documentElement.lang === 'fa', doc.documentElement.lang);
-  /* Round 50 corrected this. Round 49 read «اوریون … به صورت انگلیسی هست» as a
-     font complaint and set the Latin word in a Latin face. The report was
-     about the *word*: the rest of the site's Persian copy already said
-     اوریون, and the header was the one place still printing AURION. A name
-     is not translated when it is a wordmark seen on its own page; in a menu
-     it is a destination, and the menu speaks the page's language. */
-  ck('the Persian menu names it اوریون, not AURION', /اوریون/.test(aurion?.textContent || ''),
-    aurion?.textContent);
-  /* Round 52: the top bar no longer carries it at all. */
-  ck('and the top bar no longer carries it',
+
+  /* Round 49 asserted that the Persian menu spelled the product اوریون, and
+     Round 50 that it was the word rather than the Latin spelling that
+     mattered. Both were right about the word and both were looking in the
+     menu - which Round 52 emptied of it and Round 62 emptied for good,
+     because the drawer and the header are one list and the header no longer
+     carries the product. The rule that survives is the one those rounds were
+     really about: where the product IS named, it is named in the page's own
+     words, never left in Latin on a Persian page. So the assertion follows
+     the name to where it renders - the catalogue card - and adds the one the
+     removal created: no header or drawer entry may point at it. */
+  const aurionCard = doc.querySelector('[data-brand="aurion"], a[href*="aurion"]');
+  ck('the Persian site names the product اوریون where it shows it',
+    !aurionCard || /اوریون/.test(aurionCard.textContent || ''), aurionCard?.textContent);
+  ck('the top bar no longer carries it',
     !doc.querySelector('.nav-links a[data-aurion], .nav-links a[href*="aurion"]'));
+  ck('and neither does the phone menu',
+    !doc.querySelector('.mobile-nav a[data-aurion], .mobile-nav a[href*="aurion"]'));
+  /* Removing an entry must not remove the destination: the product keeps its
+     own page, and the ways in are the catalogue and the footer. */
+  ck('the product is still reachable', /aurion/i.test(read('sitemap.xml'))
+    || /aurion/i.test(read('data/products.js')), '');
 
   ck('the language switch reads EN while the page is Persian',
     toggle?.textContent.trim() === 'EN', toggle?.textContent.trim());
