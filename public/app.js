@@ -16,7 +16,7 @@ const modalRoot=document.querySelector('#modal-root')||(()=>{
 /* Storefront settings come from the admin console (GET /api/site), or from the
    static build's snapshot. The defaults below mirror the shipped design, so a
    site that has never been configured renders exactly as before. */
-const siteDefaults={announcement_enabled:false,announcement_text:'',announcement_link:'',announcement_tone:'info',hero_title:'Building digital experiences.',hero_accent:"Engineering what's next.",hero_subtitle:'AXIASOFT creates thoughtful websites, mobile applications and custom software that help ambitious teams move forward.',contact_email:'',contact_phone:'',github_url:'',footer_note:'Thoughtful software. Built for what comes next.',show_catalog:true,show_services:true,show_aurion:true,show_about:true,show_contact:true,show_assistant:true,show_prices:true,default_theme:'dark'};
+const siteDefaults={announcement_enabled:false,announcement_text:'',announcement_link:'',announcement_tone:'info',hero_title:'Building digital experiences.',hero_accent:"Engineering what's next.",hero_subtitle:'AXIASOFT creates thoughtful websites, mobile applications and custom software that help ambitious teams move forward.',contact_email:'',contact_phone:'',github_url:'',footer_note:'Thoughtful software. Built for what comes next.',show_catalog:true,show_services:true,show_aurion:true,show_about:true,show_contact:true,show_assistant:true,show_prices:true,default_theme:'dark',occasion:'none',occasion_strength:'subtle',maintenance_mode:false,maintenance_message:'',pause_checkout:false,pause_contact:false,show_banner_again:0};
 let site={...siteDefaults};
 const visible=k=>site[k]!==false;
 /* One list of destinations, used by the header, the drawer and the footer.
@@ -30,11 +30,25 @@ const NAV_WORDS={products:'Products',services:'Services',blog:'Blog',aurion:'AUR
    Services or About - when it is one concept among sixteen. The route itself
    is unchanged, so every link that already points at #/aurion still works.
 
-   NAV_ORDER_MENU keeps it: the phone menu lists the catalog's destinations as
-   well as the site's, and `products` alone would not tell a visitor AURION is
-   in there. */
+   NAV_ORDER_MENU used to keep it, on the theory that the phone menu lists the
+   catalog's destinations as well as the site's. It does not any more: R62 asked
+   for the drawer to match the header exactly, so it reads NAV_ORDER directly.
+   AURION is still one tap from a phone - it is the first card in the catalog,
+   and `products` is the first entry in this list. */
 const NAV_ORDER=['products','services','blog','about'];
-const NAV_ORDER_MENU=['products','services','blog','aurion','about','contact'];
+/* The phone drawer is the header's nav, not a second nav with its own list.
+
+   It used to be its own array - six entries, because it also carried AURION and
+   Contact - and the result was a menu that did not match the tabs above it. The
+   header shows four destinations on a desktop; the drawer offered six on a
+   phone and the two lists drifted apart every time one was edited. Now there is
+   one list and both surfaces read it, so they cannot disagree.
+
+   The two extras are not lost from a phone: Contact is the last item in the
+   footer on every page, and AURION is the first card in the catalog, which is
+   itself an entry in this menu. Nothing here is the only way to reach a
+   destination, which is what makes it safe to drop them from the drawer. */
+const NAV_ORDER_MENU=NAV_ORDER;
 /* The one navigation label the dictionary does not carry in Persian.
 
    It is deliberately not in the dictionary. i18n.js walks every text node in
@@ -903,6 +917,38 @@ b&&(b.onclick=()=>{
 /* The AURION entry is the one label this page cannot look up in the dictionary
    - see NAV_FA - so it comes from navLabel here too rather than being written
    out again in Latin. */
+/* Maintenance mode, as a page.
+
+   It is deliberately not built on sectionOff(): that page says a *section* is
+   hidden and offers the way back into the rest of the site, which is true when
+   one page is being rewritten and false when the whole site is. This one says
+   what is happening, says when to come back - in the operator's own words,
+   which is why the message is a setting - and keeps the way in for whoever is
+   running the work: the console is a separate document and stays reachable.
+
+   The header and the footer are drawn around it by the same shell as every
+   other route, so the site still looks like itself. */
+function maintenancePage(){
+  const msg=String(site.maintenance_message||'').trim()
+    || 'We are making a few changes. The site will be back shortly.';
+  const fa=document.documentElement.lang==='fa';
+  return `<div class="container"><section class="page-head maintenance-head">
+    <div class="eyebrow">${esc(fa ? 'در حال به‌روزرسانی' : 'MAINTENANCE')}</div>
+    <h1>${esc(msg)}</h1>
+    <p>${esc(fa ? 'در این فاصله می‌توانید از راه‌های تماس با ما در ارتباط باشید.'
+               : 'You can still reach us through the contact details below.')}</p>
+    <a class="button button-quiet" href="#/contact">${esc(fa ? 'تماس با ما' : 'Contact us')}${ICON('arrow','dir-icon')}</a>
+  </section></div>`
+}
+/* Whether a route is closed for maintenance right now.
+   The console is never closed - an operator locked out of the console by their
+   own switch has no way to turn it off - and neither is the contact page when
+   the message tells a visitor to use it. Everything else is. */
+function underMaintenance(path){
+  if(!site.maintenance_mode)return false;
+  if(path==='/contact')return false;
+  return true
+}
 function sectionOff(name){const label=({about:'About',services:'Services',contact:'Contact',catalog:'Products'})[name]||(name==='aurion'?navLabel('aurion',document.documentElement.lang):null)||'This page';return `<div class="container"><section class="page-head"><div class="eyebrow">SECTION HIDDEN</div><h1>${label} is not<br><span class="gradient">published right now.</span></h1><p>An administrator has hidden this section of the site. The rest of AXIASOFT is still available.</p><a class="button button-primary" href="#/">Return home${ICON('arrow','dir-icon')}</a></section></div>`}
 /* The strip of promises directly under the hero buttons. It used to be four
    static spans spread across the width; they now travel as one continuous line,
@@ -993,6 +1039,9 @@ window.addEventListener('resize', () => {
   clearTimeout(trustResizeTimer);
   trustResizeTimer = setTimeout(() => {
     if (document.querySelector('.trust-strip')) paceTrustMarquee(document);
+    /* The brand belt has the same problem and the same answer: a belt that
+       filled a laptop leaves the seam showing on a monitor plugged in later. */
+    if (document.querySelector('.brand-belt')) paceBrandMarquee(document);
   }, 150);
 });
 
@@ -1180,7 +1229,16 @@ function aurionPlans(){return `<div class="container"><div style="padding-top:34
 function aurion(){return `<div class="container"><section class="aurion-hero"><div><div class="eyebrow">A product by AXIASOFT</div><h1 class="headline" style="font-size:clamp(48px,7vw,76px);margin:17px 0">AURION<span class="gradient">.</span></h1><p class="subhead">A focused companion software concept for working with trading robots through the MetaTrader environment.</p><div class="symbolic-note"><b>Showcase only.</b> Trading execution, broker connections, license purchase, generation and activation are not operational.</div><a class="button button-quiet" href="#/aurion/plans">View the AURION plans${ICON('arrow','dir-icon')}</a></div><div class="aurion-logo"><div class="aurion-orbit"></div><div class="aurion-orbit two"></div><div class="aurion-core aurion-logo-hover tilt-hover"><img src="/brand/aurion-original.webp" alt="Original AURION logo with its symbol and wordmark" draggable="false" loading="lazy" decoding="async"></div></div></section><section class="section-sm"><div class="section-heading"><div><div class="eyebrow">A clearer workflow</div><h2>Designed for focused work.</h2></div><p>Product direction built around clarity, compatibility and operator oversight.</p></div>${aurionWorkflowCards()}</section><section class="section-sm" id="aurion-packages"><div class="section-heading"><div><div class="eyebrow">Plans</div><h2>Choose a display duration.</h2></div><p>Illustrative package cards only. No payment, license or activation is created.</p></div>${aurionPlanGrid()}<div class="symbolic-note">No live trading, broker connection, automated execution, real license activation or payment processing.</div><div class="plans-more"><a class="button button-quiet" href="#/aurion/plans">Open the full plan details${ICON('arrow','dir-icon')}</a></div></section><section class="section-sm"><div class="section-heading"><div><div class="eyebrow">Questions</div><h2>Frequently asked.</h2></div></div>${faqList().map(x=>`${faqItem(document.documentElement.lang==='fa'?(x.qFa||x.q):x.q, document.documentElement.lang==='fa'?(x.aFa||x.a):x.a)}`).join('')}</section></div>`}
 function about(){return `<div class="container"><section class="page-head"><div class="eyebrow">A little about us</div><h1>Good software starts<br>with <span class="gradient">good questions.</span></h1><p>AXIASOFT is an independent software brand focused on creating digital products and custom development experiences with care, clarity and craft.</p></section><section class="section-sm"><div class="about-values"><div class="eyebrow">Our values</div><h2 style="font-size:30px;font-weight:550">Built to be clear.<br>Made to be trusted.</h2><p class="subhead" style="font-size:13px">We turn ideas into useful, well-considered software. We value open collaboration, responsible security practices and products that can grow without losing their purpose.</p><div class="feature-list">${['Modern technologies','Custom development','Security-minded engineering','Responsive design','Ongoing support'].map(x=>`<div class="feature-item"><span class="check">${ICON('check')}</span>${x}</div>`).join('')}</div></div></section></div>`}
 function services(){return `<div class="container"><section class="page-head"><div class="eyebrow">Services</div><h1>From first idea<br><span class="gradient">to ready to grow.</span></h1><p>Flexible software development for teams who need a thoughtful partner to shape and build their next digital product.</p></section><div class="category-grid">${[[ICON('globe'),'Website development','Responsive brand sites, storefronts, content platforms and custom web applications.'],[ICON('mobile'),'Mobile applications','Mobile product strategy and cross-platform app development for Android and iOS.'],[ICON('code'),'Custom software','Purpose-built tools, integrations, business systems and workflow automation.']].map(a=>`<div class="card category-card tilt-hover mouse-light"><div class="category-icon">${a[0]}</div><h3>${a[1]}</h3><p>${a[2]}</p><a class="arrow-link" href="#/contact">${ICON('arrow','dir-icon')}</a></div>`).join('')}</div><section class="section"><div class="section-heading"><div><div class="eyebrow">Our process</div><h2>From question to outcome.</h2></div></div><div class="process">${[['01','Request','Tell us what you need'],['02','Discover','Align on requirements'],['03','Design','Map an intuitive experience'],['04','Develop','Build in reviewed stages'],['05','Test','Validate quality and security'],['06','Deliver','Launch and support']].map(x=>`<div class="step"><span class="step-num">${x[0]} / 06</span><h3>${x[1]}</h3><p>${x[2]}</p></div>`).join('')}</div></section><div class="card cta-band"><div><h2>Let's scope your project.</h2><p>We will review your brief and get back to you about next steps.</p></div><a class="button button-primary" href="#/contact">Start a project${ICON('arrow','dir-icon')}</a></div></div>`}
-function contact(){return `<div class="container"><section class="page-head"><div class="eyebrow">Start a conversation</div><h1>Tell us what you're<br><span class="gradient">working toward.</span></h1><p>Write a sentence or two about the problem you want solved — what it is, who it is for, and what has to happen for the project to count as done. That is enough to begin. You do not need a specification, a budget figure or a chosen package: we read every message ourselves and reply within two working days to work out the rest together. No payment is taken on this site.</p></section><div class="contact-grid"><form class="card contact-form" id="contact-form" novalidate><h2>Send us a message</h2><p class="contact-hint">Three fields. Everything else we can work out in the reply.</p><div class="field"><label for="c-name">Your name</label><input id="c-name" name="name" required maxlength="120" autocomplete="name" value="${esc(me?me.name:'')}" placeholder="Sara Ahmadi"><span class="field-help">How we should address you in the reply.</span></div><div class="field"><label for="c-email">Email</label><input id="c-email" name="email" type="email" required maxlength="200" autocomplete="email" value="${esc(me?me.email:'')}" placeholder="sara@example.com"><span class="field-help">The address we answer to. Nobody else sees it.</span></div><div class="field"><label for="c-message">What do you want to build?</label><textarea id="c-message" name="message" required minlength="20" maxlength="3000" rows="6" placeholder="We run a small online shop and the checkout is too slow on phones. I want it to feel instant, ideally before the autumn campaign."></textarea><span class="field-help">At least 20 characters. Plain description is fine — no technical words needed. If you already have a product in mind, name it and we will pick it up from there.</span></div><div id="contact-feedback"></div><button class="button button-primary button-block" type="submit">Send message</button><p class="contact-note">We reply to every message. If you would rather talk first, use the assistant in the corner or write to <a href="mailto:${esc(site.contact_email||'hello@axiasoft.dev')}">${esc(site.contact_email||'hello@axiasoft.dev')}</a>.</p></form><aside class="contact-aside"><div class="card contact-card" data-no-tilt><h3>What happens next</h3><ol class="contact-steps"><li>${ICON('mail','step-icon')}<div><b>We read it.</b> A person, not a queue, within two working days.</div></li><li>${ICON('message','step-icon')}<div><b>We reply with questions.</b> Usually two or three, about scope and constraints.</div></li><li>${ICON('check','step-icon')}<div><b>We agree on scope.</b> Written down before any work begins.</li></ol></div><section class="card contact-card contact-card-scroll" data-no-tilt aria-labelledby="contact-known-title"><h3 id="contact-known-title">If you already know what you need</h3><p>Each product below has its own request form with fields for that product. Use one of those instead and the message arrives with the right context attached.</p><div class="contact-products" role="group" aria-labelledby="contact-known-title">${products.filter(p=>!isAurion(p)).map(p=>`<button class="contact-product" data-order="${p.id}"><span>${esc(p.title)}</span><small>${esc(p.summary).slice(0,72)}…</small></button>`).join('')}</div><p class="contact-scroll-hint" id="contact-known-hint" aria-hidden="true">Scroll this list for the other products.</p></section></aside></div><div class="product-grid" style="padding-bottom:85px">${products.filter(p=>!isAurion(p)).map(p=>`<div class="card category-card tilt-hover mouse-light"><span class="badge">${esc(categoryLabel(p.category))}</span><h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p><button class="button button-primary" style="margin-top:20px" data-order="${p.id}">Request this product${ICON('arrow','dir-icon')}</button></div>`).join('')}</div></div>`}
+/* The contact page, with its form either open or paused.
+
+   A paused form is not a broken form: the page keeps the address, the products
+   and the explanation of what happens next, and the form is replaced by a
+   sentence saying why it is not there. Leaving the form on the page and letting
+   the submit fail would be the worst of both - the visitor writes three
+   paragraphs and then loses them. */
+function contact(){return `<div class="container"><section class="page-head"><div class="eyebrow">Start a conversation</div><h1>Tell us what you're<br><span class="gradient">working toward.</span></h1><p>Write a sentence or two about the problem you want solved — what it is, who it is for, and what has to happen for the project to count as done. That is enough to begin. You do not need a specification, a budget figure or a chosen package: we read every message ourselves and reply within two working days to work out the rest together. No payment is taken on this site.</p></section><div class="contact-grid">${site.pause_contact
+  ? `<div class="card contact-form contact-paused" role="status"><h2>${esc(document.documentElement.lang==='fa'?'فرم تماس موقتاً بسته است':'The form is closed for now')}</h2><p class="contact-hint">${esc(document.documentElement.lang==='fa'?'پیام‌ها را می‌خوانیم، اما در حال حاضر از این فرم چیزی دریافت نمی‌کنیم. با ایمیل زیر در تماس باشید.':'We are still reading what arrives, but this form is not taking new messages right now. Please write to the address below instead.')}</p><a class="button button-primary button-block" href="mailto:${esc(site.contact_email||'hello@axiasoft.dev')}">${esc(site.contact_email||'hello@axiasoft.dev')}</a></div>`
+  : `<form class="card contact-form" id="contact-form" novalidate><h2>Send us a message</h2><p class="contact-hint">Three fields. Everything else we can work out in the reply.</p><div class="field"><label for="c-name">Your name</label><input id="c-name" name="name" required maxlength="120" autocomplete="name" value="${esc(me?me.name:'')}" placeholder="Sara Ahmadi"><span class="field-help">How we should address you in the reply.</span></div><div class="field"><label for="c-email">Email</label><input id="c-email" name="email" type="email" required maxlength="200" autocomplete="email" value="${esc(me?me.email:'')}" placeholder="sara@example.com"><span class="field-help">The address we answer to. Nobody else sees it.</span></div><div class="field"><label for="c-message">What do you want to build?</label><textarea id="c-message" name="message" required minlength="20" maxlength="3000" rows="6" placeholder="We run a small online shop and the checkout is too slow on phones. I want it to feel instant, ideally before the autumn campaign."></textarea><span class="field-help">At least 20 characters. Plain description is fine — no technical words needed. If you already have a product in mind, name it and we will pick it up from there.</span></div><div id="contact-feedback"></div><button class="button button-primary button-block" type="submit">Send message</button><p class="contact-note">We reply to every message. If you would rather talk first, use the assistant in the corner or write to <a href="mailto:${esc(site.contact_email||'hello@axiasoft.dev')}">${esc(site.contact_email||'hello@axiasoft.dev')}</a>.</p></form>`}<aside class="contact-aside"><div class="card contact-card" data-no-tilt><h3>What happens next</h3><ol class="contact-steps"><li>${ICON('mail','step-icon')}<div><b>We read it.</b> A person, not a queue, within two working days.</div></li><li>${ICON('message','step-icon')}<div><b>We reply with questions.</b> Usually two or three, about scope and constraints.</div></li><li>${ICON('check','step-icon')}<div><b>We agree on scope.</b> Written down before any work begins.</li></ol></div><section class="card contact-card contact-card-scroll" data-no-tilt aria-labelledby="contact-known-title"><h3 id="contact-known-title">If you already know what you need</h3><p>Each product below has its own request form with fields for that product. Use one of those instead and the message arrives with the right context attached.</p><div class="contact-products" role="group" aria-labelledby="contact-known-title">${products.filter(p=>!isAurion(p)).map(p=>`<button class="contact-product" data-order="${p.id}"><span>${esc(p.title)}</span><small>${esc(p.summary).slice(0,72)}…</small></button>`).join('')}</div><p class="contact-scroll-hint" id="contact-known-hint" aria-hidden="true">Scroll this list for the other products.</p></section></aside></div><div class="product-grid" style="padding-bottom:85px">${products.filter(p=>!isAurion(p)).map(p=>`<div class="card category-card tilt-hover mouse-light"><span class="badge">${esc(categoryLabel(p.category))}</span><h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p><button class="button button-primary" style="margin-top:20px" data-order="${p.id}">Request this product${ICON('arrow','dir-icon')}</button></div>`).join('')}</div></div>`}
 function policy(type){let data={privacy:['Privacy Policy','We collect information needed to respond to enquiries, manage accounts and provide requested services. Order and support data is used to operate this platform. Do not submit sensitive personal information in project briefs.','Data is retained as needed for delivery, security, legal obligations and dispute resolution. Contact support to request access, correction or deletion, subject to legal requirements.','AI support in this build uses a limited local guidance layer. Do not share passwords, payment details or sensitive data in the assistant.'],terms:['Terms and Conditions','This development-stage platform provides product information, service enquiries and order requests. A request does not create a fixed-price contract or guarantee delivery timing. Scope, price and milestones must be confirmed separately in writing.','AURION is a symbolic presentation. Trading functionality, broker connections, payment and license activation are not operational. Trading carries risk; this site does not provide financial advice.','Product previews are demonstrations and may contain illustrative content. Availability, features and indicative prices are subject to confirmation.'],'refunds-policy':['Refund and Return Policy','Customers may submit a refund request within 14 calendar days of the applicable purchase or order date if they are not satisfied, subject to the published terms and applicable law.','To request a review, sign in, open your account and submit a refund request for the relevant order. Provide the order number and reason. Support can also help.','Requests are reviewed against the order details, delivery status, agreed scope and applicable law. AXIASOFT communicates the decision and next steps. Approval is not an automatic refund or proof that payment was returned.','Custom development, completed digital products, undelivered projects and subscription or license products may be treated differently. Consumer rules vary by market; legal review is needed where AXIASOFT operates.','A refund is processed only when a real payment provider confirms it. No payment gateway is connected in this development phase.']}[type];return `<div class="container"><section class="page-head"><div class="eyebrow">AXIASOFT / INFORMATION</div><h1>${data[0]}</h1></section><article class="policy-copy" style="padding-bottom:90px">${data.slice(1).map((x,i)=>`<h2>${['Overview','How to request support','Review and next steps','Important distinctions','Payment status'][i]||'Your information'}</h2><p>${x}</p>`).join('')}</article></div>`}
 
 function authModal(mode='login',after=null){modalRoot.innerHTML=`<div class="modal-overlay"><div class="modal" role="dialog" aria-modal="true"><div class="modal-head"><div><div class="eyebrow">AXIASOFT ACCOUNT</div><h2>${mode==='login'?'Welcome back':'Create your account'}</h2><p>Secure access to your project requests and support.</p></div><button class="close-button" aria-label="Close">${ICON('close')}</button></div><form id="auth-form"><div class="form-grid">${mode==='register'?`<div class="field full"><label for="auth-name">Full name</label><input id="auth-name" name="name" autocomplete="name" required minlength="2"></div>`:''}<div class="field full"><label for="auth-email">Email address</label><input id="auth-email" name="email" type="email" autocomplete="email" required></div><div class="field full"><label for="auth-password">Password ${mode==='register'?'(at least 12 characters)':''}</label><input id="auth-password" name="password" type="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="${mode==='register'?12:1}" required></div>${mode==='register'?`<div class="field full"><label for="auth-phone">Phone (optional)</label><input id="auth-phone" name="phone" autocomplete="tel"></div>`:''}</div><div id="auth-error"></div><button class="button button-primary button-block" style="margin-top:17px" type="submit">${mode==='login'?'Sign in securely':'Create account'}</button></form><div class="auth-switch">${mode==='login'?`New to AXIASOFT? <button class="text-button" data-auth-switch="register">Create an account</button>`:`Already have an account? <button class="text-button" data-auth-switch="login">Sign in</button>`}</div><p class="form-hint" style="text-align:center;margin-top:14px">Passwords are securely hashed on the server. Use a unique password of 12+ characters.</p></div></div>`;
@@ -1518,7 +1576,70 @@ function applySettingsBrands(){
   if(!Array.isArray(site.brands))return;
   window.AXIA_BRANDS_APPLY(site.brands);
 }
-async function loadSite(){try{const r=await api('/api/site');if(r&&r.settings)site={...siteDefaults,...r.settings}}catch(e){const snap=window.AXIA_STATIC&&window.AXIA_STATIC.settings;if(snap)site={...siteDefaults,...snap}}applySettingsBrands()}
+async function loadSite(){try{const r=await api('/api/site');if(r&&r.settings)site={...siteDefaults,...r.settings}}catch(e){const snap=window.AXIA_STATIC&&window.AXIA_STATIC.settings;if(snap)site={...siteDefaults,...snap}}applySettingsBrands();applyOccasion(site.occasion,site.occasion_strength)}
+/* The occasion palette, shipped twice on purpose.
+
+   These are the same six colours as OCCASIONS in server/site_settings.py. The
+   duplication buys two things the alternative cannot: the storefront adopts a
+   theme on the first paint, before /api/site has answered, because this table
+   is in the same file as the renderer; and the static GitHub build - which has
+   no server at all - gets the palettes without a second fetch. The Python copy
+   is the one the console validates against, so an id that reaches here is one
+   the server already accepted.
+
+   A theme is applied by overriding CSS custom properties on :root, which is
+   how the site is painted already: every surface, glow and gradient in
+   styles.css reads one of these variables. Nothing here touches a rule.
+   `subtle` keeps the page background and pastel surfaces and only re-tints the
+   interactive colour and its glow, which is the version that can sit on a
+   news site without looking like a costume; `full` also tints the canvas. */
+const OCCASION_PALETTES={
+  none:null,
+  nowruz:{accent:'#2f9e6e',accentSoft:'#7fd6a8',glow:'rgba(47,158,110,.22)',bg:'#08150f',surface:'rgba(14,38,27,.78)',ink:'#ffd166'},
+  yalda:{accent:'#d1495b',accentSoft:'#ff8fa3',glow:'rgba(209,73,91,.24)',bg:'#150a10',surface:'rgba(48,14,26,.78)',ink:'#ffb3c1'},
+  ramadan:{accent:'#3d8bd4',accentSoft:'#8ec5f2',glow:'rgba(61,139,212,.22)',bg:'#0a1220',surface:'rgba(16,32,54,.78)',ink:'#e8d8a8'},
+  eid_fitr:{accent:'#c9a227',accentSoft:'#f0d878',glow:'rgba(201,162,39,.22)',bg:'#12100a',surface:'rgba(40,34,14,.78)',ink:'#a8e6cf'},
+  eid_ghadir:{accent:'#2f9e6e',accentSoft:'#ffd166',glow:'rgba(47,158,110,.20)',bg:'#0a1510',surface:'rgba(14,38,27,.78)',ink:'#ffd166'},
+  chaharshanbe_suri:{accent:'#e8663d',accentSoft:'#ffb37a',glow:'rgba(232,102,61,.24)',bg:'#150d08',surface:'rgba(48,22,12,.78)',ink:'#ffd166'},
+  sizdah_bedar:{accent:'#3e9e4f',accentSoft:'#a8e063',glow:'rgba(62,158,79,.22)',bg:'#09140d',surface:'rgba(16,38,24,.78)',ink:'#a8e063'},
+  muharram:{accent:'#5b6b7d',accentSoft:'#93a4b8',glow:'rgba(91,107,125,.20)',bg:'#0b0f14',surface:'rgba(20,26,34,.80)',ink:'#c8d2df'},
+  new_year:{accent:'#c9a227',accentSoft:'#f5e28a',glow:'rgba(201,162,39,.22)',bg:'#12100a',surface:'rgba(40,34,14,.78)',ink:'#f5e28a'},
+  christmas:{accent:'#c0392b',accentSoft:'#2f9e6e',glow:'rgba(192,57,43,.22)',bg:'#0e0a0a',surface:'rgba(38,16,16,.78)',ink:'#f2f2f2'},
+  valentine:{accent:'#d64570',accentSoft:'#ff9ab5',glow:'rgba(214,69,112,.22)',bg:'#140a10',surface:'rgba(44,16,28,.78)',ink:'#ffc2d1'},
+  halloween:{accent:'#e8862f',accentSoft:'#9b59b6',glow:'rgba(232,134,47,.22)',bg:'#0f0c0a',surface:'rgba(34,24,16,.80)',ink:'#9b59b6'},
+  eid_mubarak:{accent:'#2f9e6e',accentSoft:'#ffd166',glow:'rgba(47,158,110,.22)',bg:'#0a1510',surface:'rgba(14,38,27,.78)',ink:'#ffd166'},
+  diwali:{accent:'#e8a33d',accentSoft:'#d64570',glow:'rgba(232,163,61,.22)',bg:'#14100a',surface:'rgba(44,32,14,.78)',ink:'#ffd166'},
+  lunar_new_year:{accent:'#d1342b',accentSoft:'#e8a33d',glow:'rgba(209,52,43,.24)',bg:'#140a0a',surface:'rgba(44,16,16,.78)',ink:'#ffd166'}
+};
+/* The variables an occasion owns. `budget` marks the ones that change the page's
+   canvas rather than its ink, so `subtle` can skip them and leave the visitor's
+   dark or light background exactly where they put it. */
+const OCCASION_VARS=[['accent','--blue'],['accentSoft','--blue2'],['glow','--blueglow'],
+                     ['bg','--bg',true],['surface','--surface',true]];
+function applyOccasion(id,strength){
+  const root=document.documentElement;
+  const palette=OCCASION_PALETTES[id];
+  const full=strength!=='subtle';
+  /* Always clear first. Without this, switching from Yalda to "no occasion"
+     leaves the red behind, because setting a property to '' removes the inline
+     value and lets styles.css take over again - but only for the ones that were
+     ever set, so every theme has to write every variable it owns. */
+  for(const [,prop] of OCCASION_VARS)root.style.removeProperty(prop);
+  root.removeAttribute('data-occasion');
+  if(!palette)return;
+  root.setAttribute('data-occasion',id);
+  for(const [key,prop,isCanvas] of OCCASION_VARS){
+    if(isCanvas&&!full)continue;
+    if(palette[key])root.style.setProperty(prop,palette[key]);
+  }
+  /* The decorative ink is only a variable - no rule reads it unless a theme's
+     own stylesheet does - but setting it here means an occasion that wants a
+     lantern or a star can style itself in CSS without another JS branch. */
+  if(palette.ink)root.style.setProperty('--occasion-ink',palette.ink);
+}
+/* What the console shows in its picker, exported so the two lists - the
+   dropdown in the admin and the palette table above - cannot disagree. */
+window.AXIA_OCCASIONS=Object.keys(OCCASION_PALETTES);
 /* Reflect settings that live in the page chrome (header, footer, announcement
    bar, support assistant) rather than in a rendered route. These are re-applied
    after every route change because the mobile menu and the auth modals rebuild
@@ -1562,6 +1683,84 @@ function isReadingPage(){
 function siteName(lang){
   return (lang || document.documentElement.lang) === 'en' ? 'AxiaSoft' : 'آکسیاسافت';
 }
+/* The announcement bar.
+
+   The four settings for it - enabled, text, link, tone - have been in
+   site_settings.py and in /api/site since the first console, and nothing on the
+   storefront has ever drawn them: an operator could switch a banner on, write
+   it, choose a colour for it, save it, and see no change on the site. That is
+   what this draws.
+
+   It is prepended to <main> rather than fixed to the top, so it pushes the page
+   down instead of covering the header; a notice that hides the navigation is a
+   notice about itself. It is drawn on every route, because a message to
+   visitors is not a property of the home page.
+
+   Dismissal is per-version. `show_banner_again` is a counter an operator raises
+   to make everybody see the bar again after the wording changed - without it,
+   the first dismissal is permanent and the second announcement is never read by
+   anyone who saw the first. */
+const BANNER_KEY='axia-banner-seen';
+function announcementBar(){
+  if(!site.announcement_enabled)return '';
+  const text=String(site.announcement_text||'').trim();
+  if(!text)return '';
+  const version=String(Number(site.show_banner_again)||0);
+  try{ if(localStorage.getItem(BANNER_KEY)===version)return '' }catch(e){}
+  const tone=['info','promo','warning'].includes(site.announcement_tone)?site.announcement_tone:'info';
+  const link=String(site.announcement_link||'').trim();
+  /* The link is only rendered when it is http(s) or a hash route: a banner is
+     operator text and an unchecked href is how a site gets asked to host
+     javascript:. */
+  const safe=/^(https?:\/\/|#\/)/.test(link)?link:null;
+  return `<div class="announce announcement-${tone}" role="status" data-banner-version="${esc(version)}">
+    <span class="announce-text">${esc(text)}</span>
+    ${safe?`<a class="announce-link" href="${esc(safe)}">${esc(document.documentElement.lang==='fa'?'بیشتر':'Read more')}${ICON('arrow','dir-icon')}</a>`:''}
+    <button type="button" class="announce-close" data-act="banner-dismiss" aria-label="${esc(document.documentElement.lang==='fa'?'بستن این پیام':'Dismiss this message')}">${ICON('close')}</button>
+  </div>`
+}
+/* Drawn whenever #app's content is replaced.
+
+   Hooking the end of render() would miss every route that returns early - the
+   product grid, the contact form, the article reader - and hooking the start
+   would be worse: each of those reassigns #app.innerHTML and wipes the bar it
+   had just been given. A MutationObserver sees the finished content whichever
+   branch produced it, which is the property that matters for a piece of chrome
+   that belongs to the page rather than to a page.
+
+   The guard is what stops it recursing: inserting the bar is itself a mutation,
+   so the callback has to ignore its own work. */
+function paintAnnouncement(){
+  const main=document.querySelector('#app');
+  if(!main)return;
+  const html=announcementBar();
+  const existing=main.querySelector(':scope > .announce');
+  /* Compared before touching the DOM. A synchronous "I am painting" flag does
+     not work here: MutationObserver callbacks are delivered after the current
+     task, so the flag is always back to false by the time the observer runs and
+     the function calls itself for ever. Comparing the current bar with the one
+     that should be there terminates on the first pass that changes nothing. */
+  /* Compared on a signature, not on outerHTML: the browser normalises what it
+     was given (attribute order, whitespace, implied tags), so the string that
+     comes back is never byte-identical to the string that went in and the
+     comparison would never match - which is the same infinite loop by a
+     different route. The three things that decide what the bar contains are
+     stable enough to compare, and that is all this needs. */
+  const sig=html?[site.announcement_text,site.announcement_tone,site.show_banner_again,
+    site.announcement_link,document.documentElement.lang].join('\u0001'):'';
+  if((existing?existing.dataset.bannerSig:'')===sig)return;
+  if(existing)existing.remove();
+  if(html){
+    main.insertAdjacentHTML('afterbegin',html);
+    const drawn=main.querySelector(':scope > .announce');
+    if(drawn)drawn.dataset.bannerSig=sig;
+  }
+}
+function watchAnnouncement(){
+  const main=document.querySelector('#app');
+  if(!main||typeof MutationObserver!=='function')return;
+  new MutationObserver(()=>paintAnnouncement()).observe(main,{childList:true});
+}
 function setSiteTitle(lang){
   /* A server-rendered article owns its <title>: it is the headline a search
      engine indexed, and replacing it here would put a logo where the article
@@ -1599,7 +1798,13 @@ function headerHTML(opts){
      second time is how the drawer's links ended up pointing at
      /blog/#/products. */
   window.AXIA_NAV = {};
-  for (const key of NAV_ORDER_MENU) window.AXIA_NAV[key] = href(key);
+  /* Every known destination, not just the ones in the menu. This table is the
+     one place that knows how a route is spelled on this page, and the drawer
+     looks its hrefs up here. Publishing only the menu's entries would quietly
+     narrow that table to whatever happens to be a tab today, so the loop walks
+     the route dictionary instead - a route that is not in the menu is still a
+     route the drawer may need to name. */
+  for (const key of Object.keys(NAV_WORDS)) window.AXIA_NAV[key] = href(key);
   const nav = items.map(([key, word]) => {
     /* Every entry is looked up, AURION included. It used to be the exception -
        a null in NAV_WORDS and a hardcoded 'AURION' in the template - which
@@ -1824,7 +2029,14 @@ function bindContactForm(){
     }finally{button.disabled=false}
   };
 }
-function render(){let raw=decodeURIComponent(location.hash.slice(1)||'/');let [path,query]=raw.split('?');currentPath=path;if(path==='/products'&&!visible('show_catalog')){app.innerHTML=sectionOff('catalog');return}if(path==='/products'){let params=new URLSearchParams(query||'');productFilter=params.get('category')||productFilter;app.innerHTML=catalog();bindFilters();return}
+function render(){let raw=decodeURIComponent(location.hash.slice(1)||'/');let [path,query]=raw.split('?');currentPath=path;
+
+/* Before anything else, because this is a state of the whole site rather than
+   of one route: the check sits above every branch so no route can be
+   forgotten, including the ones added later. /admin is exempt - it is not
+   routed here, but leaving it out of the exemption would be a trap. */
+if(path!=='/admin'&&underMaintenance(path)){app.innerHTML=maintenancePage();return}
+if(path==='/products'&&!visible('show_catalog')){app.innerHTML=sectionOff('catalog');return}if(path==='/products'){let params=new URLSearchParams(query||'');productFilter=params.get('category')||productFilter;app.innerHTML=catalog();bindFilters();paceBrandMarquee(app);return}
 /* '#/' is the AXIASOFT home. A visitor who follows any link back to it is
    asking for the studio, not for the last product brand they browsed, so the
    brand is dropped here too. Without this the header kept showing e.g. Homa
@@ -1834,7 +2046,7 @@ if(path==='/'){productFilter='All';if(localStorage.getItem(BRAND_STORAGE)){local
    #app: the list, and one article by slug. They are async and guarded, so a
    visitor who presses Back while a post is loading does not get that post
    painted over the page they asked for. */
-if(path==='/blog'||path.startsWith('/blog/')){blogRoute(path.split('/')[2]||null);return}if(path==='/about'){app.innerHTML=visible('show_about')?about():sectionOff('about');return}if(path==='/services'){app.innerHTML=visible('show_services')?services():sectionOff('services');return}if(path==='/contact'){app.innerHTML=visible('show_contact')?contact():sectionOff('contact');if(visible('show_contact'))bindContactForm();bindContactScroll();return}if(path==='/aurion'){app.innerHTML=visible('show_aurion')?aurion():sectionOff('aurion');return}if(path==='/aurion/plans'){app.innerHTML=visible('show_aurion')?aurionPlans():sectionOff('aurion');return}if(path==='/account'){account();return}if(path==='/messages'||path.startsWith('/messages/')){messenger(path.split('/')[2]||null);return}if(path==='/admin'){location.assign('/admin/');return}if(path==='/privacy'||path==='/terms'||path==='/refunds-policy'){app.innerHTML=policy(path.slice(1));return}if(path.startsWith('/products/')){let slug=path.split('/')[2];let p=products.find(x=>x.slug===slug);if(!p){api('/api/products/'+encodeURIComponent(slug)).then(x=>{products.push(x);app.innerHTML=detail(x)}).catch(()=>{app.innerHTML='<div class="container page-head"><h1>Product not found</h1><a href="#/products">Return to products</a></div>'});return}app.innerHTML=detail(p);return}/* The preview is a layer over the page, not a route of its own: it opens over
+if(path==='/blog'||path.startsWith('/blog/')){blogRoute(path.split('/')[2]||null);return}if(path==='/about'){app.innerHTML=visible('show_about')?about():sectionOff('about');return}if(path==='/services'){app.innerHTML=visible('show_services')?services():sectionOff('services');return}if(path==='/contact'){app.innerHTML=visible('show_contact')?contact():sectionOff('contact');/* Bound only when the form is on the page: with contact paused the element does not exist, and a listener on null is a page error. */if(visible('show_contact')&&!site.pause_contact)bindContactForm();bindContactScroll();return}if(path==='/aurion'){app.innerHTML=visible('show_aurion')?aurion():sectionOff('aurion');return}if(path==='/aurion/plans'){app.innerHTML=visible('show_aurion')?aurionPlans():sectionOff('aurion');return}if(path==='/account'){account();return}if(path==='/messages'||path.startsWith('/messages/')){messenger(path.split('/')[2]||null);return}if(path==='/admin'){location.assign('/admin/');return}if(path==='/privacy'||path==='/terms'||path==='/refunds-policy'){app.innerHTML=policy(path.slice(1));return}if(path.startsWith('/products/')){let slug=path.split('/')[2];let p=products.find(x=>x.slug===slug);if(!p){api('/api/products/'+encodeURIComponent(slug)).then(x=>{products.push(x);app.innerHTML=detail(x)}).catch(()=>{app.innerHTML='<div class="container page-head"><h1>Product not found</h1><a href="#/products">Return to products</a></div>'});return}app.innerHTML=detail(p);return}/* The preview is a layer over the page, not a route of its own: it opens over
    whatever the visitor was looking at and closing it returns them there. The
    hash is kept in step so a shared link lands on the same preview, and the
    route below re-creates the layer when the page loads directly at that hash. */
@@ -1877,6 +2089,9 @@ const IS_SHOP = !!$('#app');
     return;
   }
   const paint=()=>{render();applyChrome();teachXiona()};
+  /* The bar follows content, and on this page the content is replaced by
+     render() above. Watching #app is what keeps the two in step. */
+  watchAnnouncement();
   const siteReady=loadSite().then(()=>{applyChrome();applyThemePreference()});
   const productsReady=loadProducts();
   /* The session only changes the account button — refresh() rewrites that
@@ -1903,7 +2118,14 @@ if(e.target.closest('#brand-link')&&currentBrand()){
   activeBrand=null;
   applyBrand();
   if(location.hash&&location.hash!=='#/')location.hash='#/';
-  return}const previewBtn=e.target.closest('[data-preview]');if(previewBtn){e.preventDefault();openPreview(previewBtn.dataset.preview);return}let btn=e.target.closest('[data-order]');if(btn)orderModal(btn.dataset.order);if(e.target.closest('[data-open-auth]'))openAuth();if(e.target.closest('[data-aurion-presentation]'))toast('AURION is a symbolic showcase; purchasing is not enabled.');/* A card is a door to the product itself, not to a description of it.
+  return}const previewBtn=e.target.closest('[data-preview]');if(previewBtn){e.preventDefault();openPreview(previewBtn.dataset.preview);return}let btn=e.target.closest('[data-order]');
+/* Requests are paused: the button stays on the page, because removing it
+   would leave a product card with no way forward at all, but pressing it says
+   why instead of opening a form that cannot be submitted. */
+if(btn){
+  if(site.pause_checkout)toast(site.maintenance_message||'Requests are paused right now.');
+  else orderModal(btn.dataset.order);
+}if(e.target.closest('[data-open-auth]'))openAuth();if(e.target.closest('[data-aurion-presentation]'))toast('AURION is a symbolic showcase; purchasing is not enabled.');/* A card is a door to the product itself, not to a description of it.
    Clicking the body of a product card used to navigate to /products/<slug>,
    a page of text about the product. What the visitor came for is the thing:
    the cover, the live site, the concept page. So the body of the card opens
@@ -1912,6 +2134,16 @@ if(e.target.closest('#brand-link')&&currentBrand()){
    a link, a button, the order form - keeps its own behaviour. */
 const aurionCardEl=e.target.closest('[data-aurion-card]');if(aurionCardEl&&!e.target.closest('a,button')){location.hash='#/aurion';return}
 const aurionOpen=e.target.closest('[data-aurion-open]');if(aurionOpen){e.preventDefault();location.hash='#/aurion';return}
+/* Dismissing the announcement remembers the VERSION it dismissed, not merely
+   that it dismissed one: raising `show_banner_again` in the console changes
+   the number, the comparison fails, and the new message is shown. */
+const bannerClose=e.target.closest('[data-act="banner-dismiss"]');
+if(bannerClose){
+  const bar=bannerClose.closest('.announce');
+  try{ localStorage.setItem(BANNER_KEY,(bar&&bar.dataset.bannerVersion)||'0') }catch(err){}
+  if(bar)bar.remove();
+  return
+}
 const cardEl=e.target.closest('[data-open-product]');if(cardEl&&!e.target.closest('a,button,[data-order]')){openPreview(cardEl.dataset.openProduct)}});
 /* Keyboard parity: a card is focusable and responds to Enter/Space. */
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const cardEl=e.target.closest&&e.target.closest('[data-open-product]');if(!cardEl||e.target.closest('a,button'))return;e.preventDefault();openPreview(cardEl.dataset.openProduct)});
@@ -2314,6 +2546,9 @@ if(mobileMenuButton){
        without reading it. Keys are the same route keys the list is built
        from, so a destination without an entry still renders, just without a
        glyph. */
+    /* `aurion` and `contact` stay in the table even though the shared list no
+       longer contains them: the table is keyed by route, and a route that comes
+       back gets its glyph back without anyone having to remember this line. */
     const MENU_ICONS={products:'package',services:'spark',blog:'edit',aurion:'chart',about:'info',contact:'mail'};
     const T=window.AXIA_T||(v=>v);
     nav.innerHTML=
@@ -3319,6 +3554,100 @@ function bindFilters() {
   }
 }
 
+/* The brand row, as a belt that travels.
+
+   It used to be a wrapping grid: four brands fitted one row, a fifth started a
+   second one that was half empty, and a site with eight brands made the
+   catalogue page noticeably longer before the visitor had seen a single
+   product. The complaint was that the section was "too much scrolling and its
+   marquee does not run" - and the reason no marquee ran is that there was
+   never one here. The moving element on this page was the trust strip under
+   the hero; the brand tiles simply stacked.
+
+   So: one line, moving, the same technique the trust strip uses. Two identical
+   halves and a translate of exactly 50%, which is what makes the loop
+   invisible - at -50% the second half sits precisely where the first one
+   started, so the jump back cannot be seen. Copies per half are decided after
+   layout by paceBrandMarquee(), because four tiles are narrower than a monitor.
+
+   Two things are deliberately different from the trust strip. The tiles are
+   BUTTONS, so this cannot use pointer-events: none, and the belt therefore
+   pauses on hover and on focus-within - a visitor reaching for a brand must be
+   able to land on it. And the duplicate halves are marked aria-hidden and
+   taken out of the tab order, so a keyboard user does not walk the same four
+   brands twice. */
+function brandBelt(cards, fa){
+  if (!cards.length) return '';
+  const one = cards.join('');
+  /* data-brand-copy carries the exact markup the pacer will repeat, for the
+     same reason the trust strip does: a second join() is a second place for the
+     markup and the copy to disagree. It is an attribute, not parsed HTML, and
+     the pacer puts it back through innerHTML only into this element. */
+  const safe = one.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  return `<div class="brand-belt" data-brand-copy="${safe}">
+    <div class="brand-track">${one}${one}</div>
+  </div>`;
+}
+/* How many copies, and how fast. Same measurement as paceTrustMarquee() and for
+   the same two reasons: a half narrower than the window shows the seam, and a
+   fixed duration over a track that changed length is a different speed. */
+const BRAND_SPEED_PX_PER_S = 34;
+function paceBrandMarquee(root){
+  const scope = root && root.querySelector ? root : document;
+  const belt = scope.querySelector('.brand-belt');
+  const track = belt && belt.querySelector('.brand-track');
+  if (!belt || !track) return;
+  const one = belt.dataset.brandCopy;
+  if (!one) return;
+  /* How many tiles one copy holds. Read once from the markup the template
+     wrote, before the track is rebuilt: perHalf counts COPIES, not tiles, and
+     confusing the two is how the duplicate half ended up with only its first
+     tile reachable. */
+  const perCopy = track.children.length / 2;
+  if (!perCopy) return;
+  const viewport = belt.clientWidth || document.documentElement.clientWidth || 0;
+  let perHalf = 1;
+  const rebuild = () => {
+    track.innerHTML = one.repeat(perHalf) + one.repeat(perHalf);
+    const tilesPerHalf = perCopy * perHalf;
+    [...track.children].forEach((el, i) => {
+      if (i >= tilesPerHalf) {
+        /* The duplicate. Hidden from assistive tech and skipped by Tab, so a
+           keyboard user walks the row once rather than twice. */
+        el.setAttribute('aria-hidden', 'true');
+        el.setAttribute('tabindex', '-1');
+      } else {
+        el.removeAttribute('aria-hidden');
+        el.removeAttribute('tabindex');
+      }
+    });
+  };
+  while (perHalf < 64) {
+    rebuild();
+    /* Stop as soon as one half covers the belt: any more is a longer track
+       moving at the same speed, which is only wasted paint. With no layout
+       (a hidden strip, a test renderer) the first pass stands. */
+    if (!viewport || track.scrollWidth / 2 >= viewport) break;
+    perHalf += 1;
+  }
+  const travel = track.scrollWidth / 2;
+  if (travel) {
+    track.style.setProperty('--brand-duration', `${Math.round(travel / BRAND_SPEED_PX_PER_S)}s`);
+  }
+  /* Only one brand has nothing to loop: one tile cannot travel past a copy of
+     itself, and a belt holding a single tile would slide it out of view and
+     back for no reason. Everything else moves.
+
+     This deliberately does NOT stop when the row happens to fit the window.
+     The report was that the marquee "does not run", and a row that sits still
+     on the operator's own monitor reads as broken however well the reasoning
+     holds - the belt is part of the page's character, and a visitor who does
+     not want motion has prefers-reduced-motion, which the stylesheet honours.
+     The pacer only guarantees that half the track is at least a screen wide,
+     so the loop never shows a seam. */
+  belt.classList.toggle('is-static', perCopy < 2);
+}
+
 /* The brand strip. It renders nothing when the catalog has no branded products,
    so an empty installation shows no dead buttons. */
 function brandStrip() {
@@ -3350,7 +3679,8 @@ function brandStrip() {
         </span>
         <span class="brand-pick-count">${String(items.length)}</span>
       </button>`;
-  }).join('');
+  });
+  const row = brandBelt(cards, fa);
   return `<section class="brand-picker" aria-label="${esc(fa ? 'برندهای محصول' : 'Product brands')}">
     <div class="brand-picker-head">
       <div>
@@ -3359,7 +3689,7 @@ function brandStrip() {
       </div>
       ${active ? `<button class="button button-quiet button-small" type="button" data-brand-clear>${esc(fa ? 'نمایش همه' : 'Show all')}</button>` : ''}
     </div>
-    <div class="brand-picker-row">${cards}</div>
+    ${row}
   </section>`;
 }
 

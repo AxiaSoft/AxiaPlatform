@@ -6,16 +6,22 @@
 --panel-deep:rgba(244,248,253,.92);--panel-shadow:rgba(38,65,105,.10);
 --hero-tint:rgba(58,128,232,.10);--trend-bg:rgba(233,240,249,.88);
 --sidebar-bg:rgba(255,255,255,.88)}
-*{box-sizing:border-box}html{min-width:320px;scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 78% -10%,rgba(41,104,204,.12),transparent 34%),var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.55}button,input,textarea,select{font:inherit}button{color:inherit}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}::selection{background:var(--blueglow)}
+*{box-sizing:border-box}html{min-width:320px;scroll-behavior:smooth}html,body{height:100%}body{margin:0;background:radial-gradient(ellipse at 78% -10%,rgba(41,104,204,.12),transparent 34%),var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.55}button,input,textarea,select{font:inherit}button{color:inherit}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}::selection{background:var(--blueglow)}
 .boot{min-height:100vh;display:flex;align-items:center;justify-content:center;gap:12px;color:var(--muted)}.spinner{height:20px;width:20px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 .login-wrap{min-height:100vh;display:grid;place-items:center;padding:24px}.login-card{width:min(100%,440px);border:1px solid var(--line);border-radius:25px;background:linear-gradient(145deg,var(--surface),var(--panel-deep));box-shadow:var(--shadow);backdrop-filter:blur(22px);padding:34px}.login-brand{display:flex;align-items:center;gap:12px;margin-bottom:28px}.logo-mark{width:43px;height:43px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(145deg,#337ee8,#2454a0);color:white;font-size:19px;font-weight:800;box-shadow:0 10px 28px rgba(39,111,217,.28)}.login-brand strong{display:block;letter-spacing:.16em;font-size:13px}.login-brand small{color:var(--muted);letter-spacing:.12em;font-size:9px}.eyebrow{font-size:10px;letter-spacing:.17em;text-transform:uppercase;color:var(--blue);font-weight:700}.login-card h1{font-size:32px;letter-spacing:-.04em;margin:8px 0 7px}.muted{color:var(--muted)}.login-card p{font-size:13px;line-height:1.75;margin:0 0 23px}.secure-note{font-size:10px;color:var(--faint);margin-top:15px;display:flex;gap:8px;align-items:center}.secure-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green)}
-.admin-shell{min-height:100vh}/* overflow-y:auto is the fix for a short screen: the column keeps its fixed
+.admin-shell{height:100vh;height:100dvh;display:flex;overflow:hidden}/* R62: the console is a viewport, not a document.
+   Only the content column scrolls; the sidebar and the top bar never
+   move. 100dvh is the phone-correct height - 100vh on a mobile browser
+   is the height WITH the address bar retracted, so a 100vh shell hides
+   its own last 60px behind the toolbar.
+   The second height declaration is the fallback: a browser that does not
+   know dvh keeps the vh line above it. *//* overflow-y:auto is the fix for a short screen: the column keeps its fixed
    position but its contents can be reached. overscroll-behavior keeps a scroll
    that reaches the end from throwing the page behind it. The brand block stays
    put (it is short) and the account block is no longer pinned with margin-top:
    auto, because with a scrolling column that pushed it out of reach. */
 .sidebar{position:fixed;inset:0 auto 0 0;width:252px;padding:23px 16px 17px;border-right:1px solid var(--line);background:var(--sidebar-bg);backdrop-filter:blur(22px);z-index:30;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}html[dir="rtl"] .sidebar{inset:0 0 0 auto;border-right:0;border-left:1px solid var(--line)}.side-brand{display:flex;gap:11px;align-items:center;padding:3px 9px 25px}.side-brand .logo-mark{height:37px;width:37px;border-radius:12px;font-size:16px}.side-brand strong{display:block;font-size:12px;letter-spacing:.14em}.side-brand small{display:block;color:var(--muted);font-size:9px;letter-spacing:.13em}.side-label{font-size:9px;text-transform:uppercase;letter-spacing:.16em;color:var(--faint);padding:0 12px;margin:12px 0 8px}.nav-list{display:grid;gap:4px}.side-link{border:1px solid transparent;background:transparent;color:var(--muted);min-height:43px;padding:0 12px;display:flex;align-items:center;gap:12px;border-radius:11px;cursor:pointer;text-align:left;font-size:12px;transition:.18s}.side-link:hover{background:var(--surface);color:var(--text)}.side-link.active{background:linear-gradient(100deg,rgba(60,135,235,.18),rgba(55,136,255,.05));border-color:rgba(95,159,244,.18);color:var(--text)}.nav-glyph{width:20px;height:20px;display:grid;place-items:center;font-size:15px;color:var(--blue)}.nav-count{margin-left:auto;font-size:9px;min-width:21px;padding:2px 6px;text-align:center;border-radius:20px;background:var(--blueglow);color:var(--blue)}html[dir="rtl"] .nav-count{margin-left:0;margin-right:auto}.sidebar-bottom{margin-top:auto;padding-top:18px;display:grid;gap:8px}.sidebar-foot{border-top:1px solid var(--line);padding:16px 9px 0;display:flex;align-items:center;gap:10px}.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--blueglow);color:var(--blue);font-weight:700}.user-min{min-width:0;flex:1}.user-min strong,.user-min small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.user-min strong{font-size:11px}.user-min small{font-size:9px;color:var(--muted)}
-.workspace{min-height:100vh;margin-left:252px;min-width:0}html[dir="rtl"] .workspace{margin-left:0;margin-right:252px}.topbar{height:71px;position:sticky;top:0;z-index:15;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,3vw,44px);border-bottom:1px solid var(--line);background:var(--header);backdrop-filter:blur(20px)}.top-left,.top-right{display:flex;align-items:center;gap:12px}.mobile-toggle{display:none}.crumb{font-size:11px;color:var(--muted)}.crumb strong{color:var(--text);font-weight:600}.top-right{gap:9px}.icon-btn{height:37px;width:37px;border:1px solid var(--line);border-radius:11px;background:var(--surface);display:grid;place-items:center;cursor:pointer;color:var(--muted);transition:.18s}.icon-btn:hover{color:var(--text);border-color:rgba(106,169,255,.4)}.language-btn{height:36px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:11px;font-weight:700;cursor:pointer}.top-user{display:flex;align-items:center;gap:9px;padding-left:8px}.top-user .avatar{width:32px;height:32px}.top-user small{display:block;color:var(--muted);font-size:9px}.top-user strong{font-size:10px}.content{padding:22px clamp(18px,3vw,44px) 30px;max-width:1600px;margin:0 auto;box-sizing:border-box}.page-head{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:15px}.page-head h1{font-size:23px;line-height:1.15;letter-spacing:-.035em;margin:4px 0 2px}.page-head p{margin:0;color:var(--muted);font-size:11px;line-height:1.55;max-width:70ch;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.btn{border:1px solid var(--line);border-radius:10px;padding:9px 13px;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;font-size:11px;font-weight:650;background:var(--surface);transition:transform .16s,border-color .16s,background .16s}.btn:hover{transform:translateY(-1px);border-color:rgba(106,169,255,.42)}.btn-primary{background:linear-gradient(130deg,#347fe9,#255fca);border-color:transparent;color:#fff;box-shadow:0 8px 23px rgba(38,111,220,.22)}.btn-danger{color:var(--red);background:rgba(255,90,110,.07);border-color:rgba(255,90,110,.19)}.btn-quiet{background:transparent}.btn-sm{padding:7px 10px;font-size:10px}.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}.grid{display:grid;gap:14px}.stats-grid{grid-template-columns:repeat(6,minmax(0,1fr));margin:0 0 18px}.panel,.stat-card,.chart-card,.quick-card{border:1px solid var(--line);border-radius:17px;background:linear-gradient(145deg,var(--surface),var(--panel-deep));box-shadow:0 14px 48px var(--panel-shadow);backdrop-filter:blur(14px)}.stat-card{padding:16px;min-height:102px;position:relative;overflow:hidden}.stat-card:after{content:"";position:absolute;width:75px;height:75px;border-radius:50%;background:var(--blueglow);filter:blur(20px);right:-23px;top:-26px}.stat-top{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:10px;position:relative;z-index:1}.stat-icon{width:27px;height:27px;border-radius:9px;background:var(--blueglow);color:var(--blue);display:grid;place-items:center;font-size:13px}.stat-card strong{display:block;font-size:25px;font-weight:650;letter-spacing:-.04em;margin-top:9px;position:relative;z-index:1}.stat-card small{font-size:9px;color:var(--faint)}.overview-grid{grid-template-columns:minmax(0,1.5fr) minmax(270px,.8fr);margin-bottom:16px}.panel{padding:18px;min-width:0}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:11px}.panel-head h2,.panel-head h3{font-size:12px;margin:0;font-weight:650}.panel-head p{margin:4px 0 0;font-size:9px;color:var(--muted)}.chart-legend{display:flex;gap:12px;color:var(--muted);font-size:9px}.legend-dot{display:inline-block;height:7px;width:7px;border-radius:50%;background:var(--blue);margin-right:5px}.chart-wrap{height:190px;width:100%;overflow:hidden}.chart-wrap svg{height:100%;width:100%;overflow:visible}.chart-grid-line{stroke:var(--line);stroke-width:1}.chart-label{fill:var(--faint);font-size:9px}.chart-area{fill:url(#chartGradient)}.chart-line{fill:none;stroke:var(--blue);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.chart-dot{fill:var(--bg2);stroke:var(--blue);stroke-width:2}.status-summary{display:grid;gap:12px}.status-row{display:grid;grid-template-columns:105px 1fr 26px;align-items:center;gap:9px;font-size:9px;color:var(--muted)}.status-track{height:6px;background:var(--surface3);border-radius:10px;overflow:hidden}.status-fill{height:100%;background:linear-gradient(90deg,#2c67bd,#6aa9ff);border-radius:10px}.status-value{text-align:right;color:var(--text);font-variant-numeric:tabular-nums}.lower-grid{grid-template-columns:minmax(0,1.55fr) minmax(270px,.8fr)}.activity-list{display:grid}.activity-item{display:grid;grid-template-columns:27px 1fr auto;align-items:start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.activity-item:first-child{border-top:0;padding-top:1px}.activity-dot{height:25px;width:25px;display:grid;place-items:center;border-radius:8px;background:var(--blueglow);color:var(--blue);font-size:11px}.activity-item strong{display:block;font-size:10px;font-weight:600}.activity-item p{margin:3px 0 0;color:var(--muted);font-size:9px;line-height:1.6}.activity-item time{font-size:8px;color:var(--faint);white-space:nowrap}.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.quick-card{padding:12px;border-radius:12px;cursor:pointer;text-align:left;min-height:81px}.quick-card:hover{border-color:rgba(106,169,255,.42)}.quick-card span{font-size:15px;color:var(--blue)}.quick-card strong{display:block;font-size:10px;margin-top:6px}.quick-card small{font-size:8px;color:var(--muted)}
+.workspace{flex:1 1 auto;min-width:0;min-height:0;height:100%;display:flex;flex-direction:column;margin-left:252px}html[dir="rtl"] .workspace{margin-left:0;margin-right:252px}.topbar{height:71px;flex:0 0 auto;position:sticky;top:0;z-index:15;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,3vw,44px);border-bottom:1px solid var(--line);background:var(--header);backdrop-filter:blur(20px)}.top-left,.top-right{display:flex;align-items:center;gap:12px}.mobile-toggle{display:none}.crumb{font-size:11px;color:var(--muted)}.crumb strong{color:var(--text);font-weight:600}.top-right{gap:9px}.icon-btn{height:37px;width:37px;border:1px solid var(--line);border-radius:11px;background:var(--surface);display:grid;place-items:center;cursor:pointer;color:var(--muted);transition:.18s}.icon-btn:hover{color:var(--text);border-color:rgba(106,169,255,.4)}.language-btn{height:36px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:11px;font-weight:700;cursor:pointer}.top-user{display:flex;align-items:center;gap:9px;padding-left:8px}.top-user .avatar{width:32px;height:32px}.top-user small{display:block;color:var(--muted);font-size:9px}.top-user strong{font-size:10px}.content{padding:22px clamp(18px,3vw,44px) 30px;max-width:1600px;margin:0 auto;box-sizing:border-box;flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}.page-head{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:15px}.page-head h1{font-size:23px;line-height:1.15;letter-spacing:-.035em;margin:4px 0 2px}.page-head p{margin:0;color:var(--muted);font-size:11px;line-height:1.55;max-width:70ch;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.btn{border:1px solid var(--line);border-radius:10px;padding:9px 13px;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;font-size:11px;font-weight:650;background:var(--surface);transition:transform .16s,border-color .16s,background .16s}.btn:hover{transform:translateY(-1px);border-color:rgba(106,169,255,.42)}.btn-primary{background:linear-gradient(130deg,#347fe9,#255fca);border-color:transparent;color:#fff;box-shadow:0 8px 23px rgba(38,111,220,.22)}.btn-danger{color:var(--red);background:rgba(255,90,110,.07);border-color:rgba(255,90,110,.19)}.btn-quiet{background:transparent}.btn-sm{padding:7px 10px;font-size:10px}.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}.grid{display:grid;gap:14px}.stats-grid{grid-template-columns:repeat(6,minmax(0,1fr));margin:0 0 18px}.panel,.stat-card,.chart-card,.quick-card{border:1px solid var(--line);border-radius:17px;background:linear-gradient(145deg,var(--surface),var(--panel-deep));box-shadow:0 14px 48px var(--panel-shadow);backdrop-filter:blur(14px)}.stat-card{padding:16px;min-height:102px;position:relative;overflow:hidden}.stat-card:after{content:"";position:absolute;width:75px;height:75px;border-radius:50%;background:var(--blueglow);filter:blur(20px);right:-23px;top:-26px}.stat-top{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:10px;position:relative;z-index:1}.stat-icon{width:27px;height:27px;border-radius:9px;background:var(--blueglow);color:var(--blue);display:grid;place-items:center;font-size:13px}.stat-card strong{display:block;font-size:25px;font-weight:650;letter-spacing:-.04em;margin-top:9px;position:relative;z-index:1}.stat-card small{font-size:9px;color:var(--faint)}.overview-grid{grid-template-columns:minmax(0,1.5fr) minmax(270px,.8fr);margin-bottom:16px}.panel{padding:18px;min-width:0}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:11px}.panel-head h2,.panel-head h3{font-size:12px;margin:0;font-weight:650}.panel-head p{margin:4px 0 0;font-size:9px;color:var(--muted)}.chart-legend{display:flex;gap:12px;color:var(--muted);font-size:9px}.legend-dot{display:inline-block;height:7px;width:7px;border-radius:50%;background:var(--blue);margin-right:5px}.chart-wrap{height:190px;width:100%;overflow:hidden}.chart-wrap svg{height:100%;width:100%;overflow:visible}.chart-grid-line{stroke:var(--line);stroke-width:1}.chart-label{fill:var(--faint);font-size:9px}.chart-area{fill:url(#chartGradient)}.chart-line{fill:none;stroke:var(--blue);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.chart-dot{fill:var(--bg2);stroke:var(--blue);stroke-width:2}.status-summary{display:grid;gap:12px}.status-row{display:grid;grid-template-columns:105px 1fr 26px;align-items:center;gap:9px;font-size:9px;color:var(--muted)}.status-track{height:6px;background:var(--surface3);border-radius:10px;overflow:hidden}.status-fill{height:100%;background:linear-gradient(90deg,#2c67bd,#6aa9ff);border-radius:10px}.status-value{text-align:right;color:var(--text);font-variant-numeric:tabular-nums}.lower-grid{grid-template-columns:minmax(0,1.55fr) minmax(270px,.8fr)}.activity-list{display:grid}.activity-item{display:grid;grid-template-columns:27px 1fr auto;align-items:start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.activity-item:first-child{border-top:0;padding-top:1px}.activity-dot{height:25px;width:25px;display:grid;place-items:center;border-radius:8px;background:var(--blueglow);color:var(--blue);font-size:11px}.activity-item strong{display:block;font-size:10px;font-weight:600}.activity-item p{margin:3px 0 0;color:var(--muted);font-size:9px;line-height:1.6}.activity-item time{font-size:8px;color:var(--faint);white-space:nowrap}.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.quick-card{padding:12px;border-radius:12px;cursor:pointer;text-align:left;min-height:81px}.quick-card:hover{border-color:rgba(106,169,255,.42)}.quick-card span{font-size:15px;color:var(--blue)}.quick-card strong{display:block;font-size:10px;margin-top:6px}.quick-card small{font-size:8px;color:var(--muted)}
 .toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:11px;flex-wrap:wrap}.toolbar-left,.toolbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.search{position:relative}.search input{width:min(270px,68vw);padding:9px 12px 9px 33px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);font-size:10px;outline:none}.search:before{content:"⌕";position:absolute;left:12px;top:5px;color:var(--faint);font-size:17px}.filter-select,.field input,.field select,.field textarea,.inline-select{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--bg2);color:var(--text);font-size:10px;outline:none;min-height:37px}.filter-select{min-width:140px}.table-wrap{width:100%;overflow:auto;border:1px solid var(--line);border-radius:13px}.data-table{width:100%;min-width:770px;border-collapse:collapse;text-align:left;white-space:nowrap}.data-table th{font-size:8px;text-transform:uppercase;letter-spacing:.1em;color:var(--faint);padding:9px 13px;background:rgba(120,155,202,.035);font-weight:650;border-bottom:1px solid var(--line)}.data-table td{padding:8px 13px;border-bottom:1px solid var(--line);font-size:10px;color:var(--muted);vertical-align:middle}.data-table tr:last-child td{border-bottom:0}.data-table tbody tr:hover{background:rgba(100,158,237,.035)}.cell-main{color:var(--text);font-weight:600}.cell-sub{display:block;color:var(--faint);font-size:8px;margin-top:3px;max-width:260px;overflow:hidden;text-overflow:ellipsis}.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid var(--line);border-radius:99px;background:var(--surface3);font-size:8px;color:var(--muted);white-space:nowrap}.pill:before{content:"";height:5px;width:5px;border-radius:50%;background:currentColor}.pill.blue{color:var(--blue);background:var(--blueglow)}.pill.green{color:var(--green);background:rgba(57,196,150,.08)}.pill.amber{color:var(--amber);background:rgba(230,178,71,.08)}.pill.red{color:var(--red);background:rgba(255,90,110,.08)}.row-actions{display:flex;gap:6px;align-items:center}.empty{padding:40px 18px;text-align:center;color:var(--muted);font-size:11px}.empty-icon{font-size:23px;color:var(--faint);margin-bottom:8px}.table-footer{display:flex;align-items:center;justify-content:space-between;padding:11px 3px 0;font-size:9px;color:var(--faint)}
 .modal-backdrop{position:fixed;inset:0;z-index:80;background:rgba(2,6,13,.69);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(9px)}.modal{width:min(100%,680px);max-height:min(90vh,850px);overflow:auto;border:1px solid var(--line);border-radius:20px;background:var(--bg2);box-shadow:var(--shadow);padding:22px;animation:modal-in .17s ease-out}@keyframes modal-in{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}.modal-wide{width:min(100%,850px)}.modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:17px}.modal-head h2{margin:3px 0 0;font-size:18px}.modal-head p{font-size:10px;color:var(--muted);margin:5px 0 0}.icon-close{width:32px;height:32px;border:1px solid var(--line);border-radius:9px;background:var(--surface);cursor:pointer}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:17px;padding-top:14px;border-top:1px solid var(--line)}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:grid;gap:5px}.field.full{grid-column:1/-1}.field label{font-size:9px;color:var(--muted);font-weight:600}.field input,.field select,.field textarea{width:100%;font-size:11px}.field textarea{min-height:92px;resize:vertical;line-height:1.6}.field-hint{font-size:8px;color:var(--faint)}.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.detail-item{border:1px solid var(--line);border-radius:11px;background:var(--surface);padding:11px}.detail-item small{display:block;font-size:8px;color:var(--faint);margin-bottom:4px}.detail-item strong{font-size:10px;font-weight:550;overflow-wrap:anywhere}.detail-item.full{grid-column:1/-1}.detail-item p{white-space:pre-wrap;font-size:10px;line-height:1.7;margin:0;color:var(--muted)}.timeline{display:grid;gap:0;padding:4px 0}.timeline-item{position:relative;border-left:1px solid var(--line);padding:0 0 15px 18px;margin-left:6px}.timeline-item:before{content:"";position:absolute;left:-5px;top:4px;width:8px;height:8px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 4px var(--blueglow)}.timeline-item strong{font-size:10px}.timeline-item p{margin:3px 0;font-size:9px;color:var(--muted);white-space:pre-wrap}.timeline-item small{font-size:8px;color:var(--faint)}.thread{display:grid;gap:9px;max-height:340px;overflow:auto;padding:2px 2px 12px}.message{max-width:85%;padding:10px 12px;border-radius:12px;background:var(--surface3);font-size:10px;line-height:1.7;color:var(--muted);white-space:pre-wrap}.message.admin{margin-left:auto;background:var(--blueglow);color:var(--text)}.message small{display:block;font-size:8px;color:var(--faint);margin-top:5px}.notice{padding:8px 12px;border:1px solid rgba(230,178,71,.2);background:rgba(230,178,71,.06);color:var(--amber);border-radius:9px;font-size:9px;line-height:1.55;margin:9px 0}.error-note{padding:9px 11px;background:rgba(255,90,110,.09);border:1px solid rgba(255,90,110,.19);color:var(--red);border-radius:9px;font-size:10px;margin:11px 0}.toast-stack{position:fixed;z-index:120;right:22px;bottom:20px;display:grid;gap:8px}.toast{min-width:200px;max-width:min(390px,calc(100vw - 40px));padding:11px 14px;border:1px solid var(--line);border-radius:11px;background:var(--bg2);box-shadow:var(--shadow);font-size:10px;animation:modal-in .17s}.toast.error{border-color:rgba(255,90,110,.3);color:var(--red)}.skeleton{height:12px;border-radius:8px;background:linear-gradient(90deg,var(--surface3),var(--surface),var(--surface3));background-size:180% 100%;animation:shimmer 1.4s infinite}@keyframes shimmer{to{background-position:-180% 0}}
 html[lang="fa"] body,html[lang="fa"] body *{font-family:Vazirmatn,Tahoma,"Segoe UI",Arial,sans-serif!important}html[lang="fa"] .data-table{text-align:right}html[lang="fa"] .search input{text-align:right;padding-left:12px;padding-right:33px}html[lang="fa"] .search:before{left:auto;right:12px}html[lang="fa"] .data-table th,html[lang="fa"] .data-table td{text-align:right}html[lang="fa"] .cell-sub{direction:auto}html[lang="fa"] .modal-actions{justify-content:flex-start}html[lang="fa"] .message.admin{margin-left:0;margin-right:auto}html[lang="fa"] .timeline-item{border-left:0;border-right:1px solid var(--line);padding:0 18px 15px 0;margin-left:0;margin-right:6px}html[lang="fa"] .timeline-item:before{left:auto;right:-5px}html[lang="fa"] .toast-stack{right:auto;left:22px}html[lang="fa"] .top-left,html[lang="fa"] .top-right{direction:rtl}html[lang="fa"] .detail-item strong{direction:rtl}
@@ -26,7 +32,7 @@ html[lang="fa"] body,html[lang="fa"] body *{font-family:Vazirmatn,Tahoma,"Segoe 
    Above it the sidebar is always on screen, so the hamburger is hidden outright
    rather than merely unused — a control that opens a panel that is already open
    is noise. */
-@media(max-width:760px){.sidebar{transform:translateX(-105%);transition:transform .24s ease;width:260px;box-shadow:var(--shadow);max-width:82vw}.sidebar.open{transform:translateX(0)}html[dir="rtl"] .sidebar{transform:translateX(105%)}html[dir="rtl"] .sidebar.open{transform:translateX(0)}.workspace,html[dir="rtl"] .workspace{margin:0}.mobile-toggle{display:grid}.topbar{height:62px;padding:0 14px}.top-user .user-min-top{display:none}.content{padding:21px 15px 42px}.page-head{align-items:flex-start;flex-direction:column}.page-head h1{font-size:22px}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stat-card{padding:13px;min-height:91px}.stat-card strong{font-size:22px}.panel{padding:14px}.status-row{grid-template-columns:95px 1fr 24px}.toolbar{align-items:stretch}.toolbar-left,.toolbar-right{width:100%}.search{flex:1}.search input{width:100%}
+@media(max-width:760px){.sidebar{position:fixed;top:0;bottom:0;height:100dvh;transform:translateX(-105%);transition:transform .24s ease;width:260px;box-shadow:var(--shadow);max-width:82vw}.sidebar.open{transform:translateX(0)}html[dir="rtl"] .sidebar{transform:translateX(105%)}html[dir="rtl"] .sidebar.open{transform:translateX(0)}.workspace,html[dir="rtl"] .workspace{margin:0}.mobile-toggle{display:grid}.topbar{height:62px;padding:0 14px}.top-user .user-min-top{display:none}.content{padding:21px 15px 42px}.page-head{align-items:flex-start;flex-direction:column}.page-head h1{font-size:22px}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stat-card{padding:13px;min-height:91px}.stat-card strong{font-size:22px}.panel{padding:14px}.status-row{grid-template-columns:95px 1fr 24px}.toolbar{align-items:stretch}.toolbar-left,.toolbar-right{width:100%}.search{flex:1}.search input{width:100%}
  /* A select squeezed into a third of a phone shows "All categor". The search
     owns a full row and the selects divide the next one, with a floor wide
     enough for their longest option. */
@@ -230,14 +236,39 @@ html[dir="rtl"] .switch input:checked+.switch-track:after{transform:translateX(-
 .editor-form{display:flex;flex-direction:column;gap:15px;padding-top:20px;max-width:900px}
 .editor-fields{display:grid;grid-template-columns:1.6fr 1fr;gap:13px}
 @media(max-width:820px){.editor-fields{grid-template-columns:1fr}.editor-bar{flex-wrap:wrap}}
+/* The table dialog's cell grid.
+   --cols comes from app.js as the operator changes the column count, so the
+   inputs rearrange as a table rather than as a list of unlabelled boxes. It
+   scrolls inside itself: a 20-row request is a tall dialog, and the page
+   behind it must not grow to fit. */
+.editor-grid{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));
+  gap:6px;margin:12px 0;max-height:min(38dvh,300px);overflow-y:auto;padding:2px}
+.editor-cell{display:flex;flex-direction:column;gap:3px;min-width:0}
+.editor-cell span{font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.editor-cell input{min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:7px;
+  background:var(--surface);color:var(--text);font-size:12px}
+.editor-cell.is-head input{border-color:rgba(82,150,255,.42);background:var(--blueglow)}
+.editor-cell input:focus{outline:2px solid var(--blue);outline-offset:1px}
 
 /* The writing surface itself */
 .rte{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
-.rte-toolbar{display:flex;flex-wrap:wrap;gap:2px;padding:8px;border-bottom:1px solid var(--line);
-  background:var(--surface2)}
+.rte-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:8px;
+  border-bottom:1px solid var(--line);background:var(--surface2)}
+/* The toolbar is grouped the way a word processor groups it: block styles,
+   character styles, lists, inserts. Groups are separated by a hairline rather
+   than by a wider gap, because in this console a gap between two controls
+   means "these are different things" and these are not. */
+.rte-group{display:flex;align-items:center;gap:2px}
+.rte-group + .rte-group{margin-inline-start:8px;padding-inline-start:8px;
+  border-inline-start:1px solid var(--line)}
 .rte-btn{min-width:34px;height:32px;padding:0 8px;border:0;border-radius:8px;background:transparent;
   color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;display:grid;place-items:center}
 .rte-btn:hover{background:var(--blueglow);color:var(--text)}
+/* The toolbar's glyphs had the same missing size as the Administrators shield:
+   `.rte-icon` had no rule anywhere, so ten 300px-wide SVGs sat in a 32px-tall
+   button grid. Pinned here as well as by the new `.icon` default above, because
+   the toolbar is dense enough that a regression would be obvious and ugly. */
+.rte-btn .rte-icon{width:16px;height:16px;flex:none}
 .rte-btn[data-rte="bold"]{font-weight:800}
 .rte-btn[data-rte="italic"]{font-style:italic}
 .rte-surface{min-height:340px;padding:22px 24px;outline:none;font-size:14px;line-height:1.95;
@@ -305,6 +336,28 @@ html[lang="fa"] .article-row h3{line-height:1.65}
   margin-bottom: 10px; padding-bottom: 10px;
   border-bottom: 1px solid var(--panel-line, rgba(120,150,200,.20));
 }
+/* Round 62: a row is a header you open, not a wall of fields.
+   The toggle is a button so it is keyboard-reachable and announces its own
+   state; the caret is the only thing that changes when it is clicked. The
+   header's bottom border moves to the open state - a collapsed row is one line
+   of text and should not carry a divider under it. */
+.row-toggle {
+  display: flex; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0;
+  padding: 0; border: 0; background: none; cursor: pointer; text-align: start;
+  color: inherit; border-radius: 8px;
+}
+.row-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.row-toggle-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.row-toggle-text strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-toggle-text .muted { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-caret { flex: none; margin-inline-start: 4px; display: grid; place-items: center; color: var(--faint); transition: transform .18s ease; }
+.row-caret .icon { width: 15px; height: 15px; }
+.brand-edit.is-open .row-caret { transform: rotate(180deg); }
+.brand-edit:not(.is-open) .brand-edit-head { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.brand-edit.is-open .row-toggle-text strong { white-space: normal; }
+/* A collapsed row still has to carry its own save semantics: the form is one
+   form, so the values are submitted whether the row is drawn open or not. */
+.row-body[hidden] { display: none; }
 .brand-edit-head > div:nth-child(2) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .brand-edit-head strong { font-size: 14px; }
 .brand-edit-head .muted { font-size: 12px; color: var(--muted, rgba(255,255,255,.74)); }
@@ -578,6 +631,18 @@ html[lang="fa"] .article-row h3{line-height:1.65}
   font-size: 10px;
 }
 .btn .icon { width: 15px; height: 15px; flex: none; }
+/* Round 62: an icon with no size of its own was a hole in the stylesheet.
+
+   AXIA_ICON returns an <svg> with a viewBox and no width/height, which is
+   correct: the size belongs to the layout, not to the glyph. But only some of
+   the places an icon lands - buttons, icon buttons, nav links, the activity
+   glyph - set one. Everywhere else the browser fell back to the SVG default,
+   and a viewBox-only SVG with no CSS size is 300x150: the shield in the
+   Administrators notice rendered as a 300px picture next to one line of text.
+   67 ICON() calls in admin.js pass no class at all, so one default here fixes
+   all of them at once. Rules with a more specific selector still win, which is
+   what keeps a 15px button glyph and a 30px empty-state glyph at their sizes. */
+.icon { width: 16px; height: 16px; flex: none; }
 .icon-btn { width: var(--btn-h); height: var(--btn-h); min-width: var(--btn-h); padding: 0; }
 .icon-btn .icon { width: 17px; height: 17px; }
 
@@ -740,3 +805,106 @@ html[lang="fa"] .article-row h3{line-height:1.65}
   border-color: color-mix(in srgb, var(--amber) 38%, transparent); }
 .tr-missing { background: transparent; color: var(--muted); }
 .tr-row .btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+/* ------------------------------------------------------- occasion picker
+   A palette is easier to choose by seeing it than by reading its name, so each
+   chip previews the two colours the theme is built from. The grid is dense on
+   purpose: sixteen options in a list is the scroll problem again. */
+.occasion-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 7px;
+  margin-top: 4px;
+}
+.occasion-chip {
+  display: flex; align-items: center; gap: 9px;
+  padding: 8px 11px; min-height: 40px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); color: var(--muted);
+  font-size: 11px; font-weight: 600; text-align: start; cursor: pointer;
+  transition: border-color .16s, background .16s, color .16s;
+}
+.occasion-chip:hover { border-color: rgba(106,169,255,.42); color: var(--text); }
+.occasion-chip.active {
+  border-color: var(--blue); color: var(--text);
+  background: var(--blueglow);
+}
+.occasion-swatch {
+  flex: none; width: 22px; height: 22px; border-radius: 7px;
+  /* Two stops of the palette, which is what the theme reads as from a
+     distance: its accent and the one decorative colour it pairs with. */
+  background: linear-gradient(135deg, var(--a) 0 55%, var(--b) 55% 100%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.14);
+}
+.occasion-chip:has(.occasion-swatch:only-of-type) .occasion-swatch { border-radius: 50%; }
+.occasion-check {
+  margin-inline-start: auto; display: grid; place-items: center; color: var(--blue);
+}
+.occasion-check .icon { width: 14px; height: 14px; }
+
+/* ----------------------------------------------------------- database panel
+   A summary strip, then two columns that scroll inside themselves. Same rule
+   as everywhere else in round 62: the page does not grow, the crowded region
+   does. */
+.db-summary {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px; margin-bottom: 14px;
+}
+.db-stat {
+  border: 1px solid var(--line); border-radius: 13px; padding: 12px 14px;
+  background: linear-gradient(145deg, var(--surface), var(--panel-deep));
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+}
+.db-stat small { font-size: 9px; text-transform: uppercase; letter-spacing: .11em; color: var(--faint); }
+.db-stat strong { font-size: 15px; font-weight: 650; }
+.db-stat span { font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.db-stat code { font-size: 9px; color: var(--faint); word-break: break-all; }
+.db-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px; align-items: start;
+}
+/* The two columns of the panel each scroll, so a database with forty tables
+   and another with four look the same height. dvh, not vh, for the phone. */
+.scroll-region {
+  max-height: min(52vh, 460px); max-height: min(52dvh, 460px);
+  overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; border-radius: 10px;
+}
+.engine-list { display: grid; gap: 9px; }
+.engine-card {
+  border: 1px solid var(--line); border-radius: 12px; padding: 12px 13px;
+  background: var(--surface);
+}
+.engine-card.is-current { border-color: var(--blue); background: var(--blueglow); }
+.engine-card.is-missing { opacity: .78; }
+.engine-head { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
+.engine-head strong { font-size: 12px; }
+.engine-card p { margin: 7px 0 0; font-size: 10px; line-height: 1.6; color: var(--muted); }
+.engine-install {
+  display: inline-block; margin-top: 8px; padding: 4px 8px; border-radius: 7px;
+  background: var(--surface2); border: 1px solid var(--line);
+  font-size: 10px; color: var(--text); user-select: all;
+}
+.engine-steps { margin: 9px 0 0; padding-inline-start: 18px; font-size: 10px; line-height: 1.7; color: var(--muted); }
+.engine-steps li { overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .db-summary { grid-template-columns: 1fr; }
+  .db-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ------------------------------------------------------- maintenance panel
+   Round 62, part 9. The switches that take the site out of service read as one
+   group with one state, not as three unrelated toggles, so they live in a box
+   that says whether the site is open at the top of it. The whole box turns
+   amber when maintenance is on, which is the one piece of colour in the console
+   that means "this is not the normal state". */
+.maint-panel{border:1px solid var(--line);border-radius:14px;background:var(--surface);
+  padding:18px 20px;margin-bottom:22px}
+.maint-panel.is-on{border-color:rgba(244,200,121,.42);background:rgba(244,200,121,.06)}
+.maint-head{display:flex;justify-content:space-between;align-items:flex-start;
+  gap:16px;margin-bottom:16px;flex-wrap:wrap}
+.maint-head strong{display:block;font-size:13.5px;margin-bottom:4px}
+.maint-head p{margin:0;font-size:11.5px;line-height:1.65;color:var(--muted);max-width:52ch}
+.maint-head .pill{flex:none}
+.maint-switches{display:grid;gap:2px;margin:14px 0}
+.maint-panel .field{margin-bottom:14px}

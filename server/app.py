@@ -41,6 +41,7 @@ import agent
 import xiona_engine
 import uploads
 import site_settings
+import db_console
 from db import connect, init, ROOT, DB_PATH
 from security import (
     ConcurrencyGuard,
@@ -470,6 +471,10 @@ _ADMIN_ROUTES = (
     # every area, so a role with no area at all still needs the overview to
     # land on something. It is read-only and carries no customer records.
     ('/api/admin/overview', 'activity'),
+    # Round 62: the Database panel names the engine, the file path and every
+    # table's row count. Nothing customer-specific, but it describes the
+    # server's own configuration, so it is owner-only like the audit trail.
+    ('/api/admin/database', 'database'),
 )
 
 
@@ -1602,6 +1607,15 @@ class Handler(SimpleHTTPRequestHandler):
 
             if p == '/api/admin/settings':
                 self._send_json({'settings': database.get_settings(db)}); return
+
+            if p == '/api/admin/database':
+                # Round 62. Read-only on purpose: see server/db_console.py for
+                # why switching a live engine is a restart, not a form post.
+                status = db_console.status(database)
+                target = clean((q.get('to') or [''])[0], 20)
+                if target:
+                    status['switch'] = db_console.switch_instructions(target, database.DB_ENGINE)
+                self._send_json(status); return
 
             if p == '/api/admin/customers':
                 term = clean((q.get('q') or [''])[0], 120)

@@ -59,6 +59,7 @@ PERMISSIONS = (
     'content',      # website settings, hero copy, articles
     'activity',     # the audit log
     'admins',       # managing other administrators - owner only
+    'database',     # the engine, its size, its tables - owner only
 )
 
 GRANTS = {

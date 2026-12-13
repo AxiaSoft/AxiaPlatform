@@ -401,6 +401,37 @@ const fa={
 };
 
 Object.assign(fa,{
+/* Round 62, part 9: the maintenance controls. These are the words an operator
+   reads while their own site is closed, which is the worst moment to hand them
+   a screen in a language they did not choose. */
+'Maintenance mode':'حالت تعمیرات',
+'Every page shows the message instead of its content. This console stays open.':'همهٔ صفحه‌ها به‌جای محتوا پیام زیر را نشان می‌دهند. این کنسول باز می‌ماند.',
+'The site is closed':'سایت بسته است','The site is open':'سایت باز است',
+'The message visitors read':'پیامی که بازدیدکننده می‌خواند',
+'We are making a few changes. The site will be back shortly.':'چند تغییر در حال انجام است. سایت به‌زودی برمی‌گردد.',
+'Write it for the person who arrived, not for the team doing the work.':'آن را برای کسی بنویسید که آمده، نه برای تیمی که کار می‌کند.',
+'Save these controls':'ذخیرهٔ این تنظیم‌ها',
+'See what a visitor sees':'ببینید بازدیدکننده چه می‌بیند',
+'The announcement bar':'نوار اعلان',
+'A line across the top of every page, which a visitor can dismiss.':'خطی در بالای همهٔ صفحه‌ها که بازدیدکننده می‌تواند ببندد.',
+'What it says':'چه می‌گوید','Where it points':'به کجا اشاره می‌کند','Tone':'لحن',
+'Show it again to everybody':'دوباره به همه نشان بده',
+'Raise this number to show a new message to visitors who dismissed the old one.':'این عدد را بالا ببرید تا پیام تازه به کسانی که پیام قبلی را بستند نشان داده شود.',
+/* Round 62, the article editor. The insert dialogs replaced three
+   window.prompt() sequences, and a prompt is the one place the console cannot
+   translate - so these strings are the difference between a Persian operator
+   writing a table in Persian and writing it in the browser's language. */
+'Formatting':'قالب‌بندی','Paragraph':'پاراگراف','Strikethrough':'خط‌خورده',
+'Inline code':'کد درون‌خطی','Code block':'بلوک کد','Task list':'فهرست کارها',
+'Undo':'واگرد','Redo':'دوباره',
+'Add a link':'افزودن پیوند','Add an image':'افزودن تصویر','Add a table':'افزودن جدول',
+'Address':'نشانی','Text':'متن','Leave empty to show the address':'خالی بگذارید تا نشانی نمایش داده شود',
+'A full address, or a path on this site such as #/contact.':'یک نشانی کامل، یا مسیری در همین سایت مانند ‎#/contact.',
+'Description':'توضیح','What the picture shows':'آنچه در تصویر دیده می‌شود',
+'The description is the caption, and it is what a screen reader reads out.':'این توضیح، زیرنویس تصویر است و صفحه‌خوان آن را می‌خواند.',
+'Columns':'ستون‌ها','Rows':'سطرها','Cell':'خانه','Heading':'سرستون',
+'The first row is the heading.':'سطر اول، سرستون است.',
+'Insert':'درج','That address is empty.':'آن نشانی خالی است.',
   // The FAQ editor, added with the console tab. Sits here rather than in the
   // main table because that table is scanned by a test for missing keys: a
   // string in a T() call that is absent from both tables stays English, and
@@ -408,6 +439,46 @@ Object.assign(fa,{
   "Add question": "افزودن پرسش",
   "New question": "پرسش تازه",
   "Frequently asked questions": "پرسش‌های پرتکرار",
+  // Round 62: the Appearance tab, where the site's default theme and its
+  // occasion palette live. The occasion NAMES (Nowruz, Yalda, ...) are in the
+  // console's own table, not here, because they are proper nouns the site
+  // already prints in both languages.
+  "Appearance": "ظاهر سایت",
+  "The default theme, and an occasion palette for the whole site.": "پوستهٔ پیش‌فرض و پالت مناسبت برای کل سایت.",
+  "How far the occasion reaches": "چقدر مناسبت در سایت دیده شود",
+  "Accents only re-tints buttons and glows, not the page background.": "فقط رنگ دکمه‌ها و هاله‌ها را عوض می‌کند، نه پس‌زمینهٔ صفحه.",
+  "The site adopts this when you save. Turning it back to none restores the normal colours.": "سایت هنگام ذخیره این را می‌گیرد. برگرداندنش به «بدون مناسبت» رنگ‌های عادی را برمی‌گرداند.",
+  "Occasion": "مناسبت",
+  "Strength": "شدت",
+  "Occasions move every year, so nothing here is scheduled.": "مناسبت‌ها هر سال جابه‌جا می‌شوند، پس چیزی از پیش زمان‌بندی نشده است.",
+  "Turn one on while it runs, and back to none when it ends.": "موقع برگزاری روشنش کنید و پس از پایان به «بدون مناسبت» برگردانید.",
+  "Save appearance": "ذخیرهٔ ظاهر",
+  "Preview the site": "پیش‌نمایش سایت",
+  // Round 62: the Database panel.
+  "Engine": "موتور",
+  "Healthy": "سالم",
+  "Needs attention": "نیاز به بررسی",
+  "In use": "در حال استفاده",
+  "Available": "در دسترس",
+  "Not installed": "نصب نشده",
+  "Remote server": "سرور راه دور",
+  "Where": "محل",
+  "Tables": "جدول‌ها",
+  "Supported engines": "موتورهای پشتیبانی‌شده",
+  "Re-check": "بررسی دوباره",
+  "Re-read the database.": "پایگاه داده دوباره خوانده شد.",
+  "Rows in each table of the live database.": "تعداد سطرهای هر جدول در پایگاه دادهٔ فعال.",
+  "What this build can talk to.": "موتورهایی که این نسخه می‌تواند به آن‌ها وصل شود.",
+  "Where this installation keeps its data.": "محل نگهداری داده‌های این نصب.",
+  "The engine this installation runs on, what is in it, and how to move it elsewhere.": "موتوری که این نصب روی آن اجرا می‌شود، محتوای آن و راه انتقالش به جای دیگر.",
+  "Switching engines is a restart, not a setting.": "تغییر موتور یک راه‌اندازی دوباره است، نه یک تنظیم.",
+  "It needs a new schema and a copy of the data.": "به طرح‌وارهٔ تازه و یک کپی از داده‌ها نیاز دارد.",
+  "The panel never rewrites the live connection on its own.": "این پنل هرگز اتصال فعال را خودبه‌خود بازنویسی نمی‌کند.",
+  "These tables are missing and the server needs them:": "این جدول‌ها وجود ندارند و سرور به آن‌ها نیاز دارد:",
+  "run python3 -m server.db to create them.": "برای ساختشان python3 -m server.db را اجرا کنید.",
+  "rows in": "سطر در",
+  "tables": "جدول",
+  "unreadable": "ناخوانا",
   "Save questions": "ذخیرهٔ پرسش‌ها",
   "Questions saved. The AURION pages now show these.": "پرسش‌ها ذخیره شد. صفحه‌های اوریون اکنون همین‌ها را نشان می‌دهند.",
   "Question (English)": "پرسش (انگلیسی)",

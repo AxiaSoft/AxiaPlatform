@@ -134,11 +134,22 @@ class AurionBelongsToTheCatalog(unittest.TestCase):
     def test_the_static_header_does_not_hold_it(self):
         self.assertNotIn('href="#/aurion"', HTML)
 
-    def test_the_drawer_still_holds_it(self):
-        """The one place it is reachable from the navigation."""
+    def test_the_drawer_is_the_header_list(self):
+        """R62 replaced "AURION is reachable from the navigation" with "the
+        phone menu and the tab strip are the same list".
+
+        AURION is not in the navigation at all now - it is a catalog card, one
+        tap in from `products`, which is the first entry in that list. So the
+        assertion that belongs here is the parity itself, not the product.
+        """
         start = APP.index('const NAV_ORDER_MENU=')
-        menu = re.findall(r"'(\w+)'", APP[start:APP.index(';', start)])
-        self.assertIn('aurion', menu)
+        menu = APP[start:APP.index(';', start)]
+        self.assertEqual(menu, 'const NAV_ORDER_MENU=NAV_ORDER',
+                         'the drawer must be the header list, not a second one')
+        # And a phone can still reach the product, which is the reason the old
+        # entry existed: the catalog is the first tab and AURION is a card in it.
+        self.assertIn("'/aurion'", APP)
+        self.assertIn('show_aurion', APP)
 
     def test_the_product_itself_is_still_a_route(self):
         self.assertIn("if(path==='/aurion')", APP)
@@ -397,7 +408,17 @@ class TheStripNeverEnds(unittest.TestCase):
     def test_it_does_not_stall_on_hover(self):
         # A ticker that pauses under the pointer stops exactly when a visitor
         # moves the mouse across the page - it reads as a broken belt.
-        self.assertNotIn('animation-play-state:paused', CSS)
+        #
+        # Round 62 added a second belt to the page (the brand row), and that
+        # one stops for the keyboard, because a focused tile sliding off the
+        # edge is a control that cannot be used. The rule this test is about
+        # is the trust strip's, so it reads that strip's rules - asserting
+        # "nowhere in the file" would forbid the brand belt's focus behaviour
+        # on a technicality instead of protecting the ticker.
+        for selector in ('.trust-strip', '.trust-track'):
+            for block in re.findall(re.escape(selector) + r'[^{}]*\{([^}]*)\}', CSS):
+                self.assertNotIn('animation-play-state:paused', block,
+                                 f'{selector} stalls under the pointer')
 
     def test_it_is_hidden_from_screen_readers_only_once(self):
         # Four copies of the same sentence, read out four times, is noise.

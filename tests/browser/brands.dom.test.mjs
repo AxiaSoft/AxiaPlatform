@@ -30,7 +30,21 @@ const products = (() => {
     created_at: row.created_at || '2026-01-01 00:00:00',
   }));
 })();
-if (products.length !== 4) throw new Error('expected the four website builds, found ' + products.length);
+/* The demo catalog is twelve rows now, not four: the four brand builds (which
+   carry a cover) and eight concept products (which do not). The guard below used
+   to pin the number at four, which stopped matching when the catalog was filled
+   in - the suite then failed before it asserted anything. What the tests below
+   actually depend on is the split, so that is what is checked. */
+const brandBuilds = products.filter((p) => String(p.cover || '').startsWith('brand/'));
+const coverless = products.filter((p) => !String(p.cover || '').trim());
+if (brandBuilds.length !== 4) {
+  throw new Error('expected the four brand builds, found ' + brandBuilds.length);
+}
+if (brandBuilds.length + coverless.length !== products.length) {
+  throw new Error('a product has a cover that is not a brand mark, so the '
+    + 'cover-plate assertions below would be measuring the wrong thing');
+}
+const TOTAL = products.length;
 
 let pass = 0, fail = 0;
 const ck = (name, ok, detail = '') => {
@@ -77,12 +91,20 @@ const click = (w, el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: t
 /* ------------------------------------------------ the brand catalog ---- */
 const { w, doc, errors } = await boot('#/products');
 ck('the page boots without a script error', errors.length === 0, errors.slice(0, 2).join('|'));
+/* Round 62 turned the brand row into a belt: the track holds two identical
+   halves so the loop has no seam, and the second half is aria-hidden. Every
+   assertion below is about the brands a visitor can pick, of which there are
+   four - not about how many copies of them the animation needs, which is a
+   layout decision and is checked in round62-admin.dom.test.mjs. */
+const picks = (d) => [...d.querySelectorAll('[data-brand-pick]')]
+  .filter((el) => !el.closest('.brand-track') || el.getAttribute('aria-hidden') !== 'true');
+
 ck('the brand picker renders', !!doc.querySelector('.brand-picker'));
-ck('four brand buttons are offered', doc.querySelectorAll('[data-brand-pick]').length === 4);
+ck('four brand buttons are offered', picks(doc).length === 4, String(picks(doc).length));
 ck('brand names are shown in Persian by default',
-   [...doc.querySelectorAll('.brand-pick strong')].map((x) => x.textContent).join('·') === 'آریا·ارشا·مینو·هما',
-   [...doc.querySelectorAll('.brand-pick strong')].map((x) => x.textContent).join('·'));
-ck('each button names a product count', doc.querySelectorAll('.brand-pick-count').length === 4);
+   picks(doc).map((x) => x.querySelector('strong').textContent).join('·') === 'آریا·ارشا·مینو·هما',
+   picks(doc).map((x) => x.querySelector('strong').textContent).join('·'));
+ck('each button names a product count', picks(doc).every((b) => !!b.querySelector('.brand-pick-count')));
 // The static build rebases every root-relative URL onto the Pages sub-path, so
 // the assertion is about the file being a brand logo, not about its prefix.
 /* The brands no longer ship artwork. A tile shows an uploaded logo when one
@@ -95,11 +117,17 @@ ck('every brand tile shows an image or a monogram',
 ck('the shipped brands draw monograms',
    doc.querySelectorAll('.brand-pick-logo .brand-glyph').length === 4);
 ck('no brand is active before one is chosen', !doc.documentElement.hasAttribute('data-brand'));
-ck('the catalog lists all four products', doc.querySelectorAll('.product-card').length === 4);
-/* The demo rows ship without a cover, so every card draws its brand's
-   monogram plate rather than four identical empty boxes. */
-ck('every card draws a cover plate', doc.querySelectorAll('.product-cover').length === 4);
-ck('a card with no cover shows a monogram', doc.querySelectorAll('.cover-glyph').length === 4);
+ck('the catalog lists every product', doc.querySelectorAll('.product-card').length === TOTAL,
+   doc.querySelectorAll('.product-card').length + ' of ' + TOTAL);
+/* Two kinds of card ship in the demo: the four brand builds point at their own
+   logo, and the eight concepts have no cover at all. Every card still draws a
+   plate - the ones without artwork get their monogram instead of an empty box. */
+ck('every card draws a cover plate',
+   doc.querySelectorAll('.product-cover').length === TOTAL,
+   doc.querySelectorAll('.product-cover').length + ' of ' + TOTAL);
+ck('every card without a cover shows a monogram',
+   doc.querySelectorAll('.cover-glyph').length === coverless.length,
+   doc.querySelectorAll('.cover-glyph').length + ' of ' + coverless.length);
 
 /* ------------------------------------------------ choosing a brand ----- */
 click(w, doc.querySelector('[data-brand-pick="homa"]'));
@@ -113,7 +141,11 @@ ck('the header shows the brand name', doc.querySelector('#brand-name').textConte
 ck('the accent colour changes',
    doc.documentElement.style.getPropertyValue('--brand-accent') === '#1e5fa6',
    doc.documentElement.style.getPropertyValue('--brand-accent'));
-ck('the page title carries the brand name', doc.title.startsWith('هما'), doc.title);
+/* Round 52 replaced "the tab is named after the brand" with "the tab is named
+   after the site": a click that renames the tab reads as a navigation that did
+   not happen. The brand still owns the header lockup, the eyebrow and the
+   accent; the title belongs to the site in the page's language. */
+ck('the page title stays the site name in Persian', doc.title === 'آکسیاسافت', doc.title);
 ck('the AXIASOFT wordmark steps aside', doc.querySelector('#brand-wordmark').hidden === true);
 ck('the chosen brand is marked active', !!doc.querySelector('[data-brand-pick="homa"].is-active'));
 ck('the active button reports itself pressed',
@@ -126,7 +158,8 @@ ck('a "show all" escape is offered', !!doc.querySelector('[data-brand-clear]'));
 /* ------------------------------------------------ clearing the brand --- */
 click(w, doc.querySelector('[data-brand-pick="homa"]'));
 await new Promise((r) => setTimeout(r, 500));
-ck('pressing the active brand returns to the full catalog', doc.querySelectorAll('.product-card').length === 4);
+ck('pressing the active brand returns to the full catalog',
+   doc.querySelectorAll('.product-card').length === TOTAL);
 ck('the preference is cleared', w.localStorage.getItem('axia-brand') === null);
 ck('the AXIASOFT mark is restored',
    doc.querySelector('#brand-mark img').getAttribute('src') === '/brand/axiasoft-original.webp');
@@ -167,7 +200,8 @@ ck('the stored choice is dropped, so a reload stays AXIASOFT',
    picked.w.localStorage.getItem('axia-brand'));
 ck('the AXIASOFT wordmark comes back',
    picked.doc.querySelector('#brand-wordmark').hidden === false);
-ck('the title stops naming the brand', picked.doc.title.startsWith('AXIASOFT'), picked.doc.title);
+ck('the title is still the site name after clearing a brand',
+   picked.doc.title === 'آکسیاسافت', picked.doc.title);
 ck('pressing the logo still lands on the home page',
    picked.w.location.hash === '#/' || picked.w.location.hash === '',
    picked.w.location.hash);
@@ -200,14 +234,16 @@ ck('with no brand active the header logo still navigates home',
 /* ------------------------------------------------ a second language ----- */
 const english = await boot('#/products', 'en');
 ck('the english page still offers four brands',
-   english.doc.querySelectorAll('[data-brand-pick]').length === 4);
+   picks(english.doc).length === 4, String(picks(english.doc).length));
 ck('brand names switch to English',
-   [...english.doc.querySelectorAll('.brand-pick strong')].map((x) => x.textContent).join('·') === 'Arya·Ersha·Mino·Homa',
-   [...english.doc.querySelectorAll('.brand-pick strong')].map((x) => x.textContent).join('·'));
+   picks(english.doc).map((x) => x.querySelector('strong').textContent).join('·') === 'Arya·Ersha·Mino·Homa',
+   picks(english.doc).map((x) => x.querySelector('strong').textContent).join('·'));
 click(english.w, english.doc.querySelector('[data-brand-pick="mino"]'));
 await new Promise((r) => setTimeout(r, 400));
-ck('an English visitor gets the English brand name in the title',
-   english.doc.title.startsWith('Mino'), english.doc.title);
+/* Round 52: the English site names itself 'AxiaSoft' and does not take the
+   brand's name into the tab. The wordmark and the eyebrow still switch. */
+ck('an English visitor gets the English site name in the title',
+   english.doc.title === 'AxiaSoft', english.doc.title);
 
 /* ------------------------------------------------ the admin uploader --- */
 const adminHtml = read('admin/index.html');

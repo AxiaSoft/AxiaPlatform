@@ -161,9 +161,15 @@ class TheScrollRegionIsReachable(unittest.TestCase):
         self.assertIn('bindContactScroll.ro.disconnect()', body)
 
     def test_the_route_calls_it(self):
-        route = APP[APP.index("if(path==='/contact')"):]
+        # Anchored on the route that starts with app.innerHTML: the two words
+        # "path==='/contact'" also appear inside the form's own error handler
+        # and in the maintenance exemption, and the first match is not the
+        # route. Route 62 added the maintenance branch above it, which is what
+        # moved the old anchor.
+        route = APP[APP.index("if(path==='/contact'){app.innerHTML"):]
         route = route[:route.index('return}')]
         self.assertIn('bindContactScroll()', route)
+        self.assertIn('bindContactForm()', route)
 
     def test_the_catalog_growing_is_what_triggers_a_recount(self):
         # The list changes height when a product is republished, which does not

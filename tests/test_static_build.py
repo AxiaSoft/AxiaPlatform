@@ -937,7 +937,12 @@ class BrandArtworkTests(unittest.TestCase):
 class MarqueeBehaviourTests(unittest.TestCase):
     def test_the_strip_never_pauses(self):
         css = (ROOT / 'public' / 'styles.css').read_text(encoding='utf-8')
-        self.assertNotIn('animation-play-state:paused', css)
+        # The trust strip's own rules, not the whole file: round 62's brand
+        # belt stops for the keyboard on purpose, and a global assertion here
+        # would read that as the ticker stalling.
+        for selector in ('.trust-strip', '.trust-track'):
+            for block in re.findall(re.escape(selector) + r'[^{}]*\{([^}]*)\}', css):
+                self.assertNotIn('animation-play-state:paused', block)
         self.assertIn('.trust-strip{pointer-events:none}', css)
 
 
@@ -1022,12 +1027,16 @@ class MobileMenuTests(unittest.TestCase):
         start = self.app.index("const mobileMenuButton=$('.mobile-menu')")
         return self.app[start:self.app.index("document.body.append(nav)", start)]
 
-    def test_the_drawer_lists_every_destination(self):
-        """Every top-level route is reachable from the phone menu."""
-        # The order constant is the list; the drawer renders from it.
-        start = self.app.index('const NAV_ORDER_MENU=')
+    def test_the_drawer_lists_every_header_destination(self):
+        """Round 62: the phone menu is the header's tab strip, exactly.
+
+        It used to be its own six-entry list (the header's four plus AURION and
+        Contact), which is why a visitor counted four tabs on a desktop and six
+        rows on a phone. The drawer now reads NAV_ORDER itself.
+        """
+        start = self.app.index('const NAV_ORDER=')
         order = self.app[start:self.app.index(';', start)]
-        for key in ('products', 'services', 'blog', 'aurion', 'about', 'contact'):
+        for key in ('products', 'services', 'blog', 'about'):
             self.assertIn(f"'{key}'", order, f'{key} is not in the menu list')
         menu = self._menu()
         self.assertIn('NAV_ORDER_MENU', menu,
@@ -1056,23 +1065,22 @@ class MobileMenuTests(unittest.TestCase):
         in index.html, and the blog carried a third set in Python. Two of them
         put Blog in different places. There is one list now - the header's -
         and the drawer reads the same destinations from it, so the two cannot
-        disagree by construction. What is worth asserting is that the shared
-        list holds every route, in the order the site uses.
+        disagree by construction.
+
+        Round 62 made that literal: the menu constant is an alias of the header
+        constant, so the two lists are the same array rather than two arrays
+        that happen to match.
         """
         app = self.app
         start = app.index('const NAV_ORDER=')
         order = [m for m in re.findall(r"'(\w+)'", app[start:app.index(';', start)])]
         self.assertEqual(order, ['products', 'services', 'blog', 'about'],
                          'round 52 took AURION out of the header')
-        # And the drawer's list is the same one plus the CTA.
+        # The drawer is not a second list at all.
         mstart = app.index('const NAV_ORDER_MENU=')
-        menu = [m for m in re.findall(r"'(\w+)'", app[mstart:app.index(';', mstart)])]
-        # Round 52: AURION left the top bar but stayed in the catalog, so the
-        # drawer is the header's list with AURION restored and the CTA on the
-        # end. Everything else has to agree on position.
-        self.assertEqual(menu, ['products', 'services', 'blog', 'aurion', 'about', 'contact'])
-        self.assertEqual([x for x in menu if x != 'aurion' and x != 'contact'], order,
-                         'the drawer and the header must not order the rest differently')
+        menu_decl = app[mstart:app.index(';', mstart)]
+        self.assertEqual(menu_decl, 'const NAV_ORDER_MENU=NAV_ORDER',
+                         'the drawer must alias the header list, not copy it')
 
     def test_the_drawer_reads_its_labels_from_the_dictionary(self):
         """A hardcoded menu is a menu that only exists in one language."""
