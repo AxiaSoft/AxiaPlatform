@@ -2416,8 +2416,14 @@ const TILT_SELECTORS = [
   '.button:not(.button-small)', '.contact-product',
   /* The blog's cards are the same object as a product card, so they get the
      same treatment; before this the blog had the glass but none of the
-     pointer response, which is most of why it felt like a different site. */
-  '.blog-card', '.blog-article',
+     pointer response, which is most of why it felt like a different site.
+
+     `.blog-article` used to be in this list and should never have been. The
+     height ceiling in initPointerEffects() kept it from actually tilting, so
+     nobody saw it move - but it marked the whole document as a tiltable
+     surface, which is the wrong intent for a page of prose. The cards keep
+     the effect; the column of text does not. */
+  '.blog-card',
 ];
 function applyTiltClasses(root){
   if(!root)return;
@@ -2588,6 +2594,10 @@ function initPointerEffects(){
    storefront has #app, the blog has <main>; whichever is present is the root,
    and a page with neither skips them. */
 if(pointerRoot()){initPointerEffects();startTiltWatcher();}
+/* The article page's own small behaviours - reading progress, the contents
+   rail, copy-link. They resolve their own elements and no-op where there are
+   none, so this is safe on the storefront and on the blog index too. */
+initArticleExtras();
 
 /* -------------------------------------------------------------------------
    Product brands
@@ -3010,6 +3020,91 @@ function anchorDrawerToButton(layer, btn){
   style.setProperty('--drawer-anchor-width',`${Math.round(r.width)}px`);
   layer.dataset.anchored='';
 }
+/* ------------------------------------------------------------ article extras
+   Three small behaviours the rebuilt article page expects. None of them is
+   required for the page to read: without this file the article is still a
+   complete document with a working contents list (the anchors are real links)
+   and a working share link (they are real URLs). These add the live parts.
+
+   1. the reading progress hairline
+   2. the contents rail marking where the reader is
+   3. "copy link", which cannot be a plain anchor
+
+   All three are inert on a page that has none of the elements, so this runs on
+   every route without a guard. */
+function initArticleExtras(){
+  const prose=document.querySelector('.blog-prose');
+  if(!prose)return;
+
+  /* --- progress ------------------------------------------------------- */
+  const bar=document.querySelector('.blog-progress span');
+  if(bar){
+    let queued=false;
+    const paint=()=>{
+      queued=false;
+      const box=prose.getBoundingClientRect();
+      const start=window.scrollY+box.top;
+      const span=Math.max(1,box.height-window.innerHeight*0.5);
+      const done=Math.min(1,Math.max(0,(window.scrollY-start+window.innerHeight*0.3)/span));
+      bar.style.width=(done*100).toFixed(1)+'%';
+    };
+    const onScroll=()=>{if(!queued){queued=true;requestAnimationFrame(paint)}};
+    window.addEventListener('scroll',onScroll,{passive:true});
+    window.addEventListener('resize',onScroll,{passive:true});
+    paint();
+  }
+
+  /* --- contents ------------------------------------------------------- */
+  const links=[...document.querySelectorAll('.blog-toc a')];
+  if(links.length){
+    const byId=new Map(links.map(a=>[a.getAttribute('href').slice(1),a]));
+    const marks=[...byId.keys()].map(id=>document.getElementById(id)).filter(Boolean);
+    let current=null;
+    const sync=()=>{
+      /* The heading in play is the last one whose top has passed the reading
+         line - a fifth of the way down the viewport, which is where the eye
+         actually sits. */
+      const line=window.innerHeight*0.2;
+      let active=null;
+      for(const mark of marks){
+        if(mark.getBoundingClientRect().top<=line)active=mark.id;
+      }
+      if(active===current)return;
+      current=active;
+      links.forEach(a=>a.classList.toggle('is-current',a.getAttribute('href')==='#'+active));
+    };
+    window.addEventListener('scroll',sync,{passive:true});
+    sync();
+  }
+
+  /* --- copy link ------------------------------------------------------ */
+  const copy=document.querySelector('.blog-copy-link');
+  if(copy){
+    copy.addEventListener('click',async()=>{
+      const url=copy.dataset.copy||location.href;
+      const done=copy.dataset.done||'Copied';
+      try{
+        if(navigator.clipboard&&navigator.clipboard.writeText){
+          await navigator.clipboard.writeText(url);
+        }else{
+          /* The clipboard API needs a secure context. On plain http the old
+             selection trick still works, and a share button that silently
+             does nothing is worse than one that uses a deprecated API. */
+          const field=document.createElement('textarea');
+          field.value=url;field.setAttribute('readonly','');
+          field.style.cssText='position:fixed;top:-1000px;opacity:0';
+          document.body.append(field);field.select();
+          document.execCommand('copy');field.remove();
+        }
+        const before=copy.textContent;
+        copy.textContent=done;
+        copy.classList.add('is-done');
+        setTimeout(()=>{copy.textContent=before;copy.classList.remove('is-done')},1800);
+      }catch(err){/* a blocked clipboard is not an error worth a dialog */}
+    });
+  }
+}
+
 /* ---------------------------------------------------------- dragging a sheet
    The phone drawer is a sheet on the bottom edge with a grab handle drawn on
    it, and the handle was a promise the panel did not keep: it said "drag me"

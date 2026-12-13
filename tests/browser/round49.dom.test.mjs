@@ -174,10 +174,15 @@ const blogCss = read('blog.css').replace(/\n/g, '');
   ck('there is real prose under it', (prose?.textContent || '').length > 200,
     (prose?.textContent || '').length + ' chars');
 
-  /* The server-rendered pages are standalone reading documents and keep their
-     measure; this change is about the tab. */
-  ck('the standalone /blog/ page still centres its column',
-    /\.blog-article \{ ?max-width: ?var\(--blog-measure\); ?margin-inline: ?auto/.test(flatBlog));
+  /* The server-rendered pages are standalone reading documents and keep a
+     reading measure; this change is about the tab. Round 60 moved the measure
+     from the article (which was capped at 68ch inside a 1120px frame, leaving
+     half the page empty and squeezing the cover and every table into the
+     column) to the prose, which is the part that actually needs one. */
+  ck('the standalone /blog/ page keeps a reading measure',
+    /\.blog-prose \{[^}]*max-width: ?68ch/.test(flatBlog));
+  ck('the standalone /blog/ article itself fills the frame',
+    /\.blog-article \{ ?max-width: ?none; ?margin-inline: ?0/.test(flatBlog));
   w.close();
 }
 

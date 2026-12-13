@@ -629,6 +629,96 @@ def article_out(row, full=False):
 
 
 # ---------------------------------------------------------------------------
+# Translation bookkeeping for the console
+# ---------------------------------------------------------------------------
+# The public pages call localised() and never ask whether a translation exists -
+# they just render whatever comes back. The console is the opposite: an editor
+# needs to see which languages are done, which have gone stale, and be able to
+# commission one. These two functions are that view, and they are the only
+# place the console turns to for it.
+
+def translation_state(row, db):
+    """What translations exist for this article, and whether they still fit.
+
+    `stale` is the interesting field: a translation is stored against the
+    digest of the text it was made from, so editing a published article
+    silently invalidates its English page. Before round 60 nothing surfaced
+    that - the mirror simply kept serving the old wording until someone
+    happened to view it with a provider configured.
+    """
+    current = source_hash(dict(row))
+    source_lang = 'fa' if str(row['language'] or 'fa') == 'fa' else 'en'
+    rows = db.execute('SELECT * FROM article_translations WHERE article_id=?',
+                      (row['id'],)).fetchall()
+    by_lang = {r['lang']: r for r in rows}
+    out = []
+    for lang in LANGUAGES:
+        if lang == source_lang:
+            out.append({'lang': lang, 'role': 'source', 'exists': True,
+                        'stale': False, 'title': row['title'],
+                        'created_at': None})
+            continue
+        hit = by_lang.get(lang)
+        out.append({
+            'lang': lang,
+            'role': 'translation',
+            'exists': bool(hit),
+            'stale': bool(hit) and hit['source_hash'] != current,
+            'title': (hit['title'] if hit else ''),
+            'created_at': (hit['created_at'] if hit else None),
+        })
+    return {'source': source_lang, 'provider': agent_available(), 'languages': out}
+
+
+def agent_available():
+    """Whether the configured provider can translate right now.
+
+    Imported lazily and guarded: blog.py is used by the build, which may run on
+    a machine with no agent module or no key, and a translation panel that
+    cannot say "unavailable" is worse than one that can.
+    """
+    try:
+        import agent
+        return bool(agent.translation_available())
+    except Exception:
+        return False
+
+
+def refresh_translation(row, db, lang):
+    """Translate one article into `lang` now, replacing any stored version.
+
+    Returns the new state. Unlike localised() this does not fall back quietly:
+    an editor who pressed the button is owed an error if nothing happened.
+    """
+    lang = 'fa' if str(lang).lower().startswith('fa') else 'en'
+    source_lang = 'fa' if str(row['language'] or 'fa') == 'fa' else 'en'
+    if lang == source_lang:
+        return translation_state(row, db)
+    import agent
+    if not agent.translation_available():
+        return {'error': 'No translation provider is configured.', 'state': translation_state(row, db)}
+    parts = {}
+    for field in ('title', 'summary', 'body'):
+        text = row[field] or ''
+        if not text.strip():
+            parts[field] = ''
+            continue
+        out, error = agent.translate(text, target=LANGUAGE_NAMES[lang])
+        if out is None:
+            return {'error': error or 'The translation provider failed.',
+                    'state': translation_state(row, db)}
+        parts[field] = out
+    db.execute(
+        'INSERT INTO article_translations(article_id, lang, title, summary, body, source_hash) '
+        'VALUES(?,?,?,?,?,?) ON CONFLICT(article_id, lang) DO UPDATE SET '
+        'title=excluded.title, summary=excluded.summary, body=excluded.body, '
+        'source_hash=excluded.source_hash',
+        (row['id'], lang, parts['title'], parts['summary'], parts['body'],
+         source_hash(dict(row))))
+    return translation_state(row, db)
+
+
+# ---------------------------------------------------------------------------
 # Server-rendered pages
 # ---------------------------------------------------------------------------
 # The storefront is a client-side app. Articles are not: a crawler has to see
@@ -654,7 +744,10 @@ COPY = {
         'blog_lede': 'از طراحی و مهندسی تا جزئیاتی که یک وب‌سایت یا اپلیکیشن را قابل‌اعتماد می‌کند.',
         'min_read': 'دقیقه مطالعه', 'back': 'بازگشت به همهٔ مقاله‌ها', 'contact': 'تماس', 'privacy': 'حریم خصوصی',
         'tagline': 'نرم‌افزار سنجیده برای آنچه پیش می‌آید.',
-        'made': 'مهندسی‌شده با هدفمندی', 'feed': 'وبلاگ', 'home': 'خانهٔ AXIASOFT',    },
+        'made': 'مهندسی‌شده با هدفمندی', 'feed': 'وبلاگ', 'home': 'خانهٔ AXIASOFT',
+        'contents': 'در این مقاله', 'share': 'اشتراک‌گذاری', 'copy_link': 'کپی نشانی',
+        'copied': 'نشانی کپی شد', 'related': 'مقاله‌های دیگر',
+        'translated_from': 'ترجمه‌شده',    },
     'en': {
         'nav_products': 'Products', 'skip': 'Skip to content',
         'empty': 'No articles have been published yet. The first notes will appear here from the console.',
@@ -664,7 +757,10 @@ COPY = {
         'blog_lede': 'From design and engineering to the details that make a website or application trustworthy.',
         'min_read': 'min read', 'back': 'Back to all articles', 'contact': 'Contact', 'privacy': 'Privacy',
         'tagline': 'Considered software for what comes next.',
-        'made': 'Engineered with intent', 'feed': 'Blog', 'home': 'AXIASOFT home',    },
+        'made': 'Engineered with intent', 'feed': 'Blog', 'home': 'AXIASOFT home',
+        'contents': 'In this article', 'share': 'Share', 'copy_link': 'Copy link',
+        'copied': 'Link copied', 'related': 'More articles',
+        'translated_from': 'Translated',    },
 }
 
 
@@ -673,55 +769,106 @@ def copy_for(lang):
     return COPY['en' if str(lang).lower().startswith('en') else 'fa']
 
 
-def localised(row, db, target='en'):
-    """Return an article row's fields in `target`, translating once and caching.
+# Which language each page prefix serves, and what to call the other one when
+# asking a provider for a translation.
+LANGUAGES = ('fa', 'en')
+LANGUAGE_NAMES = {'fa': 'Persian', 'en': 'English'}
 
-    The translation is stored against a hash of the source text, so editing a
-    post in the console invalidates its English copy automatically. If no
-    provider is configured (or the call fails) the original text is returned
-    along with ``translated: False`` — the caller labels the page instead of
-    passing off the source as a translation.
-    """
-    import agent  # local import: blog stays importable without the agent
+
+def source_hash(data):
+    """The digest that decides whether a stored translation is stale."""
     import hashlib
+    source = '\n\x00\n'.join([data.get('title') or '', data.get('summary') or '',
+                               data.get('body') or ''])
+    return hashlib.sha256(source.encode('utf-8')).hexdigest()[:32]
+
+
+def localised(row, db, target='en'):
+    """Return an article's fields in `target`, translating and caching as needed.
+
+    Rewritten in round 60. It used to translate Persian into English and nothing
+    else: an English article shown on the Persian site was served in English,
+    and the FAQ said the two routes were mirrors when only one of them was.
+
+    Now the rule is the one a visitor expects - **the article is shown in the
+    language of the page, whichever language it was written in**:
+
+        page /blog/      + English article  -> translated into Persian
+        page /en/blog/   + Persian article  -> translated into English
+        page /blog/      + Persian article  -> shown as written
+        page /en/blog/   + English article  -> shown as written
+
+    A translation is cached in `article_translations`, keyed by the digest of
+    the source text, so editing a post in the console invalidates it and the
+    next view pays for a new one. When no provider is configured the original
+    is returned with ``translated: False`` and the page labels it rather than
+    passing the source off as a translation.
+    """
     data = dict(row)
-    if target == 'en' and str(data.get('language') or 'fa') == 'fa':
-        source = '\n\x00\n'.join([data.get('title') or '', data.get('summary') or '',
-                                   data.get('body') or ''])
-        digest = hashlib.sha256(source.encode('utf-8')).hexdigest()[:32]
-        cached = db.execute(
-            'SELECT * FROM article_translations WHERE article_id=? AND lang=? AND source_hash=?',
-            (data['id'], target, digest)).fetchone()
-        if cached:
-            data.update(title=cached['title'], summary=cached['summary'], body=cached['body'],
-                        translated=True, translated_lang=target)
-            return data
-        if not agent.translation_available():
-            data.update(translated=False)
-            return data
-        parts, failed = {}, False
-        for field in ('title', 'summary', 'body'):
-            source_text = data.get(field) or ''
-            if not source_text.strip():
-                parts[field] = ''
-                continue
-            out, error = agent.translate(source_text, target='English')
-            if out is None:
-                failed = True
-                break
-            parts[field] = out
-        if failed:
-            data.update(translated=False)
-            return data
-        db.execute(
-            'INSERT INTO article_translations(article_id, lang, title, summary, body, source_hash) '
-            'VALUES(?,?,?,?,?,?) ON CONFLICT(article_id, lang) DO UPDATE SET '
-            'title=excluded.title, summary=excluded.summary, body=excluded.body, '
-            'source_hash=excluded.source_hash',
-            (data['id'], target, parts['title'], parts['summary'], parts['body'], digest))
-        data.update(parts, translated=True, translated_lang=target)
+    # `tags` is stored as a JSON string and every renderer treats it as a list.
+    # article_out() parsed it but this function did not, so a page rendered
+    # from a row drew one <span> per character of '["engineering"]' - a real
+    # article showed fifteen single-letter tags. Parsed once, here, because
+    # this is the one function every read path goes through.
+    raw_tags = data.get('tags')
+    if isinstance(raw_tags, str):
+        try:
+            import json
+            parsed = json.loads(raw_tags or '[]')
+            data['tags'] = parsed if isinstance(parsed, list) else []
+        except Exception:
+            data['tags'] = [t.strip() for t in re.split(r'[,\n]', raw_tags) if t.strip()]
+    source_lang = 'fa' if str(data.get('language') or 'fa') == 'fa' else 'en'
+    target = 'fa' if str(target).lower().startswith('fa') else 'en'
+    data['source_lang'] = source_lang
+
+    if source_lang == target:
+        # Already the right language: no copy, no provider, no cost.
+        data.update(translated=False, translated_lang=target, language=target)
         return data
-    data.update(translated=True)
+
+    digest = source_hash(data)
+    cached = db.execute(
+        'SELECT * FROM article_translations WHERE article_id=? AND lang=? AND source_hash=?',
+        (data['id'], target, digest)).fetchone()
+    if cached:
+        data.update(title=cached['title'], summary=cached['summary'], body=cached['body'],
+                    translated=True, translated_lang=target, language=target)
+        if data.get('html') is not None:
+            data['html'] = render_markdown(cached['body'])
+        return data
+
+    import agent  # local import: blog stays importable without the agent
+    if not agent.translation_available():
+        data.update(translated=False)
+        return data
+
+    parts, failed = {}, False
+    for field in ('title', 'summary', 'body'):
+        source_text = data.get(field) or ''
+        if not source_text.strip():
+            parts[field] = ''
+            continue
+        out, error = agent.translate(source_text, target=LANGUAGE_NAMES[target])
+        if out is None:
+            failed = True
+            break
+        parts[field] = out
+    if failed:
+        data.update(translated=False)
+        return data
+
+    db.execute(
+        'INSERT INTO article_translations(article_id, lang, title, summary, body, source_hash) '
+        'VALUES(?,?,?,?,?,?) ON CONFLICT(article_id, lang) DO UPDATE SET '
+        'title=excluded.title, summary=excluded.summary, body=excluded.body, '
+        'source_hash=excluded.source_hash',
+        (data['id'], target, parts['title'], parts['summary'], parts['body'], digest))
+    data.update(parts, translated=True, translated_lang=target, language=target)
+    # The stored row's `html` was rendered from the original body; re-render it
+    # from the translation so the page shows translated prose, not the source.
+    if 'html' in data:
+        data['html'] = render_markdown(parts['body'])
     return data
 
 
@@ -1091,37 +1238,166 @@ def render_index(items, site=None, lang='fa', base=''):
 </div>'''
 
 
-def render_article(article, site=None, lang='fa', base=''):
-    """One article page with a breadcrumb and related links."""
+
+# ------------------------------------------------------------ table of contents
+def add_heading_ids(body_html):
+    """Give every h2-h4 an id, and return (html, [(level, id, text), ...]).
+
+    The ids are what the contents rail links to. They are derived from the
+    heading text, de-duplicated in document order, and stable for the same
+    body - which matters because the anchor is part of a shareable URL.
+    Non-Latin headings slugify to nothing, so those fall back to their
+    position (`section-3`) rather than an empty href.
+    """
+    headings = []
+    seen = {}
+
+    def slug(text):
+        plain = re.sub(r'<[^>]+>', '', text)
+        plain = html.unescape(plain).strip()
+        candidate = re.sub(r'[^\w\s-]', '', plain, flags=re.ASCII).strip().lower()
+        candidate = re.sub(r'[\s_]+', '-', candidate)
+        return candidate.strip('-')[:48]
+
+    def replace(match):
+        level, attrs, text = match.group(1), match.group(2), match.group(3)
+        base = slug(text) or f'section-{len(headings) + 1}'
+        anchor = base
+        if anchor in seen:
+            seen[anchor] += 1
+            anchor = f'{anchor}-{seen[anchor]}'
+        else:
+            seen[anchor] = 0
+        headings.append((int(level), anchor, re.sub(r'<[^>]+>', '', text).strip()))
+        return f'<h{level}{attrs} id="{anchor}">{text}</h{level}>'
+
+    # h2 through h4: render_markdown() reserves h1 for the headline and shifts
+    # every authored heading down one, so `###` - a perfectly ordinary
+    # sub-heading - renders as <h4> and used to get no anchor at all.
+    out = re.sub(r'<h([234])([^>]*)>(.*?)</h\1>', replace, body_html, flags=re.S)
+    return out, headings
+
+
+def reading_progress_markup():
+    """The hairline that fills as the reader scrolls. Inert without script."""
+    return '<div class="blog-progress" aria-hidden="true"><span></span></div>'
+
+
+def render_article(article, site=None, lang='fa', base='', related=None, article_url=''):
+    """One article page: a full-width hero, a reading column, a contents rail.
+
+    Rebuilt in round 60. The previous page was a single 68ch column centred in
+    the 1120px frame - a good reading measure and a poor page, because the
+    cover, the title and a comparison table all had to live inside it. The
+    layout is now the one editorial sites use: the hero takes the frame, the
+    prose keeps its measure, and the contents list sits in its own rail.
+
+    `related` is the other posts to offer at the foot; `article_url` is the
+    canonical address, used by the share links. Both are optional so a caller
+    that has neither still gets a complete page.
+    """
     lang = pick_lang(lang)
     t = copy_for(lang)
     root = base.rstrip('/')
     tags = ''.join(f'<span class="blog-tag">{esc(x)}</span>' for x in (article.get('tags') or []))
+
     # Always present: the article's own cover when it has one, otherwise the
-    # branded gradient generated from its slug. `eager` because this one is at
-    # the top of the page and is frequently the largest thing on it.
+    # branded gradient generated from its slug.
     cover = cover_markup(article, root, css_class='blog-cover', eager=True)
+
     # An article written in the other language keeps its own direction so the
-    # prose is readable even before a translation exists, and the page says so
-    # rather than presenting the source as a translation.
+    # prose reads correctly even when no translation exists yet, and the page
+    # says so rather than presenting the source as a translation.
     body_dir = 'rtl' if str(article.get('language') or 'fa') == 'fa' else 'ltr'
     notice = ''
     if article.get('translated') is False:
-        notice = f'<p class="blog-notice" lang="{article.get("language") or "fa"}">{t["source_note"]}</p>'
-    return f'''<div class="container">
+        notice = (f'<p class="blog-notice" lang="{article.get("language") or "fa"}" dir="{body_dir}">'
+                  f'{t["source_note"]}</p>')
+
+    body_html, headings = add_heading_ids(article.get('html') or '')
+
+    # The contents rail earns its place on a long article; four sections is
+    # where a reader starts scrolling back to find something.
+    toc = ''
+    if len(headings) >= 3:
+        # Levels are relative, not absolute. render_markdown() reserves <h1> for
+        # the headline and shifts every authored heading down one, so a post
+        # written with `##` produces <h3> - and an absolute level would make
+        # every entry a nested sub-item. The shallowest heading in the article
+        # is the top of its own outline; anything deeper nests under it.
+        top = min(level for level, _, _ in headings)
+        rows = ''.join(
+            f'<li><a class="lvl-{min(3, 2 + level - top)}" href="#{esc(anchor)}">{esc(text)}</a></li>'
+            for level, anchor, text in headings)
+        toc = f'<nav class="blog-toc-wrap" aria-label="{t["contents"]}">' \
+              f'<p class="blog-aside-title">{t["contents"]}</p>' \
+              f'<ul class="blog-toc">{rows}</ul></nav>'
+
+    share_url = esc(article_url) if article_url else ''
+    share_title = esc(article.get('title') or '')
+    share = f'''<div class="blog-share">
+  <span class="blog-share-label">__SHARE__</span>
+  <a href="https://twitter.com/intent/tweet?url={share_url}&amp;text={share_title}" target="_blank" rel="noopener noreferrer">X</a>
+  <a href="https://www.linkedin.com/sharing/share-offsite/?url={share_url}" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+  <button type="button" class="blog-copy-link" data-copy="{share_url}">__COPY__</button>
+</div>'''.replace('__SHARE__', t['share']).replace('__COPY__', t['copy_link'])
+
+    related_html = ''
+    if related:
+        cards = []
+        for other in related[:3]:
+            other_cover = cover_markup(other, root, css_class='blog-card-cover')
+            # The related card points at the same language tree as the page it
+            # sits on: an English article must not send the reader back to the
+            # Persian index mid-read.
+            prefix = '/en/blog' if lang == 'en' else '/blog'
+            cards.append(f'''<article class="blog-card">
+  <a class="blog-card-link" href="{root}{prefix}/{esc(other['slug'])}/">
+    {other_cover}
+    <div class="blog-card-body">
+      <div class="blog-card-meta"><time datetime="{esc(_date(other.get('published_at')))}">{esc(_date(other.get('published_at')))}</time><span>{esc(other.get('reading_minutes') or 1)} {t['min_read']}</span></div>
+      <h3 class="blog-card-title">{esc(other['title'])}</h3>
+    </div>
+  </a>
+</article>''')
+        related_html = f'''<section class="blog-related" aria-label="{t['related']}">
+  <p class="blog-aside-title">{t['related']}</p>
+  <div class="blog-grid">{''.join(cards)}</div>
+</section>'''
+
+    return f'''<div class="blog-progress" aria-hidden="true"><span></span></div>
+<div class="container">
 <nav class="blog-crumbs" aria-label="{t['home']}"><a href="{root}/">{t['nav_products']}</a><span>/</span><a href="{root}/blog/">{t['feed']}</a><span>/</span><span>{esc(article['title'])}</span></nav>
 <article class="blog-article">
-  <div class="blog-article-cover">{cover}</div>
-  <header class="blog-article-head">
-    <div class="blog-card-meta"><time datetime="{esc(_date(article.get('published_at')))}">{esc(_date(article.get('published_at')))}</time><span>{esc(article.get('reading_minutes') or 1)} {t['min_read']}</span></div>
-    <h1>{esc(article['title'])}</h1>
-    <p class="blog-lede">{esc(article.get('summary') or '')}</p>
-    {f'<div class="blog-tags">{tags}</div>' if tags else ''}
-  </header>
+  <div class="blog-article-hero">
+    <div class="blog-article-cover">{cover}</div>
+    <header class="blog-article-head" dir="{body_dir}">
+      <div class="blog-byline">
+        <time datetime="{esc(_date(article.get('published_at')))}">{esc(_date(article.get('published_at')))}</time>
+        <span class="dot"></span>
+        <span>{esc(article.get('reading_minutes') or 1)} {t['min_read']}</span>
+        {f'<span class="dot"></span><span class="blog-translated">{t["translated_from"]}</span>' if article.get('translated') else ''}
+      </div>
+      <h1>{esc(article['title'])}</h1>
+      <p class="blog-lede">{esc(article.get('summary') or '')}</p>
+      {f'<div class="blog-tags">{tags}</div>' if tags else ''}
+    </header>
+  </div>
   {notice}
-  <div class="blog-prose" dir="{body_dir}">{article.get('html') or ''}</div>
+  <div class="blog-article-body">
+    <div class="blog-article-main">
+      <div class="blog-prose" dir="{body_dir}">{body_html}</div>
+    </div>
+    <aside class="blog-article-aside">
+      {toc}
+    </aside>
+  </div>
+  <footer class="blog-foot">
+    {share}
+    {related_html}
+    <p class="blog-back"><a href="{root}/blog/">&#8592; {t['back']}</a></p>
+  </footer>
 </article>
-<p class="blog-back"><a href="{root}/blog/">← {t['back']}</a></p>
 </div>'''
 
 

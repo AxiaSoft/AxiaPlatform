@@ -50,43 +50,78 @@
   <link rel="manifest" href="/AxiaPlatform/site.webmanifest">
   <link rel="stylesheet" href="/AxiaPlatform/styles.css?v=site-a7df1ee9">
   <link rel="stylesheet" href="/AxiaPlatform/effects.css?v=site-9d3b272a">
-  <link rel="stylesheet" href="/AxiaPlatform/blog.css?v=blog-79b005af">
+  <link rel="stylesheet" href="/AxiaPlatform/blog.css?v=blog-06c74af2">
   <script src="/AxiaPlatform/static-config.js" defer></script><script src="/AxiaPlatform/data/settings.js"></script><script src="/AxiaPlatform/data/products.js"></script>
 </head>
 <body class="blog-body">
 <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
 <a class="skip-link" href="#main">Skip to content</a>
-<main class="blog-main" id="main"><div class="container">
+<main class="blog-main" id="main"><div class="blog-progress" aria-hidden="true"><span></span></div>
+<div class="container">
 <nav class="blog-crumbs" aria-label="AXIASOFT home"><a href="/AxiaPlatform/">Products</a><span>/</span><a href="/AxiaPlatform/blog/">Blog</a><span>/</span><span>How to build a fast website</span></nav>
 <article class="blog-article">
-  <div class="blog-article-cover"><div class="blog-cover blog-cover-art" style="background:radial-gradient(120% 140% at 78% 12%, #6aa9ff40, transparent 58%),radial-gradient(90% 120% at 12% 96%, #6aa9ff26, transparent 62%),linear-gradient(112deg, #1b4ea8, #0a1b34)" role="img" aria-label="How to build a fast website"></div></div>
-  <header class="blog-article-head">
-    <div class="blog-card-meta"><time datetime="2026/11/08">2026/11/08</time><span>1 min read</span></div>
-    <h1>How to build a fast website</h1>
-    <p class="blog-lede">Speed is not a feature added at the end; it is the result of three decisions made on day one.</p>
-    <div class="blog-tags"><span class="blog-tag">سرعت</span><span class="blog-tag">وب</span><span class="blog-tag">تجربه کاربری</span></div>
-  </header>
+  <div class="blog-article-hero">
+    <div class="blog-article-cover"><div class="blog-cover blog-cover-art" style="background:radial-gradient(120% 140% at 78% 12%, #6aa9ff40, transparent 58%),radial-gradient(90% 120% at 12% 96%, #6aa9ff26, transparent 62%),linear-gradient(112deg, #1b4ea8, #0a1b34)" role="img" aria-label="How to build a fast website"></div></div>
+    <header class="blog-article-head" dir="ltr">
+      <div class="blog-byline">
+        <time datetime="2026/11/08">2026/11/08</time>
+        <span class="dot"></span>
+        <span>1 min read</span>
+        <span class="dot"></span><span class="blog-translated">Translated</span>
+      </div>
+      <h1>How to build a fast website</h1>
+      <p class="blog-lede">Speed is not a feature added at the end; it is the result of three decisions made on day one.</p>
+      <div class="blog-tags"><span class="blog-tag">سرعت</span><span class="blog-tag">وب</span><span class="blog-tag">تجربه کاربری</span></div>
+    </header>
+  </div>
   
-  <div class="blog-prose" dir="ltr"><h3>Why speed matters</h3>
+  <div class="blog-article-body">
+    <div class="blog-article-main">
+      <div class="blog-prose" dir="ltr"><h3 id="why-speed-matters">Why speed matters</h3>
 <p>A visitor who waits three seconds usually does not come back. Speed is not a feature bolted on at the end of a project; it is the result of decisions taken from the very first day.</p>
 <figure class="blog-figure"><img src="/AxiaPlatform/brand/axiasoft-wordmark.webp" alt="Chart: load time against bounce rate" title="Every second of delay is a visitor who does not return" loading="lazy" decoding="async"><figcaption>Chart: load time against bounce rate</figcaption></figure>
-<h3>The three decisions that matter most</h3>
+<h3 id="the-three-decisions-that-matter-most">The three decisions that matter most</h3>
 <ul><li><strong>Size your images correctly.</strong> A 4 MB image shown in a 400px frame does not just waste bandwidth; decoding it costs the visitor&#x27;s phone time as well.<ul><li>WebP is usually 30-50% smaller than JPEG.</li><li>Every image needs <code>width</code> and <code>height</code> so the layout does not jump.</li><li>Mark images below the fold with <code>loading=&quot;lazy&quot;</code>.</li></ul></li><li><strong>Never render anything without a size.</strong> A frame with known dimensions, even before its content arrives, prevents layout shift.</li><li><strong>Remove blocking requests.</strong> Fonts, scripts and stylesheets can all push the first paint back.</li></ul>
-<h3>Decisions against impact</h3>
+<h3 id="decisions-against-impact">Decisions against impact</h3>
 <div class="blog-table-wrap"><table><thead><tr><th style="text-align:left">Decision</th><th style="text-align:center">Time saved</th><th style="text-align:left">Effort</th></tr></thead><tbody><tr><td style="text-align:left">Compress images</td><td style="text-align:center">1,200 ms</td><td style="text-align:left">Low</td></tr><tr><td style="text-align:left">Self-host the font</td><td style="text-align:center">300 ms</td><td style="text-align:left">Low</td></tr><tr><td style="text-align:left">Remove blocking scripts</td><td style="text-align:center">600 ms</td><td style="text-align:left">Medium</td></tr><tr><td style="text-align:left">Edge cache (CDN)</td><td style="text-align:center">800 ms</td><td style="text-align:left">High</td></tr></tbody></table></div>
 <blockquote><p>Measure, do not guess. Most rewrites done &quot;for speed&quot; do not improve the thing that was actually slow.</p></blockquote>
-<h3>A small example</h3>
+<h3 id="a-small-example">A small example</h3>
 <pre><code class="language-js">// Measure when the largest piece of content is painted
 new PerformanceObserver((list) =&gt; {
   for (const entry of list.getEntries()) {
     console.log(&#x27;LCP:&#x27;, entry.startTime.toFixed(0), &#x27;ms&#x27;);
   }
 }).observe({ type: &#x27;largest-contentful-paint&#x27;, buffered: true });</code></pre>
-<h3>Checklist</h3>
+<h3 id="checklist">Checklist</h3>
 <ul><li><input type="checkbox" disabled checked> Convert images to WebP</li><li><input type="checkbox" disabled checked> Self-host the font</li><li><input type="checkbox" disabled> Defer analytics scripts</li><li><input type="checkbox" disabled> Turn on the CDN</li></ul>
 <p>Speed is not a destination; it is a budget that every new change spends from.</p></div>
+    </div>
+    <aside class="blog-article-aside">
+      <nav class="blog-toc-wrap" aria-label="In this article"><p class="blog-aside-title">In this article</p><ul class="blog-toc"><li><a class="lvl-2" href="#why-speed-matters">Why speed matters</a></li><li><a class="lvl-2" href="#the-three-decisions-that-matter-most">The three decisions that matter most</a></li><li><a class="lvl-2" href="#decisions-against-impact">Decisions against impact</a></li><li><a class="lvl-2" href="#a-small-example">A small example</a></li><li><a class="lvl-2" href="#checklist">Checklist</a></li></ul></nav>
+    </aside>
+  </div>
+  <footer class="blog-foot">
+    <div class="blog-share">
+  <span class="blog-share-label">Share</span>
+  <a href="https://twitter.com/intent/tweet?url=https://axiasoft.github.io/AxiaPlatform/en/blog/fast-website/&amp;text=How to build a fast website" target="_blank" rel="noopener noreferrer">X</a>
+  <a href="https://www.linkedin.com/sharing/share-offsite/?url=https://axiasoft.github.io/AxiaPlatform/en/blog/fast-website/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+  <button type="button" class="blog-copy-link" data-copy="https://axiasoft.github.io/AxiaPlatform/en/blog/fast-website/">Copy link</button>
+</div>
+    <section class="blog-related" aria-label="More articles">
+  <p class="blog-aside-title">More articles</p>
+  <div class="blog-grid"><article class="blog-card">
+  <a class="blog-card-link" href="/AxiaPlatform/en/blog/wordpress-vs-code/">
+    <div class="blog-card-cover blog-cover-art" style="background:radial-gradient(120% 140% at 78% 12%, #3fd6bd40, transparent 58%),radial-gradient(90% 120% at 12% 96%, #3fd6bd26, transparent 62%),linear-gradient(128deg, #123a6e, #061426)" role="img" aria-label="WordPress or hand-coded: which is right for your project?"></div>
+    <div class="blog-card-body">
+      <div class="blog-card-meta"><time datetime="2026/11/20">2026/11/20</time><span>1 min read</span></div>
+      <h3 class="blog-card-title">WordPress or hand-coded: which is right for your project?</h3>
+    </div>
+  </a>
+</article></div>
+</section>
+    <p class="blog-back"><a href="/AxiaPlatform/blog/">&#8592; Back to all articles</a></p>
+  </footer>
 </article>
-<p class="blog-back"><a href="/AxiaPlatform/blog/">← Back to all articles</a></p>
 </div></main>
 <!-- No footer here on purpose. It used to be written in this file, with three
      links instead of the storefront's four, no copyright year, and the tagline

@@ -767,6 +767,50 @@ Object.assign(EDITOR_GLYPHS, {
  table: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M9.5 9.5V20M15 9.5V20"/>'
 });
 
+/* ---- translation panel ---------------------------------------------------
+   Which languages this article exists in, which is stale, and a button to
+   commission one. It reads `a.translations` - the shape blog.translation_state()
+   returns - and falls back to an empty panel if the list was loaded before this
+   existed, so the editor never breaks on a stale payload.
+
+   The panel is deliberately inside the form but not part of readArticleForm():
+   nothing here is saved with the article. A translation is written by its own
+   request, because it costs a provider call and a save must never spend money
+   the editor did not ask to spend. */
+function translationPanel(a){
+ const state=a&&a.translations;
+ if(!state||!Array.isArray(state.languages))return '';
+ const name={fa:T('Persian'),en:T('English')};
+ const rows=state.languages.map(l=>{
+   let badge,act='';
+   if(l.role==='source'){
+     badge=`<span class="tr-badge tr-source">${esc(T('Original'))}</span>`;
+   }else if(l.stale){
+     badge=`<span class="tr-badge tr-stale">${esc(T('Out of date'))}</span>`;
+     act=`<button type="button" class="btn btn-sm btn-quiet" data-act="translate-article" data-lang="${esc(l.lang)}">${esc(T('Translate again'))}</button>`;
+   }else if(l.exists){
+     badge=`<span class="tr-badge tr-done">${esc(T('Up to date'))}</span>`;
+     act=`<button type="button" class="btn btn-sm btn-quiet" data-act="translate-article" data-lang="${esc(l.lang)}">${esc(T('Translate again'))}</button>`;
+   }else{
+     badge=`<span class="tr-badge tr-missing">${esc(T('Not translated'))}</span>`;
+     act=`<button type="button" class="btn btn-sm btn-quiet" data-act="translate-article" data-lang="${esc(l.lang)}"${state.provider?'':' disabled'}>${esc(T('Translate'))}</button>`;
+   }
+   return `<li class="tr-row">
+     <div class="tr-lang"><strong>${esc(name[l.lang]||l.lang)}</strong>
+       <small dir="auto">${esc(l.title||'')}</small></div>
+     ${badge}${act}
+   </li>`;
+ }).join('');
+ return `<div class="field tr-panel">
+   <span>${esc(T('Translations'))}</span>
+   <ul class="tr-list">${rows}</ul>
+   <small class="field-hint">${
+     state.provider
+       ? `${esc(T("The other language is written by the site's translation provider."))} ${esc(T('Editing this article marks it out of date until it is translated again.'))}`
+       : `${esc(T('No translation provider is configured.'))} ${esc(T('The other language shows the original text with a note.'))} ${esc(T('Set AXIA_AGENT_KEY to enable translation.'))}`
+   }</small>
+ </div>`}
+
 function editorHTML(a){
  const tags=(a.tags||[]).join(', ');
  const words=(a.body||'').trim().split(/\s+/).filter(Boolean).length;
@@ -797,6 +841,7 @@ function editorHTML(a){
     </div>
     <small class="field-hint">${esc(T('Line breaks make paragraphs. Use the toolbar for headings, lists, quotes, code and links.'))}</small>
   </div>
+  ${translationPanel(a)}
  </form>`}
 
 /* The editor shows the article as formatted text. The markdown itself lives in
@@ -979,6 +1024,34 @@ function saveArticle(form,status){
    .catch(err=>{
      if(btn){btn.disabled=false;btn.textContent=values.status==='published'?'Publish':'Save draft'}
      toast(err.message)})}
+
+/* ---- commission one translation -----------------------------------------
+   Writes the article first if the form has unsaved edits, because translating
+   a version that is not stored would produce a translation of text the site
+   does not have. Then it asks the server to translate, and re-renders the panel
+   from the state that comes back rather than guessing at it here.
+
+   The button carries the language, so the same code serves both directions -
+   an English article gets a Persian page and a Persian one gets English. */
+function translateArticle(btn){
+ const form=$('[data-form="article"]'); if(!form)return;
+ const id=Number(form.dataset.id||0);
+ if(!id){toast('Save the article before translating it.');return}
+ const lang=btn.dataset.lang||'';
+ const before=btn.textContent;
+ btn.disabled=true; btn.textContent=T('Translating…');
+ api('/api/admin/articles/translate',{method:'POST',body:JSON.stringify({id,lang})})
+   .then(async res=>{
+     const fresh=await api('/api/admin/articles/'+id);
+     const a=(state.articles||[]).find(x=>x.id===id);
+     if(a)a.translations=fresh.translations||res.translations;
+     else state.articles=[...(state.articles||[]),{...fresh}];
+     if(state.articleDraft)state.articleDraft.translations=fresh.translations||res.translations;
+     toast(T('Translation ready.'));
+     $('#pageContent').innerHTML=contentHTML();
+   })
+   .catch(err=>{btn.disabled=false;btn.textContent=before;toast(err.message)})
+}
 
 function previewArticle(){
  const values=readArticleForm(); if(!values)return;
@@ -1515,6 +1588,7 @@ return}
  if(act==='close-article'){state.articleDraft=null;$('#pageContent').innerHTML=contentHTML();return}
  if(act==='article-preview'){previewArticle();return}
  if(act==='save-article'){saveArticle(null,b.dataset.status);return}
+ if(act==='translate-article'){translateArticle(b);return}
  if(act==='edit-article'){openArticle(+b.dataset.id);return}
  if(act==='delete-article'){deleteArticle(+b.dataset.id);return}
  if(act==='product-cancel'){state.productDraft=null;state.page='products';location.hash='#products';if(!state.products.length)fetchPageData();else $('#pageContent').innerHTML=contentHTML();return}

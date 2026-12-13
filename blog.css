@@ -134,48 +134,172 @@ html[data-perf="low"] .blog-card { backdrop-filter: none; -webkit-backdrop-filte
   text-align: center; color: var(--muted); font-size: 14px; line-height: 1.9;
 }
 
-/* ---- article ---------------------------------------------------------- */
+/* ---- article -------------------------------------------------------------
+   Rebuilt in round 60. The old page was one 68ch column centred inside the
+   1120px frame: the cover, the headline, a comparison table and an embedded
+   video all had to fit inside a measure meant for sentences. A table wider
+   than 68 characters pushed out of the column, and because the table itself
+   also carried `display:block; overflow-x:auto` its cells stopped sharing
+   column widths, so it rendered as a stack of ragged blocks. That is what
+   "broken and jumbled" was: not broken markup, two layout decisions fighting.
+
+   The page is now three bands instead of one column:
+
+     hero    full frame - cover, headline, standfirst, byline
+     body    a reading measure plus a contents rail at >=1080px
+     foot    share, other articles, back
+
+   Only the prose keeps a measure. Everything that is not prose - a cover, a
+   table, a figure - gets the width it needs, and a table scrolls inside one
+   frame rather than two. */
+
 .blog-crumbs {
   display: flex; flex-wrap: wrap; gap: 9px; align-items: center;
-  padding: 30px 0 0; font-size: 11px; color: var(--faint);
+  padding: 34px 0 0; font-size: 11.5px; color: var(--faint);
 }
-.blog-crumbs a { color: var(--muted); }
+.blog-crumbs a { color: var(--muted); transition: color .16s; }
 .blog-crumbs a:hover { color: var(--text); }
-.blog-crumbs span:last-child { color: var(--text); }
+.blog-crumbs span:last-child {
+  color: var(--text); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; max-width: 60ch;
+}
 
-.blog-article { max-width: var(--blog-measure); margin-inline: auto; padding-top: 26px; }
-.blog-crumbs { max-width: var(--blog-measure); margin-inline: auto; padding-inline: 0; }
-/* The article's cover, above the title. It bleeds to the edges of the reading
-   column so it reads as a hero rather than an illustration inside the text. */
-.blog-article-cover { margin: 0 0 6px; }
+/* The article is the frame now, not a column inside it. `.container` already
+   caps and centres; a second max-width here is what made half the page empty. */
+.blog-article { max-width: none; margin-inline: 0; padding-top: 20px; }
+
+/* ---- the hero: full frame ------------------------------------------------ */
+.blog-article-hero { position: relative; margin-bottom: 10px; }
+
+.blog-article-cover { margin: 0 0 34px; position: relative; }
 .blog-article-cover .blog-cover,
 .blog-article-cover .blog-cover-art {
-  display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover;
-  border-radius: 18px; border: 1px solid var(--line);
+  display: block; width: 100%; aspect-ratio: 21 / 9; object-fit: cover;
+  border-radius: 20px; border: 1px solid var(--line);
 }
-@media (max-width: 640px) {
-  .blog-article-cover .blog-cover,
-  .blog-article-cover .blog-cover-art { aspect-ratio: 16 / 10; border-radius: 14px; }
-}
-.blog-article-head { padding: 22px 0 30px; border-bottom: 1px solid var(--line); }
-.blog-article-head h1 {
-  font-size: clamp(30px, 4vw, 46px); line-height: 1.32; font-weight: 600;
-  letter-spacing: -0.03em; margin: 16px 0 14px;
-}
-.blog-lede { color: var(--muted); font-size: 16px; line-height: 1.9; margin: 0; }
-.blog-cover { width: 100%; border-radius: 18px; margin: 30px 0 0; border: 1px solid var(--line); }
+/* The generated cover is a gradient with type on it; the real one is a photo.
+   Both fill the same band so the page does not jump between posts. */
+.blog-article-cover .blog-cover-art { background: var(--surface2); }
 
-.blog-prose { font-size: 16px; line-height: 2.05; color: var(--text); padding: 34px 0 10px; }
-.blog-prose h2 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 44px 0 14px; }
-.blog-prose h3 { font-size: 20px; font-weight: 600; margin: 34px 0 12px; }
-.blog-prose h4, .blog-prose h5 { font-size: 16px; font-weight: 650; margin: 28px 0 10px; }
+.blog-article-head {
+  padding: 0 0 34px; border-bottom: 1px solid var(--line);
+}
+/* 21ch is a headline measure, not a paragraph one: at 46px it holds a title of
+   four or five words on a line, which is what makes it read as a headline. */
+.blog-article-head h1 {
+  font-size: clamp(32px, 5vw, 54px); line-height: 1.18; font-weight: 600;
+  letter-spacing: -0.035em; margin: 18px 0 0; max-width: 21ch;
+}
+.blog-article-head .blog-lede {
+  max-width: 60ch; margin: 18px 0 0; color: var(--muted);
+  font-size: clamp(15px, 1.5vw, 18px); line-height: 1.85;
+}
+.blog-article-head .blog-tags { margin-top: 22px; }
+
+.blog-byline {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  font-size: 12px; color: var(--faint); letter-spacing: .01em;
+}
+.blog-byline .dot {
+  width: 3px; height: 3px; border-radius: 50%; background: currentColor;
+  opacity: .55;
+}
+/* A translated article says so in the byline, where a reader looks for
+   provenance, rather than in a banner across the top of the page. */
+.blog-translated {
+  padding: 3px 9px; border-radius: 99px; font-size: 11px;
+  border: 1px solid color-mix(in srgb, var(--blue) 34%, transparent);
+  background: color-mix(in srgb, var(--blue) 11%, transparent);
+  color: var(--text);
+}
+
+/* ---- the body + aside ---------------------------------------------------- */
+/* `minmax(0, ...)` on both sides is load-bearing: a grid column defaults to
+   `auto`, which refuses to go narrower than its content, so one wide table
+   would widen the column and push the aside off the page. */
+.blog-article-body {
+  display: grid; grid-template-columns: minmax(0, 1fr);
+  gap: 0; padding-top: 8px;
+}
+.blog-article-main { min-width: 0; }
+
+@media (min-width: 1080px) {
+  .blog-article-body {
+    grid-template-columns: minmax(0, 68ch) 220px;
+    gap: 56px; align-items: start;
+  }
+}
+
+/* The rail is sticky so the contents list stays available while the reader is
+   deep in the article, which is the only reason to have one. */
+.blog-article-aside { display: none; }
+@media (min-width: 1080px) {
+  .blog-article-aside { display: block; position: sticky; top: 96px; }
+}
+.blog-aside-title {
+  margin: 0 0 12px; font-size: 11px; font-weight: 600; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--faint);
+}
+html[lang="fa"] .blog-aside-title {
+  text-transform: none; letter-spacing: 0; font-size: 12px;
+}
+.blog-toc {
+  list-style: none; margin: 0 0 26px; padding: 0;
+  display: flex; flex-direction: column; gap: 2px;
+  border-inline-start: 1px solid var(--line);
+}
+.blog-toc a {
+  display: block; padding: 5px 0 5px 14px; margin-inline-start: -1px;
+  font-size: 12.5px; line-height: 1.55; color: var(--muted);
+  text-decoration: none; border-inline-start: 1px solid transparent;
+  transition: color .16s, border-color .16s;
+}
+html[lang="fa"] .blog-toc a { padding: 5px 14px 5px 0; }
+.blog-toc a.lvl-3 { padding-inline-start: 28px; font-size: 12px; opacity: .82; }
+html[lang="fa"] .blog-toc a.lvl-3 { padding: 5px 28px 5px 0; }
+.blog-toc a:hover { color: var(--text); }
+.blog-toc a.is-current {
+  color: var(--text); border-inline-start-color: var(--blue);
+}
+
+/* Inside the single-page app the article is mounted under #app, which already
+   carries its own width. The narrow override from round 59 (`#app .blog-article
+   { max-width: 68ch }` in spirit, if not in letter) is replaced here: the hero
+   takes the frame in both contexts, and only the prose keeps a measure. */
+#app .blog-article { max-width: none; margin-inline: 0; padding-top: 18px; }
+#app .blog-prose { max-width: 68ch; }
+#app .blog-lede { max-width: 60ch; }
+
+/* ---- prose ---------------------------------------------------------------
+   The measure lives here and nowhere else. 66ch at 17px is about 75 characters
+   a line; below 60 the text gets ragged, above 80 the eye loses the return. */
+.blog-prose {
+  font-size: 17px; line-height: 1.95; color: var(--text);
+  padding: 34px 0 10px; max-width: 68ch;
+}
+.blog-prose > :first-child { margin-top: 0; }
+.blog-prose h2 {
+  font-size: clamp(23px, 2.6vw, 29px); font-weight: 600; letter-spacing: -0.02em;
+  margin: 52px 0 16px; scroll-margin-top: 96px;
+}
+.blog-prose h3 {
+  font-size: 20px; font-weight: 600; margin: 38px 0 12px; scroll-margin-top: 96px;
+}
+.blog-prose h4, .blog-prose h5 {
+  font-size: 16.5px; font-weight: 650; margin: 30px 0 10px; scroll-margin-top: 96px;
+}
 .blog-prose p { margin: 0 0 20px; }
-.blog-prose a { color: var(--blue); border-bottom: 1px solid rgba(82, 150, 255, .35); }
+.blog-prose a {
+  color: var(--blue); text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--blue) 40%, transparent);
+}
 .blog-prose a:hover { border-bottom-color: var(--blue); }
+.blog-prose strong { font-weight: 620; }
 .blog-prose ul, .blog-prose ol { margin: 0 0 22px; padding-inline-start: 24px; }
 .blog-prose li { margin: 9px 0; }
+.blog-prose li::marker { color: var(--faint); }
 .blog-prose blockquote {
-  margin: 26px 0; padding: 18px 22px; border-inline-start: 3px solid var(--blue);
+  margin: 30px 0; padding: 18px 22px; border-inline-start: 3px solid var(--blue);
   background: var(--blueglow); border-radius: 0 14px 14px 0; color: var(--muted);
 }
 html[lang="fa"] .blog-prose blockquote { border-radius: 14px 0 0 14px; }
@@ -187,37 +311,67 @@ html[lang="fa"] .blog-prose blockquote { border-radius: 14px 0 0 14px; }
 }
 .blog-prose pre {
   background: var(--surface2); border: 1px solid var(--line); border-radius: 14px;
-  padding: 20px; overflow-x: auto; margin: 26px 0; direction: ltr; text-align: left;
+  padding: 20px; overflow-x: auto; margin: 28px 0; direction: ltr; text-align: left;
+  font-size: 13px; line-height: 1.75;
 }
-.blog-prose pre code { background: none; border: 0; padding: 0; font-size: 13px; line-height: 1.75; }
-.blog-prose hr { border: 0; border-top: 1px solid var(--line); margin: 40px 0; }
-/* An image on its own line is a figure, not a paragraph with a picture in it:
-   it gets room above and below, and its alt text is printed underneath as a
-   caption. Before round 59 an image was not rendered at all, so none of this
-   had anything to style. */
+.blog-prose pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+.blog-prose hr { border: 0; border-top: 1px solid var(--line); margin: 44px 0; }
+.blog-prose del { color: var(--faint); }
+
+/* ---- figures -------------------------------------------------------------
+   One border, on the frame, not two - `.blog-prose img` used to add its own
+   round the same picture, which drew a double line inside the figure. */
 .blog-figure { margin: 34px 0; }
-.blog-figure img { display: block; width: 100%; height: auto; }
+.blog-figure img {
+  display: block; width: 100%; height: auto; border-radius: 14px;
+  border: 1px solid var(--line); background: var(--surface2);
+}
 .blog-figure figcaption {
-  margin-top: 12px; font-size: 12px; line-height: 1.7; color: var(--faint);
-  text-align: center; font-style: normal;
+  margin-top: 12px; font-size: 12.5px; line-height: 1.7; color: var(--faint);
+  text-align: start;
 }
 /* An inline image inside a sentence sits on the baseline of the text rather
    than resetting the line height. */
-.blog-prose p img { display: inline-block; vertical-align: middle; max-height: 1.6em; width: auto; }
+.blog-prose p img {
+  display: inline-block; vertical-align: middle; max-height: 1.6em; width: auto;
+  border-radius: 6px; border: 0;
+}
+.blog-prose iframe, .blog-prose video {
+  display: block; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; height: auto;
+  margin: 30px 0; border: 1px solid var(--line); border-radius: 14px; background: #000;
+}
 
-/* A wide table scrolls inside its own frame, so a seven-column comparison does
-   not make the whole page scroll sideways on a phone. The wrapper is the
-   scroll container; the table keeps its own borders. */
+/* ---- tables --------------------------------------------------------------
+   Exactly one scroll container: this wrapper. The table stays a table, so its
+   cells share column widths and the columns line up; `min-width:100%` lets a
+   narrow table fill the measure and a wide one scroll. `display:block` on the
+   table - the round 59 bug - is what made every cell its own block. */
 .blog-table-wrap {
-  margin: 26px 0; overflow-x: auto; overscroll-behavior-x: contain;
+  margin: 28px 0; overflow-x: auto; overscroll-behavior-x: contain;
   border: 1px solid var(--line); border-radius: 14px;
   -webkit-overflow-scrolling: touch;
 }
-.blog-table-wrap table { margin: 0; border: 0; border-radius: 0; min-width: 100%; }
-.blog-table-wrap th:first-child, .blog-table-wrap td:first-child { padding-inline-start: 16px; }
-.blog-table-wrap th:last-child, .blog-table-wrap td:last-child { padding-inline-end: 16px; }
+.blog-prose .blog-table-wrap table,
+.blog-prose table {
+  width: 100%; min-width: 100%; border-collapse: collapse; margin: 0;
+  font-size: 14px; display: table;
+}
+.blog-table-wrap table { border: 0; }
+.blog-prose th, .blog-prose td {
+  padding: 11px 14px; text-align: start; vertical-align: top; line-height: 1.7;
+  border-bottom: 1px solid var(--line);
+}
+.blog-prose th {
+  background: var(--surface2); font-weight: 600; white-space: nowrap;
+  position: sticky; inset-block-start: 0; z-index: 1;
+}
+.blog-prose tr:last-child td { border-bottom: 0; }
+.blog-prose tbody tr { transition: background .14s; }
+.blog-prose tbody tr:hover td { background: color-mix(in srgb, var(--surface2) 70%, transparent); }
 .blog-table-wrap::-webkit-scrollbar { height: 8px; }
-.blog-table-wrap::-webkit-scrollbar-thumb { background: rgba(120, 165, 225, .35); border-radius: 99px; }
+.blog-table-wrap::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--blue) 35%, transparent); border-radius: 99px;
+}
 
 /* Task lists: the checkbox is part of the line, not a bullet beside it. */
 .blog-prose li > input[type="checkbox"] {
@@ -225,66 +379,116 @@ html[lang="fa"] .blog-prose blockquote { border-radius: 14px 0 0 14px; }
   accent-color: var(--blue); cursor: default;
 }
 .blog-prose li:has(> input[type="checkbox"]) { list-style: none; margin-inline-start: -20px; }
-
-/* Nested lists tighten up: the second level is a detail of the first, not a
-   second section. */
+/* Nested lists tighten up: the second level is a detail of the first. */
 .blog-prose li > ul, .blog-prose li > ol { margin: 8px 0 4px; }
-.blog-prose ul ul, .blog-prose ol ol, .blog-prose ul ol, .blog-prose ol ul { padding-inline-start: 22px; }
+.blog-prose ul ul, .blog-prose ol ol,
+.blog-prose ul ol, .blog-prose ol ul { padding-inline-start: 22px; }
 
-/* An embedded video is content, so it keeps 16:9 and never overflows. */
-.blog-prose iframe, .blog-prose video {
-  display: block; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; height: auto;
-  margin: 30px 0; border: 1px solid var(--line); border-radius: 14px; background: #000;
-}
-.blog-prose del { color: var(--faint); }
-.blog-prose img { max-width: 100%; border-radius: 14px; border: 1px solid var(--line); }
-/* Comparison tables are the whole point of some posts, so they get a real
-   style rather than the browser default. Every colour is a token, which is what
-   keeps the table legible in both themes. */
-.blog-prose table {
-  width: 100%; border-collapse: collapse; margin: 28px 0; font-size: 14px;
-  display: block; overflow-x: auto;
-}
-.blog-prose th, .blog-prose td {
-  border: 1px solid var(--line); padding: 10px 13px; text-align: start;
-  vertical-align: top; line-height: 1.75;
-}
-.blog-prose th { background: var(--surface2); font-weight: 600; white-space: nowrap; }
-.blog-prose tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface2) 55%, transparent); }
+/* Justification below the 1080px breakpoint ragged the text with rivers of
+   white between the words; at this measure and in this typeface it never paid
+   for itself, so the article is start-aligned like the rest of the site. */
+html[lang="fa"] .blog-prose { text-align: start; }
 
+/* ---- the foot of the article -------------------------------------------- */
+.blog-foot {
+  margin-top: 56px; padding-top: 30px; border-top: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 34px;
+}
+.blog-share { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.blog-share-label {
+  font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--faint); margin-inline-end: 4px;
+}
+html[lang="fa"] .blog-share-label { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.blog-share a, .blog-share button {
+  display: inline-flex; align-items: center; gap: 7px; font: inherit;
+  padding: 8px 15px; border-radius: 99px; font-size: 12.5px;
+  border: 1px solid var(--line); background: var(--surface2);
+  color: var(--muted); text-decoration: none; cursor: pointer;
+  transition: color .16s, border-color .16s, transform .16s, background .16s;
+}
+.blog-share a:hover, .blog-share button:hover {
+  color: var(--text); border-color: color-mix(in srgb, var(--blue) 45%, transparent);
+  transform: translateY(-1px);
+}
+.blog-share button.is-done {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--blue) 60%, transparent);
+  background: color-mix(in srgb, var(--blue) 14%, var(--surface2));
+}
+
+/* Other articles. The grid is the landing page's grid, so a card at the foot
+   of an article is the same object as a card on the index. */
+.blog-related { display: flex; flex-direction: column; gap: 14px; }
+.blog-related .blog-grid { margin: 0; }
+
+.blog-back {
+  margin: 0; font-size: 13.5px; display: flex; align-items: center; gap: 8px;
+}
+.blog-back a {
+  color: var(--muted); text-decoration: none; display: inline-flex;
+  align-items: center; gap: 7px; padding: 9px 15px; border-radius: 11px;
+  border: 1px solid var(--line); background: var(--surface2);
+  transition: color .16s, border-color .16s, transform .16s;
+}
+.blog-back a:hover {
+  color: var(--text); border-color: color-mix(in srgb, var(--blue) 45%, transparent);
+  transform: translateY(-1px);
+}
+
+/* ---- reading progress ---------------------------------------------------
+   A hairline across the top that fills as the reader moves through the
+   article. Purely decorative and pointer-transparent; hidden for a reader who
+   asked for reduced motion, because it is an animation. */
+.blog-progress {
+  position: fixed; inset-block-start: 0; inset-inline: 0; height: 2px; z-index: 45;
+  background: transparent; pointer-events: none;
+}
+.blog-progress span {
+  display: block; height: 100%; width: 0%;
+  background: linear-gradient(90deg, var(--blue2), var(--blue));
+  box-shadow: 0 0 12px var(--blueglow);
+  transition: width .1s linear;
+}
+@media (prefers-reduced-motion: reduce) { .blog-progress { display: none; } }
+
+/* ---- narrow screens ---------------------------------------------------- */
+@media (max-width: 720px) {
+  .blog-crumbs { padding-top: 22px; }
+  .blog-article-hero { margin-bottom: 0; }
+  .blog-article-cover { margin-bottom: 24px; }
+  .blog-article-cover .blog-cover,
+  .blog-article-cover .blog-cover-art { aspect-ratio: 16 / 10; border-radius: 16px; }
+  .blog-article-head { padding-bottom: 24px; }
+  .blog-article-head h1 { margin-top: 14px; max-width: none; }
+  .blog-prose { font-size: 15.5px; line-height: 1.95; padding-top: 26px; }
+  .blog-prose h2 { margin-top: 42px; }
+  .blog-prose pre { padding: 16px; font-size: 12.5px; border-radius: 12px; }
+  .blog-figure, .blog-table-wrap { margin: 26px 0; }
+  .blog-foot { margin-top: 42px; padding-top: 24px; gap: 26px; }
+  .blog-share a, .blog-share button { padding: 7px 13px; font-size: 12px; }
+}
+/* ---- the closing band ---------------------------------------------------
+   The call to action that used to be a hidden stub with the article's own
+   measure; it now spans the frame like the rest of the foot. */
 .blog-cta {
-  max-width: var(--blog-measure); margin: 64px auto 0; margin-inline: auto; padding: 32px;
+  margin: 64px 0 0; padding: 32px;
   border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--surface); text-align: center;
 }
 .blog-cta h2 { font-size: 22px; font-weight: 600; margin: 0 0 10px; }
 .blog-cta p { color: var(--muted); font-size: 13px; line-height: 1.9; margin: 0 0 20px; }
 
-@media (max-width: 650px) {
-  .blog-main { width: calc(100% - 34px); padding-bottom: 60px; }
-  .blog-hero { padding: 44px 0 30px; }
-  .blog-grid { grid-template-columns: 1fr; }
-  .blog-card-link { padding: 20px; }
-  .blog-prose { font-size: 15px; line-height: 1.95; }
-  .blog-prose h2 { font-size: 22px; }
-  .blog-cta { padding: 24px 20px; margin-top: 44px; }
-}
-
-/* The reading pages use the Persian typeface by default; an English article
-   still reads correctly because the shell sets lang per document. */
-html[lang="fa"] .blog-prose { text-align: justify; text-justify: inter-word; }
-
-/* Shown on the English mirror of an article that has no translation yet. It
-   says so plainly instead of passing the source text off as English. */
+/* ---- an article with no translation yet ---------------------------------
+   Shown when the provider is unavailable or the source is already the page's
+   language. It says so plainly, in the reader's language, rather than passing
+   the source text off as a translation. The border and tint carry the colour
+   and the text uses --text: the light palette's amber is 3.67:1 on white,
+   under AA for 14px, and the house rule is black-on-light, white-on-dark. */
 .blog-notice {
   margin: 0 0 26px;
   padding: 13px 17px;
   border-radius: 12px;
-  /* Amber marks the notice out; it does not colour the words. The light
-     palette's amber is a deep ochre, which measured 3.67:1 on the light page —
-     under AA for 14px text — and the house rule is black-on-light, white-on-
-     dark for every piece of copy. So the border and tint carry the colour and
-     the text uses --text, which is that pair by definition. */
   border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent);
   background: color-mix(in srgb, var(--amber) 9%, transparent);
   color: var(--text);
@@ -307,10 +511,6 @@ html[lang="fa"] .blog-prose { text-align: justify; text-justify: inter-word; }
   text-decoration: none;
 }
 .blog-lang:hover { color: var(--text, #eaf0fa); border-color: rgba(120, 160, 255, .45); }
-
-.blog-back { margin: 32px 0 0; font-size: 14px; }
-.blog-back a { color: var(--muted, #9aa6bb); text-decoration: none; }
-.blog-back a:hover { color: var(--text, #eaf0fa); }
 
 /* A skip link is for keyboard users, so it stays out of the way until it is
    focused — otherwise it renders as a stray line above the header. */

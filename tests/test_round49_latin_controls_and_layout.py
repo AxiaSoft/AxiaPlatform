@@ -160,8 +160,17 @@ class TheArticleFillsTheFrame(unittest.TestCase):
         self.assertNotIn('margin-inline: auto', block)
 
     def test_the_server_pages_keep_their_own_measure(self):
-        """They are standalone reading documents, and did not change."""
-        self.assertIn('max-width: var(--blog-measure)', css_rule('.blog-article', BLOG_CSS))
+        """They are standalone reading documents with their own rules.
+
+        Round 60 changed *which* rule carries the measure, not whether one
+        exists. The article used to be capped at 68ch, which inside a 1120px
+        frame left half the page empty and squeezed the cover, the headline and
+        every table into the reading column. Now the article is the frame and
+        the prose is the only thing with a measure - the same sentence length,
+        in a page that uses its width.
+        """
+        self.assertIn('max-width: none', css_rule('.blog-article', BLOG_CSS))
+        self.assertIn('max-width: 68ch', css_rule('.blog-prose', BLOG_CSS))
 
 
 class TheBrandRowStaysCentred(unittest.TestCase):
