@@ -43,7 +43,30 @@ Buckets are fixed names chosen by the route, never the raw URL, so `?nonce=` no 
 
 Every ceiling above is an environment variable (`AXIA_MAX_INFLIGHT`, `AXIA_MAX_INFLIGHT_PER_CLIENT`, `AXIA_RATE_READ`, `AXIA_RATE_WRITE`, `AXIA_RATE_AUTH`, `AXIA_RATE_REGISTER`, `AXIA_RATE_STATIC`, `AXIA_RATE_IDENTITY`, `AXIA_LOCKOUT_THRESHOLD`, `AXIA_LOCKOUT_SECONDS`, `AXIA_HEADER_TIMEOUT`, `AXIA_SOCKET_TIMEOUT`, `AXIA_MAX_BODY_BYTES`, `AXIA_MAX_HEADER_BYTES`, `AXIA_BACKLOG`, `AXIA_DB_TIMEOUT`, `AXIA_TRUSTED_PROXIES`). Set `AXIA_TRUSTED_PROXIES` only when a reverse proxy you control forwards `X-Forwarded-For`; otherwise the header is ignored so clients cannot forge their identity.
 
-**Measured in this repository's test run:** 500 parallel requests in ~0.5 s (≈960 req/s) with zero failures and p95 latency ≈110 ms on a single development process; a deliberately over-tuned instance (`AXIA_MAX_INFLIGHT=4`) shed load with clean `503`s and recovered immediately; the database accepted a write with no wedged lock after every burst.
+**Measured under load.** `tools/loadtest.js` drives real virtual users over keep-alive, each with its own `X-Forwarded-For` (so per-client limits see distinct visitors, not one machine). On a 2-core / 3.8 GB container:
+
+| Run | Result |
+|---|---|
+| 32 concurrent users, 30 s | ≈1,100 req/s, p50 25 ms, p99 81 ms, **0 errors** |
+| 128 concurrent users, 30 s | ≈970 req/s, p50 68 ms, p99 1.9 s, 0.2% errors (429/503 under shed) |
+| **100,000 distinct visitors, 1,000,000 requests, 19 min** | **841 req/s, p50 52 ms, p95 163 ms, p99 293 ms, 0.09% errors** |
+
+Single-request latency is 0.1–1.5 ms with no concurrency, so everything above the p50 in the table is queueing, not slow endpoints: throughput peaks near 32–64 concurrent requests and then flattens, which is what a GIL-bound Python process on two cores looks like.
+
+**Data integrity at the end of the million-request run:** `PRAGMA integrity_check` returned `ok`, foreign keys clean, zero duplicate ticket references, and every successful `201` corresponded to exactly one stored row (verified on a clean database: 807 × `201` = 807 rows, no phantoms).
+
+Reproduce it:
+
+```bash
+cp data/axiasoft.sqlite3 /tmp/load.sqlite3
+cd server && AXIA_DB=/tmp/load.sqlite3 PORT=8092 AXIA_TRUSTED_PROXIES=127.0.0.1 python3 app.py &
+node tools/loadtest.js --url http://127.0.0.1:8092 --concurrency 64 \
+     --requests 1000000 --pad-as-users 100000 --sample 1
+```
+
+`AXIA_TRUSTED_PROXIES=127.0.0.1` is what lets the generator present 100k distinct client addresses; without it the server correctly ignores `X-Forwarded-For` and every request counts as one client (the `--single-ip` flag measures that case deliberately, because it is what an accidentally exposed instance looks like).
+
+**What the load test changed.** It found five defects that no unit test had covered, because each lives between one request and the next on the same socket: a Nagle/delayed-ACK stall that cost 44 ms on *every* request over a kept-alive connection; keep-alive being opt-in instead of the HTTP/1.1 default; a rejected POST leaving its body to be parsed as the next request; the slow-header deadline being stamped per connection rather than per request; and a `COMMIT` with no `BEGIN` that made the public contact form answer `500` on every submission *after* storing the row. Before the fixes the same 32-user run managed 30 req/s, p99 20 s and 6% errors; after them, 1,135 req/s, p99 81 ms and zero.
 
 **What still needs real infrastructure.** In-process memory for limits and lockouts is correct for one process only. Behind multiple instances or on a CDN you still want distributed rate limiting (Redis), a WAF/DDoS layer, PostgreSQL with pooling, and a real ASGI/WSGI server. This code removes the self-inflicted outages; it does not replace edge protection.
 

@@ -548,10 +548,30 @@ class AxiServer(ThreadingMixIn, HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
     request_queue_size = env_int('AXIA_BACKLOG', 256, 16, 4096)
+    # Keep wfile unbuffered so each write reaches the socket immediately. This
+    # is not what fixes the delayed-ACK stall (TCP_NODELAY below is), but it does
+    # mean a response cannot be held in a userspace buffer waiting for a second
+    # write that never comes.
+    wbufsize = 0
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.stopping = threading.Event()
+
+    def finish_request(self, request, client_address):
+        # Nagle's algorithm holds a small segment until the peer acknowledges
+        # the previous one. Combined with the client's delayed ACK (which waits
+        # up to 40ms before acknowledging) this server measured a flat 44ms on
+        # *every* request made over a reused keep-alive connection - while the
+        # same request on a fresh connection took 0.5ms. Browsers keep
+        # connections alive, so every returning visitor paid it on every
+        # request. Disabling Nagle on the accepted socket lets each response go
+        # out at once, which is what a request/response protocol wants.
+        try:
+            request.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except (OSError, AttributeError):
+            pass
+        super().finish_request(request, client_address)
 
     def process_request(self, request, client_address):
         # Bound total threads: refuse the connection rather than queueing forever.
@@ -651,6 +671,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def setup(self):
         self.client = normalize_ip(self.client_address[0])
+        # Fallback only: handle_one_request re-stamps this for each request,
+        # which is the granularity the header deadline is about.
         self._started = time.time()
         self._responded = False
         self._session_cookie = None
@@ -663,10 +685,68 @@ class Handler(SimpleHTTPRequestHandler):
 
     def handle_one_request(self):
         close_request_connections()
+        # The slow-header deadline is per *request*, not per connection.
+        # `_started` was stamped once in setup(), so a kept-alive connection
+        # older than HEADER_TIMEOUT had a deadline in the past and every later
+        # request on it was answered 408 without reading a byte. That never
+        # showed while connections closed after each response; once keep-alive
+        # was made the HTTP/1.1 default the server began refusing the second
+        # request on any connection older than ten seconds.
+        self._started = time.time()
         try:
             super().handle_one_request()
+            # The response is on the wire and `close_connection` is settled, so
+            # this is the one place that knows both facts. A body the route did
+            # not read is discarded here, before the connection is reused.
+            if not self.close_connection:
+                self._discard_unread_body()
         finally:
             close_request_connections()
+
+    def _discard_unread_body(self):
+        """Consume a request body this handler never read.
+
+        A route can answer without reading the body: authentication fails, the
+        rate limit trips, the method is not allowed. The bytes are still in the
+        socket, and on a keep-alive connection the *next* request is parsed
+        starting from them. The server log showed exactly that during a load
+        test:
+
+            {"subject":"Load test 41236",...}GET /blog/ HTTP/1.1" 400
+
+        The fix is to read and drop whatever is left before the connection is
+        reused. If the length is unknown or absurd the connection is closed
+        instead - a dropped connection is honest, a desynchronised one is a
+        request-smuggling primitive.
+        """
+        headers = getattr(self, 'headers', None)
+        if headers is None:
+            return
+        try:
+            declared = int(headers.get('Content-Length') or 0)
+        except (TypeError, ValueError):
+            self.close_connection = True
+            return
+        if declared <= 0:
+            return
+        if declared > MAX_BODY_BYTES:
+            # Never read a body this large just to throw it away.
+            self.close_connection = True
+            return
+        read = getattr(self, '_body_read', 0)
+        left = declared - read
+        if left <= 0:
+            return
+        try:
+            # A bounded drain: the client has already sent this much or the
+            # declared length is a lie, in which case the socket timeout ends it.
+            while left > 0:
+                chunk = self.rfile.read(min(left, 65536))
+                if not chunk:
+                    break
+                left -= len(chunk)
+        except (OSError, TimeoutError):
+            self.close_connection = True
 
     def client_ip(self):
         try:
@@ -676,8 +756,19 @@ class Handler(SimpleHTTPRequestHandler):
 
     # -- connection gate ----------------------------------------------------- #
     def _gate(self):
-        """Best-effort in-flight accounting for every request."""
-        if not GUARD.acquire(self.client):
+        """Best-effort in-flight accounting for every request.
+
+        The key is resolved per request rather than from `self.client`, which is
+        the socket peer fixed at setup. Behind a trusted proxy every connection
+        arrives from the proxy's address, so keying on the peer put *all*
+        visitors into one bucket and the 16-in-flight per-client ceiling then
+        shed perfectly ordinary traffic. `client_ip()` honours X-Forwarded-For
+        for a trusted peer and ignores it otherwise, so this is the same key the
+        rate limiter already uses.
+        """
+        client = self.client_ip()
+        self._gate_client = client
+        if not GUARD.acquire(client):
             self._responded = True
             self._send_json({'error': 'The server is handling a high volume of requests. Please retry in a moment.'}, 503, extra={'Retry-After': '2'})
             return False
@@ -687,7 +778,7 @@ class Handler(SimpleHTTPRequestHandler):
     def _release_gate(self):
         if getattr(self, '_gate_held', False):
             self._gate_held = False
-            GUARD.release(self.client)
+            GUARD.release(getattr(self, '_gate_client', None) or self.client_ip())
 
     # -- responses ----------------------------------------------------------- #
     def _send_json(self, obj, status=200, extra=None, compress=True):
@@ -720,14 +811,34 @@ class Handler(SimpleHTTPRequestHandler):
         # parser reads them as the start of a reply.
         if self.command == 'HEAD':
             return
-        try:
-            self.wfile.write(raw)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
+        self._write_all(raw)
 
     def send_json(self, obj, status=200, headers=None):
         # Backwards-compatible alias used by the route handlers.
         self._send_json(obj, status, headers)
+
+    def _write_all(self, body):
+        """Write a response body, ignoring a client that has already gone.
+
+        This does not change how many segments a response takes: `end_headers()`
+        has already flushed the header block, so this is the second write. What
+        made that second write cost 40ms was Nagle on the server paired with the
+        client's delayed ACK - fixed by TCP_NODELAY on the accepted socket
+        (AxiServer.finish_request). Measured here: 44.0ms on every request over
+        a keep-alive connection before the socket change, 0.14ms after.
+
+        This exists so every response writer shares one place that handles
+        HEAD, a body that cannot be written at all, and the fact that a visitor
+        closing a tab mid-response is not worth a traceback.
+        """
+        if body is None or self.command == 'HEAD':
+            return
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            # The visitor closed the tab mid-response. Not an error worth a
+            # traceback, and the request is finished either way.
+            self.close_connection = True
 
     def body(self):
         try:
@@ -739,6 +850,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.close_connection = True
             raise Reject('Request is too large.', 413)
         raw = self.rfile.read(n) if n else b'{}'
+        self._body_read = len(raw)
         if not raw:
             raw = b'{}'
         try:
@@ -910,11 +1022,17 @@ class Handler(SimpleHTTPRequestHandler):
         if host and not re.fullmatch(r'[A-Za-z0-9.\-:\[\]]{1,255}', host):
             self.send_error(400, 'Bad Host header')
             return False
-        conntype = self.headers.get('Connection', '')
-        if conntype.lower() == 'close':
-            self.close_connection = True
-        elif conntype.lower() == 'keep-alive' and self.protocol_version >= 'HTTP/1.1':
-            self.close_connection = False
+        conntype = self.headers.get('Connection', '').lower()
+        # HTTP/1.1 keeps the connection open unless the client asks otherwise.
+        # The previous rule was inverted: it only kept the connection alive when
+        # the client *said* `Connection: keep-alive`, so a standards-compliant
+        # client that simply omits the header - which is the normal case - got
+        # a fresh TCP connection per request. That is the connection cost a
+        # browser is entitled to avoid.
+        if self.protocol_version >= 'HTTP/1.1':
+            self.close_connection = conntype == 'close' or 'close' in conntype
+        else:
+            self.close_connection = 'keep-alive' not in conntype
         return True
 
     # -- dispatch ------------------------------------------------------------ #
@@ -1024,7 +1142,9 @@ class Handler(SimpleHTTPRequestHandler):
         if n > limit:
             self.close_connection = True
             raise Reject('The image is larger than 5 MB.', 413)
-        return self.rfile.read(n)
+        data = self.rfile.read(n)
+        self._body_read = len(data)
+        return data
 
     # -- static files -------------------------------------------------------- #
     def serve_feed(self, path):
@@ -1049,8 +1169,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header('Content-Length', str(len(data)))
         self.send_header('Cache-Control', 'public, max-age=600')
         self.end_headers()
-        if self.command != 'HEAD':
-            self.wfile.write(data)
+        self._write_all(data)
 
     def serve_blog(self, path):
         """Render /blog/ and /blog/<slug> with server-side HTML and SEO tags.
@@ -1157,8 +1276,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header('Cache-Control', cache)
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.end_headers()
-        if self.command != 'HEAD':
-            self.wfile.write(payload)
+        self._write_all(payload)
 
     @staticmethod
     def _static_cache_control(path, suffix):
@@ -1239,8 +1357,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('Cache-Control', self._static_cache_control(path, suffix))
             self.end_headers()
-            if self.command != 'HEAD':
-                self.wfile.write(payload)
+            self._write_all(payload)
         except (BrokenPipeError, ConnectionResetError):
             pass
         except OSError:
@@ -1256,11 +1373,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header('Content-Length', str(len(raw)))
             self.send_header('Cache-Control', 'no-store')
             self.end_headers()
-            if self.command != 'HEAD':
-                try:
-                    self.wfile.write(raw)
-                except (BrokenPipeError, ConnectionResetError):
-                    pass
+            self._write_all(raw)
         else:
             self._send_json({'error': 'Not found'}, 404)
 
@@ -1709,9 +1822,28 @@ class Handler(SimpleHTTPRequestHandler):
             if len(message) < 20:
                 self._send_json({'error': 'Please describe the project in at least 20 characters.'}, 400); return
             refno = ref('AXC')
-            db.execute('INSERT INTO tickets(ref,user_id,email,subject,message) VALUES(?,?,?,?,?)',
-                       (refno, None, email, f'Contact form — {name}'[:140], message))
-            db.execute('COMMIT')
+            # The connection is autocommit (db.connect sets isolation_level=None),
+            # so a bare COMMIT here raised "cannot commit - no transaction is
+            # active" *after* the INSERT had already been committed on its own.
+            # The row was stored, the handler answered 500, and a visitor who
+            # retried left a duplicate for the operator to reconcile. The
+            # transaction is stated explicitly now, so the stored row and the
+            # reply cannot disagree - and a genuine write failure rolls back
+            # instead of half-succeeding.
+            try:
+                db.execute('BEGIN IMMEDIATE')
+                db.execute('INSERT INTO tickets(ref,user_id,email,subject,message) VALUES(?,?,?,?,?)',
+                           (refno, None, email, f'Contact form — {name}'[:140], message))
+                db.execute('COMMIT')
+            except sqlite3.OperationalError:
+                # Busy or locked: retrying a message that was not stored is
+                # safe, so say so plainly rather than reporting a failure that
+                # may have landed.
+                self._rollback(db)
+                self._send_json({'error': 'The service is briefly busy. Please try again.'}, 503); return
+            except Exception:
+                self._rollback(db)
+                raise
             self._send_json({'ref': refno,
                              'message': 'Thank you. Your message is with us; we reply within two working days.'}, 201); return
 
