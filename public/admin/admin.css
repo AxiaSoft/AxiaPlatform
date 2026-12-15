@@ -959,3 +959,31 @@ button.spark-bar:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .editor-metadata>.field,.editor-metadata>.editor-fields{margin-bottom:15px}
 @media(max-width:760px){.rte-toolbar{justify-content:flex-start}.rte-page{padding:16px 10px}.rte-surface{min-height:520px;padding:28px 22px}.editor-metadata{padding:14px}}
 .cat-list,.brand-edit-list,.rank-list{max-height:min(46dvh,460px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+
+/* Compact rail keeps section icons available instead of hiding the menu. */
+@media(min-width:761px){
+ .admin-shell.nav-closed .sidebar,html[dir="rtl"] .admin-shell.nav-closed .sidebar{transform:none;width:72px;padding-inline:10px;overflow-x:hidden}
+ .admin-shell.nav-closed .workspace{margin-left:72px;margin-right:0}
+ html[dir="rtl"] .admin-shell.nav-closed .workspace{margin-right:72px;margin-left:0}
+ .admin-shell.nav-closed .side-brand{justify-content:center;padding-inline:0}
+ .admin-shell.nav-closed .side-brand>span:not(.logo-mark),.admin-shell.nav-closed .side-label,.admin-shell.nav-closed .side-link>span:not(.nav-glyph),.admin-shell.nav-closed .sidebar-bottom{display:none}
+ .admin-shell.nav-closed .side-link{justify-content:center;padding-inline:0}
+ .sidebar{transition:width .28s ease,transform .28s ease}
+}
+.icon-close{display:grid;place-items:center;padding:0;line-height:1;flex:none}
+.icon-close svg{display:block;width:16px;height:16px}
+/* Writer controls use the main header and leave when the editor closes. */
+.topbar.is-editing-article{gap:14px}
+.topbar.is-editing-article .top-right,.topbar.is-editing-article .crumb{display:none}
+.topbar .editor-bar{position:static;flex:1;min-width:0;border:0;padding:0;background:transparent;z-index:auto}
+@media(max-width:760px){.topbar.is-editing-article{height:auto;min-height:62px;align-items:center;flex-wrap:wrap;padding-block:8px}.topbar .editor-bar{gap:6px}.topbar .editor-bar-mid{display:none}}
+/* One document scroll area, no fixed-height editing box or clipped long text. */
+.editor-form{padding-top:8px}
+.rte{overflow:visible;border:0;border-radius:0;box-shadow:none;background:transparent}
+.rte-page{display:block;max-height:none;overflow:visible;padding:24px 0;background:transparent}
+.rte-surface{width:min(100%,900px);min-height:60vh;max-height:none;overflow:visible;margin:0 auto;padding:32px clamp(16px,4vw,48px);overflow-wrap:anywhere;word-break:break-word}
+.rte-surface pre,.rte-surface table{max-width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.rte-surface img{max-width:100%;height:auto}
+.order-detail-page .detail-item p{overflow-wrap:anywhere;word-break:break-word}
+.audit-filters{display:flex;flex-wrap:wrap;gap:10px;padding:8px 0 14px}
+.audit-filters label{display:grid;gap:4px;min-width:150px;color:var(--muted);font-size:10px}
