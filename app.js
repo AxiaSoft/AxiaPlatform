@@ -549,15 +549,21 @@ function blogDate(value){
   const p=n=>String(n).padStart(2,'0');
   return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())}`;
 }
+function blogCover(a){
+  if(a.cover)return `<img class="blog-card-cover" src="${esc(/^(?:https?:)?\/\//i.test(a.cover)?a.cover:assetUrl(a.cover))}" alt="${esc(a.title||'')}" loading="lazy" decoding="async">`;
+  const palettes=[['#1b4ea8','#0a1b34','#6aa9ff'],['#0f5c52','#06201d','#52d5b0'],['#3d2a7a','#150d2e','#b2a5ff'],['#7a3b1d','#2a1206','#f4c879'],['#123a6e','#061426','#3fd6bd'],['#5a1f52','#210a1d','#ff9ecb']];
+  let hash=0;Array.from(String(a.slug||a.title||'')).forEach((c,i)=>{hash=(Math.imul(hash,31)+c.codePointAt(0)*(i+7))>>>0});
+  const [start,end,glow]=palettes[hash%palettes.length], angle=110+((hash>>>5)%90);
+  return `<div class="blog-card-cover blog-cover-art" style="background:radial-gradient(120% 140% at 78% 12%, ${glow}40, transparent 58%),radial-gradient(90% 120% at 12% 96%, ${glow}26, transparent 62%),linear-gradient(${angle}deg, ${start}, ${end})" aria-hidden="true"></div>`;
+}
 function blogCard(a){
-  const t=blogCopy();
   const tags=(a.tags||[]).slice(0,3).map(x=>`<span class="blog-tag">${esc(x)}</span>`).join('');
   return `<article class="blog-card"><a class="blog-card-link" href="#/blog/${esc(a.slug)}">
-    <div class="blog-card-meta"><time datetime="${esc(String(a.published_at||'').slice(0,10))}">${esc(blogDate(a.published_at))}</time><span>${esc(a.reading_minutes||1)} ${esc(t.min_read)}</span></div>
-    <h2>${esc(a.title)}</h2>
-    <p>${esc(a.summary||'')}</p>
+    ${blogCover(a)}<div class="blog-card-body">
+    <h2>${esc(a.title)}</h2><p>${esc(a.summary||'')}</p>
     ${tags?`<div class="blog-tags">${tags}</div>`:''}
-  </a></article>`;
+    <div class="blog-card-meta"><time datetime="${esc(String(a.published_at||'').slice(0,10))}">${esc(blogDate(a.published_at))}</time><span>${esc(a.author||'AXIASOFT')}</span></div>
+    </div></a></article>`;
 }
 /* The index. Same frame as the catalog: .container, a .page-head, then the
    grid - so arriving here from the products tab looks like changing tabs and
@@ -706,127 +712,6 @@ function paintThemeIcon(){
     btn.dataset.theme=dark?'dark':'light';
   }
 }
-/* ------------------------------------------------------- low-power devices
-   Frosted panels are the most expensive thing on this page. Every
-   `backdrop-filter` makes the browser re-blur everything behind the element,
-   and the page carries a sticky header, a stack of cards and a modal overlay
-   that all do it. On a phone with 2GB of RAM and four cores that is the
-   difference between scrolling smoothly and scrolling in steps.
-
-   The signals are read once, before first paint, and written to the root as
-   `data-perf="low"`; the stylesheet then drops the blurs, the large ambient
-   gradients and the canvas layer. Nothing is removed from the markup, so a
-   device that does not report any of these - most desktops, and Safari, which
-   reports none of `deviceMemory` - keeps the full glass effect.
-
-   A visitor can override either way with ?perf=low or ?perf=high, which is
-   stored, because the detection is a guess and the person holding the phone
-   is not. */
-const PERF_KEY='axia-perf';
-function detectLowPower(){
-  try{
-    const asked=new URLSearchParams(location.search).get('perf');
-    if(asked==='low'||asked==='high'){localStorage.setItem(PERF_KEY,asked);return asked==='low'}
-    const stored=localStorage.getItem(PERF_KEY);
-    if(stored==='low'||stored==='high')return stored==='low';
-  }catch(e){/* private mode: fall through to the detection */}
-  /* `??` rather than a truthiness test: 0 cores is a possible report and it
-     means "very slow", not "unknown". */
-  const cores=navigator.hardwareConcurrency ?? 0;
-  const memory=navigator.deviceMemory ?? 0;
-  const saveData=!!(navigator.connection && navigator.connection.saveData);
-  const conn=navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  /* Save-Data is the visitor saying so outright, and is trusted alone. */
-  if(saveData)return true;
-  /* The connection is the other unambiguous signal: the glass is a paint cost
-     on a slow device, and a 2G/3G report ("slow-2g", "2g", "3g") is that device
-     saying it cannot keep up. `4g` is what every fast link reports, including
-     fibre, so it is not evidence either way and is skipped. */
-  if(conn && /(^|-)2g$|^3g$/.test(String(conn.effectiveType||'')))return true;
-  /* Core and memory counts are circumstantial, and each browser reports them
-     differently - Firefox caps `hardwareConcurrency` for privacy, Safari
-     reports no `deviceMemory` at all - so the two are weighed together rather
-     than trusted one at a time. The bars moved down for round 53: a phone with
-     four cores and 2GB of RAM is a low-power phone, and it used to keep the
-     glass. Anything at 4GB or above, or with six or more cores, still gets it. */
-  /* Only a *reported* value can be weak. An unreported one (0) is unknown,
-     not zero: a desktop that reports no cores and no memory used to score as
-     the weakest possible device and lost the glass it could easily afford. */
-  let weak=0, known=0;
-  if(cores){
-    known++;
-    if(cores<=2)weak+=2;                 // two cores is unambiguous
-    else if(cores<=4)weak+=1;
-  }
-  if(memory){
-    known++;
-    if(memory<=2)weak+=2;
-    else if(memory<=4)weak+=1;
-  }
-  /* Nothing reported at all: keep the glass. The frame-rate watch behind this
-     will take it off within a second and a half if the device is actually
-     struggling, which is a better answer than assuming it is. */
-  if(!known)return false;
-  return weak>=3;
-}
-function applyPerformanceMode(){
-  const low=detectLowPower();
-  const root=document.documentElement;
-  root.dataset.perf=low?'low':'high';
-  return low;
-}
-/* The numbers a browser reports are a guess; the frame rate is the device
-   answering the question itself.
-
-   This is the case the detectors miss: a laptop with eight cores and 8GB that
-   is throttled, or a tablet that reports its big cores and runs on little ones.
-   For the first couple of seconds after load - which is when the page is
-   heaviest, the first paint of every card and the ambient layers - a rolling
-   median frame interval is watched. If most frames are slower than ~40fps the
-   device is not keeping up, and the glass comes off the same way it would have
-   on a 2-core phone: one `data-perf` attribute change, no reload, no layout
-   shift.
-
-   It only ever downgrades. A fast device is not promoted on the strength of
-   two seconds of idle time, because the guess and the measurement can only
-   disagree in the direction of "this really is slow" - and a visitor who
-   explicitly asked for ?perf=high is never overridden. */
-function watchFrameRate(){
-  if(typeof requestAnimationFrame!=='function')return;
-  try{ if(new URLSearchParams(location.search).get('perf')==='high')return;
-       if(localStorage.getItem(PERF_KEY)==='high')return; }catch(e){}
-  if(document.documentElement.dataset.perf==='low')return;
-  const samples=[];
-  let last=0, raf=0, frames=0;
-  const stop=()=>{ if(raf)cancelAnimationFrame(raf); raf=0; };
-  const tick=(now)=>{
-    if(last){
-      samples.push(now-last);
-      frames++;
-      /* Long enough to average over ~90 frames, short enough that a visitor
-         feels the page ease rather than reads about it. */
-      if(frames>=90){
-        const sorted=samples.slice().sort((a,b)=>a-b);
-        const median=sorted[Math.floor(sorted.length/2)]||0;
-        if(median>25){                       // slower than ~40fps
-          document.documentElement.dataset.perf='low';
-          document.documentElement.dataset.perfWhy='frame-rate';
-        }
-        stop(); return;
-      }
-    }
-    last=now;
-    raf=requestAnimationFrame(tick);
-  };
-  /* Started after the first paint has had a chance to finish, so the initial
-     layout cost is not mistaken for the device. */
-  raf=requestAnimationFrame(()=>{ last=0; tick(performance.now?performance.now():Date.now()); });
-  /* A tab left in the background stops producing frames; without this the
-     measurement would hang half-finished forever. */
-  document.addEventListener('visibilitychange',()=>{ if(document.hidden)stop(); },{once:false});
-}
-applyPerformanceMode();
-watchFrameRate();
 function themeInit(){let t=localStorage.getItem('axia-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.dataset.theme=t;paintThemeIcon()}
 /* The administrator can choose what a first-time visitor sees. A visitor's own
    saved choice always wins - this only decides the default. */

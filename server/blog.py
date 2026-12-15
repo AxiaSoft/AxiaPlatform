@@ -1220,10 +1220,10 @@ def render_index(items, site=None, lang='fa', base=''):
   <a class="blog-card-link" href="{root}/blog/{esc(a['slug'])}/">
     {cover_markup(a, root, css_class='blog-card-cover')}
     <div class="blog-card-body">
-      <div class="blog-card-meta"><time datetime="{esc(_date(a.get('published_at')))}">{esc(_date(a.get('published_at')))}</time><span>{esc(a.get('reading_minutes') or 1)} {t['min_read']}</span></div>
       <h2>{esc(a['title'])}</h2>
       <p>{esc(a.get('summary') or '')}</p>
       {f'<div class="blog-tags">{tags}</div>' if tags else ''}
+      <div class="blog-card-meta"><time datetime="{esc(_date(a.get('published_at')))}">{esc(_date(a.get('published_at')))}</time><span>{esc(a.get('author') or 'AXIASOFT')}</span></div>
     </div>
   </a>
 </article>''')

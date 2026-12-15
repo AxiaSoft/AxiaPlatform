@@ -1012,8 +1012,8 @@ function editorHTML(a){
   </div>
   <div class="field"><span>${esc(T('Article'))}</span>
     <div class="rte">
-      <div class="rte-toolbar" role="toolbar" aria-label="${esc(T('Formatting'))}">${ARTICLE_TOOL_GROUPS.map(group=>`<span class="rte-group">${group.map(([cmd,label,glyph])=>`<button type="button" class="rte-btn" data-rte="${cmd}" title="${esc(T(label))}" aria-label="${esc(T(label))}">${editorGlyph(glyph)}</button>`).join('')}</span>`).join('')}</div>
-      <div class="rte-surface" id="articleBody" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${esc(T('Article body'))}" spellcheck="true">${markdownToEditorHTML(a.body||'')}</div>
+      <div class="rte-toolbar" role="toolbar" aria-label="${esc(T('Formatting'))}">${ARTICLE_TOOL_GROUPS.map((group,i)=>`<div class="rte-group"><div class="rte-group-buttons">${group.map(([cmd,label,glyph])=>`<button type="button" class="rte-btn" data-rte="${cmd}" title="${esc(T(label))}" aria-label="${esc(T(label))}">${editorGlyph(glyph)}<span>${esc(T(label))}</span></button>`).join('')}</div><span class="rte-group-label">${esc(document.documentElement.lang==='fa'?['سبک پاراگراف','قالب متن','پاراگراف','درج و ویرایش'][i]:['Styles','Font','Paragraph','Insert & history'][i])}</span></div>`).join('')}</div>
+      <div class="rte-page"><div class="rte-surface" id="articleBody" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${esc(T('Article body'))}" data-placeholder="${esc(document.documentElement.lang==='fa'?'متن مقاله را اینجا بنویسید…':'Start writing your article…')}" spellcheck="true">${markdownToEditorHTML(a.body||'')}</div></div>
     </div>
     <small class="field-hint">${esc(T('Line breaks make paragraphs. Use the toolbar for headings, lists, quotes, code and links.'))}</small>
   </div>
@@ -1022,15 +1022,39 @@ function editorHTML(a){
 
 /* The editor shows the article as formatted text. The markdown itself lives in
    the hidden store below so nothing is lost while the editor rewrites blocks. */
+function editorInlineHTML(value){
+ const escaped=String(value||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ return escaped.replace(/!\[([^\]]*)\]\(([^\s)]+)\)/g,(all,alt,url)=>/^(?:https?:\/\/|\/(?!\/))/i.test(url)?`<img alt="${alt}" src="${url}">`:all)
+   .replace(/\[([^\]]+)\]\(([^\s)]+)\)/g,(all,text,url)=>/^(?:https?:\/\/|mailto:|\/(?!\/)|#)/i.test(url)?`<a href="${url}">${text}</a>`:all)
+   .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+   .replace(/~~([^~]+)~~/g,'<s>$1</s>')
+   .replace(/`([^`]+)`/g,'<code>$1</code>')
+   .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g,'<em>$1</em>');
+}
+function editorInlineMarkdown(node){
+ if(node.nodeType===3)return node.nodeValue||'';
+ if(node.nodeType!==1)return '';
+ const tag=node.tagName.toLowerCase();
+ if(tag==='br')return '\n';
+ if(tag==='input')return '';
+ const text=[...node.childNodes].map(editorInlineMarkdown).join('');
+ if(tag==='strong'||tag==='b')return `**${text}**`;
+ if(tag==='em'||tag==='i')return `*${text}*`;
+ if(tag==='s'||tag==='strike'||tag==='del')return `~~${text}~~`;
+ if(tag==='code')return `\`${text}\``;
+ if(tag==='a')return `[${text}](${node.getAttribute('href')||''})`;
+ if(tag==='img')return `![${node.getAttribute('alt')||''}](${node.getAttribute('src')||''})`;
+ return text;
+}
 function markdownToEditorHTML(md){
  const esc2=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  return md.split(/\n{2,}/).map(block=>{
    const b=block.trim(); if(!b)return '';
-   if(/^###\s/.test(b))return `<h3>${esc2(b.replace(/^###\s+/,''))}</h3>`;
-   if(/^##\s/.test(b))return `<h2>${esc2(b.replace(/^##\s+/,''))}</h2>`;
-   if(/^#\s/.test(b))return `<h2>${esc2(b.replace(/^#\s+/,''))}</h2>`;
-   if(/^[-*]\s/m.test(b))return `<ul>${b.split('\n').map(l=>`<li>${esc2(l.replace(/^[-*]\s+/,''))}</li>`).join('')}</ul>`;
-   if(/^\d+[.)]\s/m.test(b))return `<ol>${b.split('\n').map(l=>`<li>${esc2(l.replace(/^\d+[.)]\s+/,''))}</li>`).join('')}</ol>`;
+   if(/^###\s/.test(b))return `<h3>${editorInlineHTML(b.replace(/^###\s+/,''))}</h3>`;
+   if(/^##\s/.test(b))return `<h2>${editorInlineHTML(b.replace(/^##\s+/,''))}</h2>`;
+   if(/^#\s/.test(b))return `<h2>${editorInlineHTML(b.replace(/^#\s+/,''))}</h2>`;
+   if(/^[-*]\s/m.test(b))return `<ul>${b.split('\n').map(l=>{const value=l.replace(/^[-*]\s+/,'');const task=value.match(/^\[([ xX])\]\s*/);return `<li>${task?`<input type="checkbox"${task[1].toLowerCase()==='x'?' checked':''}> `:''}${editorInlineHTML(task?value.slice(task[0].length):value)}</li>`}).join('')}</ul>`;
+   if(/^\d+[.)]\s/m.test(b))return `<ol>${b.split('\n').map(l=>`<li>${editorInlineHTML(l.replace(/^\d+[.)]\s+/,''))}</li>`).join('')}</ol>`;
    if(/^>\s?/m.test(b))return `<blockquote>${esc2(b.replace(/^>\s?/gm,''))}</blockquote>`;
    if(/^```/.test(b))return `<pre>${esc2(b.replace(/^```\w*\n?|```$/g,''))}</pre>`;
    if(/^---$/.test(b))return '<hr>';
@@ -1066,7 +1090,7 @@ function markdownToEditorHTML(md){
      return `<table class="rte-table"><thead><tr>${head.map(c=>`<th>${esc2(c)}</th>`).join('')}</tr></thead>`
        +`<tbody>${body.map(r=>`<tr>${head.map((_,n)=>`<td>${esc2(r[n]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
    }
-   return `<p>${esc2(b).replace(/\n/g,'<br>')}</p>`;
+   return `<p>${editorInlineHTML(b).replace(/\n/g,'<br>')}</p>`;
  }).join('')}
 
 /* And back again, so the textarea the server receives is plain markdown. */
@@ -1077,12 +1101,12 @@ function editorHTMLToMarkdown(root){
    if(node.nodeType!==1)return;
    const tag=node.tagName.toLowerCase();
    if(tag==='br')return;
-   const text=node.textContent.trim(); if(!text)return;
+   const text=editorInlineMarkdown(node).trim(); if(!text && !['hr','img','figure','table'].includes(tag))return;
    if(tag==='h2')out.push('## '+text);
    else if(tag==='h3')out.push('### '+text);
    else if(tag==='h4'||tag==='h5')out.push('#### '+text);
-   else if(tag==='ul')out.push([...node.querySelectorAll('li')].map(li=>'- '+li.textContent.trim()).join('\n'));
-   else if(tag==='ol')out.push([...node.querySelectorAll('li')].map((li,i)=>`${i+1}. ${li.textContent.trim()}`).join('\n'));
+   else if(tag==='ul')out.push([...node.querySelectorAll(':scope > li')].map(li=>{const box=li.querySelector('input[type=checkbox]');return '- '+(box?(box.checked?'[x] ':'[ ] '):'')+editorInlineMarkdown(li).trim()}).join('\n'));
+   else if(tag==='ol')out.push([...node.querySelectorAll('li')].map((li,i)=>`${i+1}. ${editorInlineMarkdown(li).trim()}`).join('\n'));
    else if(tag==='blockquote')out.push(node.textContent.trim().split('\n').map(l=>'> '+l).join('\n'));
    else if(tag==='pre')out.push('```\n'+node.textContent.replace(/\n+$/,'')+'\n```');
    else if(tag==='hr')out.push('---');
@@ -1191,9 +1215,11 @@ function wrapSelection(tag){
    Nothing here invents a new markup vocabulary: each dialog writes the
    Markdown the server's renderer already reads. That is the property that
    keeps this preview and the published page from disagreeing. */
-let editorDialogKind='';
+let editorDialogKind='', editorSavedRange=null;
 function openEditorDialog(kind){
  editorDialogKind=kind;
+ const selection=window.getSelection();
+ editorSavedRange=selection&&selection.rangeCount?selection.getRangeAt(0).cloneRange():null;
  if(kind==='link')return showModal(`<div class="modal-head"><h2>${esc(T('Add a link'))}</h2></div>
    <label class="field"><span>${esc(T('Address'))}</span>
      <input id="ed-link-url" value="https://" placeholder="https://…" autocomplete="off"></label>
@@ -1268,6 +1294,7 @@ function insertFromEditorDialog(){
    if(!url||url==='https://'){toast(T('That address is empty.'));return}
    const text=((inDialog('ed-link-text')||{}).value||'').trim()||url;
    closeModal(); surface.focus();
+   if(editorSavedRange && surface.contains(editorSavedRange.commonAncestorContainer)){const sel=window.getSelection();sel.removeAllRanges();sel.addRange(editorSavedRange)}
    document.execCommand('insertHTML',false,`<a href="${esc(url)}">${esc(text)}</a>`);
    return
  }
@@ -1276,6 +1303,7 @@ function insertFromEditorDialog(){
    if(!url){toast(T('That address is empty.'));return}
    const alt=((inDialog('ed-image-alt')||{}).value||'').trim();
    closeModal(); surface.focus();
+   if(editorSavedRange && surface.contains(editorSavedRange.commonAncestorContainer)){const sel=window.getSelection();sel.removeAllRanges();sel.addRange(editorSavedRange)}
    document.execCommand('insertHTML',false,
      `<figure class="rte-figure"><img src="${esc(url)}" alt="${esc(alt)}">`
      + (alt?`<figcaption>${esc(alt)}</figcaption>`:'') + '</figure>');
@@ -1297,6 +1325,7 @@ function insertFromEditorDialog(){
    const md=['| '+head.join(' | ')+' |','| '+head.map(()=>'---').join(' | ')+' |',
      ...body.map(row=>'| '+row.join(' | ')+' |')].join('\n');
    closeModal(); surface.focus();
+   if(editorSavedRange && surface.contains(editorSavedRange.commonAncestorContainer)){const sel=window.getSelection();sel.removeAllRanges();sel.addRange(editorSavedRange)}
    document.execCommand('insertHTML',false,markdownToEditorHTML(md));
    return
  }
@@ -2556,3 +2585,5 @@ window.addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(p&&P
     });
   }
 })();
+
+document.addEventListener('mousedown', e=>{if(e.target.closest('[data-rte]'))e.preventDefault()});

@@ -1948,72 +1948,6 @@ html[data-theme-wipe]::view-transition { pointer-events: none; }
 .picker-option .icon{width:14px;height:14px;color:var(--blue);flex:none}
 .modal .picker{max-width:100%}
 
-/* ------------------------------------------------------- low-power devices -- */
-/* Set by app.js (applyPerformanceMode) from core count, memory, Save-Data or a
-   stored ?perf= choice. The glass is what costs: a `backdrop-filter` re-blurs
-   everything behind its element on every scroll frame, and this page stacks
-   several of them plus two 90px-blurred ambient fields and a canvas.
-
-   Everything here is a downgrade of an effect, never a layout change, so the
-   page keeps its shape and its contrast - the panels become opaque instead of
-   frosted. `!important` is used sparingly and only to beat later, more
-   specific rules that would otherwise re-enable a blur on hover. */
-
-/* Every surface that blurs. The list used to name eight selectors and miss
-   four that are on the same page at the same time - the body's own gradient
-   wash, the footer, the cover chip inside a product card and the category
-   button - so an old phone kept some of the glass it was supposed to lose,
-   which is why the setting looked like it did nothing. `*` is not an option
-   (it would also strip the blur from things added later that need it), so the
-   list is explicit and complete. */
-html[data-perf="low"] .topbar,
-html[data-perf="low"] .card,
-html[data-perf="low"] .button-quiet,
-html[data-perf="low"] .orbit-tag,
-html[data-perf="low"] .modal-overlay,
-html[data-perf="low"] .modal,
-html[data-perf="low"] .chat-panel,
-html[data-perf="low"] .mobile-nav,
-html[data-perf="low"] .mobile-scrim,
-html[data-perf="low"] .preview-bar,
-html[data-perf="low"] .cover-label,
-html[data-perf="low"] .catalog-drawer-btn,
-html[data-perf="low"] .drawer,
-html[data-perf="low"] .footer,
-html[data-perf="low"] body {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-/* Without a blur the translucent surface shows the page through it and text
-   contrast collapses, so the glass surfaces become solid. */
-html[data-perf="low"] .topbar { background: var(--bg2); }
-html[data-perf="low"] .card,
-html[data-perf="low"] .button-quiet,
-html[data-perf="low"] .orbit-tag { background: var(--bg2); }
-
-/* The two ambient fields are fixed-position 90px blurs across the whole
-   viewport: the single most expensive paint on the page. */
-html[data-perf="low"] .ambient { display: none; }
-
-/* Decorative blurs inside cards (the glow behind a category icon, the halo
-   under the CTA band) are pure cost on a weak GPU. */
-html[data-perf="low"] .category-card:after,
-html[data-perf="low"] .feature-panel:before,
-html[data-perf="low"] .cta-band:after,
-html[data-perf="low"] .aurion-core.aurion-logo-hover::before { display: none; }
-
-/* The pointer-following light is a full-card repaint per frame. */
-html[data-perf="low"] .mouse-light::before { display: none !important; }
-
-/* Shadows are cheap to draw but expensive to composite over a blurred
-   background that no longer exists; a lighter one reads the same. */
-html[data-perf="low"] .card { box-shadow: 0 10px 26px rgba(0, 0, 0, .22); }
-
-/* The canvas aurora and the spotlight are switched off in effects.js; this is
-   the belt-and-braces half in case the script runs after a canvas was made. */
-html[data-perf="low"] #fx-canvas { display: none !important; }
-
 /* ------------------------------------------------------------ AURION card -- */
 /* AURION is a page, not a catalog row, so its card borrows the product-card
    shape and gives the cover the brand's teal instead of a generated gradient.
@@ -2032,4 +1966,3 @@ html[data-perf="low"] #fx-canvas { display: none !important; }
 }
 .aurion-cover .cover-mark .icon,
 .aurion-cover .cover-mark svg { width: 74px; height: 74px; }
-html[data-perf="low"] .aurion-cover .cover-mark { filter: none; }

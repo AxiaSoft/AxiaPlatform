@@ -112,10 +112,6 @@ class ThereIsNoGlassInIt(unittest.TestCase):
             value = re.search(re.escape(token) + r':([^;]+);', dark).group(1).strip()
             self.assertRegex(value, r'^#', f'{token} is not opaque: {value}')
 
-    def test_low_power_mode_still_covers_it(self):
-        # It is solid now, so this is belt-and-braces: an ancestor could add a
-        # blur and the panel must not be the exception.
-        self.assertRegex(CSS, r'html\[data-perf="low"\] \.drawer,')
 
 
 class ItIsADrawerAtEveryWidth(unittest.TestCase):
