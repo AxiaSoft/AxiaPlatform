@@ -987,3 +987,9 @@ button.spark-bar:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .order-detail-page .detail-item p{overflow-wrap:anywhere;word-break:break-word}
 .audit-filters{display:flex;flex-wrap:wrap;gap:10px;padding:8px 0 14px}
 .audit-filters label{display:grid;gap:4px;min-width:150px;color:var(--muted);font-size:10px}
+/* The ribbon belongs to the whole editor, flush with the content column and
+   sticky within its scroller, immediately below the persistent main header. */
+.rte-toolbar{position:sticky;top:0;z-index:12;margin-inline:calc(-1 * clamp(18px,3vw,44px));padding:9px clamp(18px,3vw,44px);border-block:1px solid var(--line);background:var(--bg2);box-shadow:0 8px 20px var(--panel-shadow)}
+@media(max-width:760px){.rte-toolbar{margin-inline:-15px;padding-inline:15px}}
+.audit-filters input,.audit-filters select{height:40px;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--surface3);color:var(--text);padding:8px 10px;accent-color:var(--blue)}
+.audit-filters input::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.75}

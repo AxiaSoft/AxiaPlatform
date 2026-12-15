@@ -582,7 +582,7 @@ def build_404(base: str) -> str:
 # URL, and an unchanged file keeps its number so caches still work.
 BUSTER_PREFIXES = {
     'app.js': 'site', 'styles.css': 'site', 'i18n.js': 'site',
-    'admin/admin.js': 'console', 'admin/admin.css': 'console',
+    'admin/admin.js': 'console', 'admin/admin.css': 'console', 'admin/xlsx.js': 'console',
     'effects.js': 'fx', 'effects.css': 'fx', 'brands.js': 'brands',
     'xiona.js': 'xiona', 'icons.js': 'icons', 'blog.css': 'blog',
 }
