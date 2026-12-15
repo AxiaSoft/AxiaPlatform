@@ -429,3 +429,26 @@ STATIC_DIST=/tmp/site2/AxiaPlatform/ node tests/browser/brands.dom.test.mjs
 ```
 
 jsdom is intentionally not a project dependency; these tests are skipped in CI when it is absent. They are not a substitute for a full browser suite or a penetration test.
+
+### Guided hosting setup
+
+The site needs a host capable of running a persistent Python 3 application (or
+container) and a reverse proxy. Static-only hosting and ordinary PHP-only plans
+cannot run the API or admin backend. SQLite, MySQL/MariaDB and PostgreSQL are the
+implemented engines; other database engines are not supported. Install the
+appropriate Python driver (`pymysql` for MySQL/MariaDB, `psycopg` for PostgreSQL)
+into the host's virtual environment first.
+
+Run `python3 tools/setup_host.py` on the host. The wizard asks for connection
+settings, tests remote connectivity and writes `.env` with mode 0600, without
+printing passwords. It refuses to overwrite existing configuration. Start with
+`./run_host.sh` under the host's process manager; use a TLS reverse proxy and set
+`AXIA_ORIGIN`, `AXIA_COOKIE_SECURE=1` and trusted proxy settings appropriate to
+your deployment. Keep `.env`, databases and backups outside any publicly served
+directory. To provision the owner using the same environment, run
+`source .env && python3 server/provision_admin.py`.
+
+The owner-only database page reports connection health, tables and migration
+instructions; it does not remotely change credentials, move data or switch the
+running engine. Back up and migrate data deliberately, and restart the service
+when changing engines. Test restoring backups before production use.

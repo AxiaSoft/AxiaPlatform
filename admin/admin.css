@@ -506,10 +506,9 @@ html[lang="fa"] .article-row h3{line-height:1.65}
    leaves under 600px of viewport. The sidebar already scrolls; these rules keep
    the account block reachable when it does, and shrink the generous top padding
    so more of the nav is visible before scrolling is needed at all. The
-   hamburger stays hidden here: on a desktop the sidebar is always visible, so
-   there is nothing for it to open. */
+   navigation toggle remains available on desktop so the sidebar can close. */
 @media (min-width: 761px) {
-  .mobile-toggle { display: none !important; }
+  .mobile-toggle { display: grid; }
   .sidebar { padding-top: 16px; padding-bottom: 12px; }
 }
 @media (min-width: 761px) and (max-height: 700px) {
@@ -923,3 +922,40 @@ html[lang="fa"] .article-row h3{line-height:1.65}
 .rte-surface{box-sizing:border-box;max-width:800px;min-height:560px;margin:auto;padding:48px 56px;background:var(--bg2);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:4px;overflow-wrap:anywhere}
 .rte-surface img{max-width:100%;height:auto}
 @media(max-width:650px){.rte-page{padding:12px}.rte-surface{padding:24px 20px;min-height:420px}.rte-btn span{display:none}}
+
+/* Desktop sidebar may be closed as well as the mobile drawer. */
+@media(min-width:761px){
+ .mobile-toggle{display:grid}
+ .sidebar{transition:transform .28s ease}
+ .workspace{transition:margin .28s ease}
+ .admin-shell.nav-closed .sidebar{transform:translateX(-105%)}
+ html[dir="rtl"] .admin-shell.nav-closed .sidebar{transform:translateX(105%)}
+ .admin-shell.nav-closed .workspace,html[dir="rtl"] .admin-shell.nav-closed .workspace{margin-inline:0}
+}
+/* Bound repeatable collections, not forms or entire panels: action buttons and
+   the next panel stay visible while their long contents scroll internally. */
+#pageContent > .panel + .panel,#pageContent > form.panel + .panel,#pageContent > .panel + form.panel{margin-top:18px}
+.table-wrap,.article-list,.role-grid,.health-list,.activity-list,.switch-list{max-height:min(46dvh,460px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.table-wrap{max-width:100%}
+.role-grid{padding:2px}
+.chart-point{cursor:pointer;stroke:var(--bg2);stroke-width:2;transition:r .15s}
+.chart-point:hover,.chart-point:focus{r:9;outline:none;stroke:var(--text)}
+.chart-readout{min-height:24px;color:var(--blue);font-size:12px;padding:3px 0}
+button.spark-bar{border:0;background:none;padding:0;cursor:pointer;color:inherit;font:inherit}
+button.spark-bar:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+/* A centered document workspace, not a long settings form. */
+.editor-form{width:100%;max-width:none;margin-inline:auto;gap:24px}
+.editor-form>.field{min-width:0;width:100%}
+.editor-form>.field>.rte{width:100%}
+.rte{border-radius:12px;box-shadow:0 12px 35px var(--panel-shadow)}
+.rte-toolbar{justify-content:safe center;gap:0;white-space:nowrap;scrollbar-width:thin}
+.rte-btn span{display:none}
+.rte-btn{width:38px;height:36px;justify-content:center;padding:0}
+.rte-group-label{font-size:10px}
+.rte-page{display:flex;justify-content:center;max-height:min(72dvh,850px);overflow:auto;padding:36px 24px;background:var(--surface3)}
+.rte-surface{flex:0 1 800px;width:100%;min-height:720px;max-height:none;overflow:visible;margin:0;padding:64px 68px;background:var(--bg2);line-height:1.9;box-shadow:0 8px 28px var(--panel-shadow)}
+.editor-metadata{width:min(100%,800px);margin:0 auto;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.editor-metadata summary{cursor:pointer;font-weight:650;margin-bottom:15px}
+.editor-metadata>.field,.editor-metadata>.editor-fields{margin-bottom:15px}
+@media(max-width:760px){.rte-toolbar{justify-content:flex-start}.rte-page{padding:16px 10px}.rte-surface{min-height:520px;padding:28px 22px}.editor-metadata{padding:14px}}
+.cat-list,.brand-edit-list,.rank-list{max-height:min(46dvh,460px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}

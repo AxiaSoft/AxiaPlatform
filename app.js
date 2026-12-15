@@ -2631,7 +2631,7 @@ function initPointerEffects(){
    if(!r.width||!r.height)return;
    /* Logos are exempt: they are small, and the tilt is the point of them. */
    const isLogo=el.classList.contains('hero-logo')||el.classList.contains('aurion-logo-hover');
-   if(!isLogo&&(r.width>TILT_MAX_W||r.height>TILT_MAX_H)){
+   if(!isLogo&&!el.classList.contains('blog-card')&&(r.width>TILT_MAX_W||r.height>TILT_MAX_H)){
      /* Still light the panel, just do not tip it. */
      if(el.classList.contains('mouse-light')){
        el.classList.add('is-lit');

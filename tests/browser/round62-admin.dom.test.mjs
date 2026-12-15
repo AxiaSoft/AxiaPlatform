@@ -297,5 +297,28 @@ async function sitePage(tab) {
      /never rewrites the live connection|خودبه‌خود بازنویسی نمی‌کند/.test(text), '');
 }
 
+/* Dashboard controls work on desktop and the chart exposes its values. */
+{
+ const { w, doc } = await bootConsole('#dashboard');
+ const toggle=doc.querySelector('[data-act="toggle-nav"]');
+ toggle.click();
+ ck('desktop navigation closes',doc.querySelector('.admin-shell').classList.contains('nav-closed'));
+ toggle.click();
+ ck('desktop navigation opens',!doc.querySelector('.admin-shell').classList.contains('nav-closed'));
+ const point=doc.querySelector('.chart-point');
+ ck('chart has focusable points',!!point && point.getAttribute('tabindex')==='0');
+ if(point){point.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+   ck('chart announces selected value',doc.querySelector('.chart-readout').textContent===point.dataset.chartLabel)}
+}
+{
+ const {w,doc}=await bootConsole('#articles');
+ const add=doc.querySelector('[data-act="new-article"]');
+ ck('new article control is available',!!add);
+ if(add){add.click();const form=doc.querySelector('[data-form="article"]');
+   ck('document workspace renders before metadata',!!form && form.querySelector('.rte-page') && form.querySelector('.editor-metadata') && !!(form.querySelector('.rte-page').compareDocumentPosition(form.querySelector('.editor-metadata')) & w.Node.DOCUMENT_POSITION_FOLLOWING));
+   ck('article surface is editable',form.querySelector('#articleBody')?.getAttribute('contenteditable')==='true');
+ }
+}
+
 console.log(`\n== ${pass}/${pass + fail} round 62 console checks passed ==`);
 process.exit(fail ? 1 : 0);
