@@ -523,7 +523,7 @@ def parse_url(url):
             'port': parsed.port or 5432,
             'user': unquote(parsed.username or ''),
             'password': unquote(parsed.password or ''),
-            'database': (parsed.path or '/').lstrip('/'),
+            'database': unquote((parsed.path or '/').lstrip('/')),
         }
     if scheme in ('mysql', 'mariadb'):
         return 'mysql', {
@@ -531,7 +531,7 @@ def parse_url(url):
             'port': parsed.port or 3306,
             'user': unquote(parsed.username or ''),
             'password': unquote(parsed.password or ''),
-            'database': (parsed.path or '/').lstrip('/'),
+            'database': unquote((parsed.path or '/').lstrip('/')),
         }
     raise DBError('Unsupported database URL scheme: %r' % scheme)
 

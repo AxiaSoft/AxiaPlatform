@@ -400,7 +400,7 @@ class AdminThemeAndLanguageTests(unittest.TestCase):
         # marks instead of four monograms. read_catalog() returns the path
         # stored in the catalog — bare, with no deploy base — and the build
         # prefixes it exactly once afterwards.
-        self.assertEqual(rows[0]['cover'], 'brand/arya-logo.webp')
+        self.assertEqual(rows[0]['cover'], '')
         # And the rows carry what a card renders.
         self.assertEqual(len(rows[0]['features']), 4)
         self.assertTrue(rows[0]['published'])
@@ -676,15 +676,10 @@ class AdminLayoutTests(unittest.TestCase):
                 i += 1
             yield self.css[match.end():i]
 
-    def test_there_is_no_hamburger_on_a_desktop(self):
-        # The drawer and its toggle are a phone affordance only. !important
-        # because the drawer rule sets display on the same element.
-        self.assertRegex(self.css, r'\.mobile-toggle\s*\{\s*display:\s*none\s*!important')
+    def test_desktop_navigation_can_be_closed(self):
+        self.assertIn('.admin-shell.nav-closed .sidebar', self.css)
+        self.assertIn('nav-closed', self.js)
         self.assertTrue(any('.mobile-toggle' in b for b in self._blocks('max-width', 760)))
-        # And nothing above that breakpoint may ever reveal it again.
-        for width in (761, 900, 901, 1024, 1200):
-            for block in self._blocks('min-width', width):
-                self.assertNotRegex(block, r'\.mobile-toggle\s*\{[^}]*display:\s*grid')
 
     def test_the_drawer_keyword_only_applies_below_the_breakpoint(self):
         blocks = list(self._blocks('max-width', 760))
@@ -1195,13 +1190,8 @@ class BrandCatalogTests(unittest.TestCase):
         for brand in data['brands']:
             for field in ('id', 'name', 'nameFa', 'accent'):
                 self.assertTrue(brand.get(field), f'{brand.get("id")} has no {field}')
-            # The operator supplies each mark; the snapshot ships theirs. A path
-            # that names no file is worse than an empty one: the page renders a
-            # broken plate instead of falling back to the monogram.
-            mark = brand.get('mark', '')
-            self.assertTrue(mark, f'{brand.get("id")} ships no artwork')
-            self.assertTrue((ROOT / 'public' / mark).is_file(),
-                            f'{brand.get("id")} points at a missing file: {mark}')
+            self.assertEqual(brand.get('mark'), '')
+            self.assertEqual(brand.get('logo'), '')
 
     def test_the_console_edits_brands(self):
         self.assertIn("['brands'", self.admin_js)
@@ -1279,19 +1269,11 @@ class BrandValidationTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(len(brands), 4)
 
-    def test_the_shipped_brands_carry_their_artwork(self):
-        # These four brands used to ship with no artwork at all: the studio's
-        # earlier logo files were withdrawn because the site should not publish
-        # somebody else's drawings. The operator has since supplied a mark for
-        # each brand, so they now ship one — and the paths must point at a file
-        # that is really in the tree, because a stale path renders as an empty
-        # plate rather than as an error.
+    def test_the_shipped_brands_do_not_carry_artwork(self):
         for brand in self.settings.DEFAULTS['brands']:
-            for key in ('mark', 'logo'):
-                path = brand[key]
-                self.assertTrue(path, f"{brand['id']} ships no {key}")
-                self.assertTrue((ROOT / 'public' / path).is_file(),
-                                f"{brand['id']} {key} points at a missing file: {path}")
+            self.assertEqual(brand['mark'], '')
+            self.assertEqual(brand['logo'], '')
+            self.assertFalse((ROOT / 'public' / 'brand' / (brand['id']+'-logo.webp')).exists())
 
     def test_no_png_brand_artwork_is_left_in_the_tree(self):
         # The supplied artwork is converted to WebP on the way in: the PNGs were

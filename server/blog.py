@@ -1051,6 +1051,7 @@ def shell(head, body, lang='fa', base='', slug='', default_theme=''):
     css_version = asset_version('styles.css')
     fx_version = asset_version('effects.css')
     blog_version = asset_version('blog.css', 'blog')
+    app_version = asset_version('app.js')
     root = base.rstrip('/')
     # The icon and manifest links, at this deployment's prefix. Shared with the
     # storefront, the 404 page and the console so the five <head> blocks cannot
@@ -1147,7 +1148,7 @@ def shell(head, body, lang='fa', base='', slug='', default_theme=''):
 <script src="{root}/i18n.js" defer></script>
 <script src="{root}/icons.js" defer></script>
 <script src="{root}/brands.js" defer></script>
-<script src="{root}/app.js" defer></script>
+<script src="{root}/app.js?v={app_version}" defer></script>
 </body></html>'''
 
 
