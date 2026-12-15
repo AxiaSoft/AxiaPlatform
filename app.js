@@ -1073,7 +1073,7 @@ function productArt(p){
      URL unchanged for an absolute one, so both shapes have to count as usable.
      Testing for '//' alone silently demoted every existing cover to the logo
      fallback. */
-  if(cover&&/^(?:(?:https?:)?\/\/|\/)/i.test(cover)){
+  if(cover&&/^(?:(?:https?:)?\/\/|\/|data:image\/(?:png|jpeg|gif|webp);base64,)/i.test(cover)){
     return `<div class="product-cover has-image"><img src="${esc(cover)}" alt="${esc(p.title)}" loading="lazy" decoding="async" onerror="this.closest('.product-cover').classList.add('cover-failed')"><span class="cover-label">${esc(label)}</span></div>`
   }
   /* No cover: the brand's logo stands in for it. A brand without a logo falls
@@ -1848,10 +1848,11 @@ function applyChrome(){
   if (chat) chat.hidden = !XIONA_ENABLED || !visible('show_assistant');
 
   const footNote = $('.footer-top>p');
-  if (footNote && site.footer_note) footNote.textContent = site.footer_note;
+  if (footNote && typeof site.footer_note === 'string') footNote.textContent = site.footer_note;
 
   const links = $('.footer-links');
-  if (links && !links.querySelector('[data-contact]')) {
+  if (links) {
+    links.querySelectorAll('[data-contact]').forEach(a=>a.remove());
     let extra = '';
     if (site.contact_email) extra += `<a data-contact href="mailto:${esc(site.contact_email)}">${esc(site.contact_email)}</a>`;
     if (site.contact_phone) extra += `<a data-contact href="tel:${esc(String(site.contact_phone).replace(/[^+0-9]/g, ''))}">${esc(site.contact_phone)}</a>`;
@@ -2007,7 +2008,6 @@ const IS_SHOP = !!$('#app');
      come from them. */
   if(!IS_SHOP){
     syncDemoBlogPage();
-    window.addEventListener('storage',e=>{if(e.key==='axia-demo-articles-v1')syncDemoBlogPage()});
     loadSite().then(()=>{applyChrome();applyThemePreference()}).catch(()=>{});
     refresh();
     return;
@@ -2023,7 +2023,19 @@ const IS_SHOP = !!$('#app');
      separately and finishes whenever it finishes. */
   refresh();
   Promise.all([siteReady,productsReady]).then(paint).catch(paint);
-})();if(IS_SHOP)window.addEventListener('hashchange',()=>{if(location.hash.includes('/products?category=')){productFilter=new URLSearchParams(location.hash.split('?')[1]).get('category')||'All'}render();applyChrome();teachXiona();
+})();
+/* A second tab can be the local demo console. Refresh the preview after its
+   saved changes; the real server is intentionally unaffected. */
+window.addEventListener('storage', async e=>{
+  if(!window.AXIA_STATIC_ADAPTER)return;
+  if(e.key!=='axia-demo-settings-v1'&&e.key!=='axia-demo-products-v1'&&e.key!=='axia-demo-articles-v1'&&e.key!==null)return;
+  if(e.key==='axia-demo-settings-v1'||e.key===null){await loadSite();applyThemePreference();applyChrome()}
+  if(IS_SHOP){
+    if(e.key==='axia-demo-products-v1'||e.key===null)await loadProducts();
+    render();applyChrome();paintAnnouncement();teachXiona();
+  }else if(e.key==='axia-demo-articles-v1'||e.key===null){syncDemoBlogPage()}
+});
+if(IS_SHOP)window.addEventListener('hashchange',()=>{if(location.hash.includes('/products?category=')){productFilter=new URLSearchParams(location.hash.split('?')[1]).get('category')||'All'}render();applyChrome();teachXiona();
 /* Jump, not glide. Every tab used to animate the scroll back to the top, so
    a visitor who was reading the bottom of the catalog saw the page slide up
    through the new content before it settled - the tab change read as a
@@ -2846,6 +2858,7 @@ function brandName(brand) {
    there — which is exactly what happened to the header logo. */
 function assetUrl(path) {
   const raw = String(path || '');
+  if (/^(?:(?:https?:)?\/\/|data:image\/(?:png|jpeg|gif|webp);base64,)/i.test(raw)) return raw;
   const base = (window.AXIA_STATIC && window.AXIA_STATIC.base)
     || document.currentScript?.dataset?.base
     || '';

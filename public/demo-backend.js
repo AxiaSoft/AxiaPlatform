@@ -190,7 +190,9 @@
     contact_email: 'email', contact_phone: 'text', github_url: 'link', footer_note: 'text',
     show_catalog: 'bool', show_services: 'bool', show_aurion: 'bool', show_about: 'bool',
     show_contact: 'bool', show_assistant: 'bool', show_prices: 'bool', default_theme: 'theme',
-    brands: 'brands', categories: 'categories'
+    maintenance_mode: 'bool', maintenance_message: 'text', pause_checkout: 'bool', pause_contact: 'bool',
+    show_banner_again: 'integer', occasion: 'occasion', occasion_strength: 'strength',
+    brands: 'brands', categories: 'categories', faq: 'faq'
   };
   var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   var LINK_RE = /^(?:https:\/\/[^\s<>"']+|#\/[a-z0-9/_-]*)$/i;
@@ -212,11 +214,30 @@
         if (['info', 'promo', 'warning'].indexOf(value) < 0) errors[key] = 'Invalid tone.';
       } else if (kind === 'theme') {
         if (['dark', 'light', 'system'].indexOf(value) < 0) errors[key] = 'Invalid theme.';
+      } else if (kind === 'integer') {
+        var number = Number(value);
+        if (String(value).trim() === '' || !Number.isInteger(number) || number < 0 || number > 999) errors[key] = 'Invalid number.';
+        else patch[key] = number;
+      } else if (kind === 'occasion') {
+        if (['none','nowruz','yalda','ramadan','eid_fitr','eid_ghadir','chaharshanbe_suri','sizdah_bedar','muharram','new_year','christmas','valentine','halloween','eid_mubarak','diwali','lunar_new_year'].indexOf(value) < 0) errors[key] = 'Invalid occasion.';
+      } else if (kind === 'strength') {
+        if (['subtle','full'].indexOf(value) < 0) errors[key] = 'Invalid strength.';
+      } else if (kind === 'faq') {
+        if (!Array.isArray(value) || value.length > 20) { errors[key] = 'Invalid questions.'; continue; }
+        var seenQuestions = {}, questions = [];
+        for (var i = 0; i < value.length; i++) {
+          var entry = value[i], question = {};
+          if (!entry || typeof entry !== 'object' || Array.isArray(entry)) { errors[key] = 'Invalid question.'; break; }
+          ['q','a','qFa','aFa'].forEach(function (field) { question[field] = String(entry[field] || '').trim(); });
+          if (!question.q || !question.a || question.q.length > 160 || question.qFa.length > 160 || question.a.length > 900 || question.aFa.length > 900 || seenQuestions[question.q]) { errors[key] = 'Invalid question or answer.'; break; }
+          seenQuestions[question.q] = true; questions.push(question);
+        }
+        if (!errors[key]) patch[key] = questions;
       } else if (kind === 'brands') {
         // One validator, shared with the storefront, so the demo cannot accept a
         // brand the real server would refuse.
         var verdict = window.AXIA_BRANDS_VALIDATE
-          ? window.AXIA_BRANDS_VALIDATE(value)
+          ? window.AXIA_BRANDS_VALIDATE(value, true)
           : { ok: false, error: 'Brand validation is unavailable.' };
         if (!verdict.ok) errors[key] = verdict.error;
         else patch[key] = verdict.brands;
@@ -824,7 +845,8 @@
   };
 
   window.AXIA_DEMO_RESET = function () {
-    try { localStorage.removeItem(STORE_KEY); } catch (err) { /* ignore */ }
+    localStorage.removeItem(STORE_KEY);
+    localStorage.removeItem(SETTINGS_KEY);
     window.location.reload();
   };
 })();

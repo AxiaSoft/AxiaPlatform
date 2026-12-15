@@ -124,11 +124,10 @@
   }
 
   function loadSnapshot() {
+    var edited = demoProducts();
+    if (edited !== null) return Promise.resolve(demoOrder(edited));
     if (!productsPromise) {
-      var edited = demoProducts();
-      if (edited) {
-        productsPromise = Promise.resolve(demoOrder(edited));
-      } else if (Array.isArray(window.AXIA_STATIC && window.AXIA_STATIC.products)) {
+      if (Array.isArray(window.AXIA_STATIC && window.AXIA_STATIC.products)) {
         // The script tag in index.html normally wins; fetch covers the rest.
         productsPromise = Promise.resolve(window.AXIA_STATIC.products);
       } else {
