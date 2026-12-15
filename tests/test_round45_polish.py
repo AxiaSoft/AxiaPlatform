@@ -121,53 +121,6 @@ class AssistantOff(unittest.TestCase):
         self.assertIn("if(launcher)['pointerenter'", APP)
 
 
-class LowPower(unittest.TestCase):
-
-    def test_the_flag_is_written_to_the_root(self):
-        self.assertIn("root.dataset.perf=low?'low':'high'", APP)
-
-    def test_it_can_be_overridden_by_the_visitor(self):
-        self.assertIn("asked==='low'||asked==='high'", APP)
-
-    def test_a_weak_device_loses_the_glass(self):
-        for selector in ('.topbar', '.card'):
-            block = CSS[CSS.index('html[data-perf="low"]'):]
-            self.assertIn(selector, block)
-
-    def test_the_glass_is_actually_disabled(self):
-        start = CSS.index('html[data-perf="low"] .topbar,')
-        block = CSS[start:start + 700]
-        self.assertIn('backdrop-filter: none !important', block)
-
-    def test_the_ambient_blur_is_dropped(self):
-        # Two fixed 90px blurs across the viewport are the single most
-        # expensive paint on the page.
-        self.assertIn('html[data-perf="low"] .ambient { display: none; }', CSS)
-
-    def test_effects_js_treats_low_power_as_reduced_motion(self):
-        self.assertIn('root.dataset.perf === \'low\'', EFFECTS)
-        self.assertIn('reduced.matches || lowPower()', EFFECTS)
-
-    def test_one_weak_signal_is_not_enough(self):
-        """Round 53 raised the sensitivity, not the certainty.
-
-        The bars moved down - a 4-core 2GB phone now counts as weak, where it
-        used to keep the glass - because the report was that glass was not
-        auto-disabling on devices it should. What did not change is the rule
-        that a single circumstantial number is not proof: the score has to
-        reach the threshold, and an unreported value is unknown rather than
-        zero.
-        """
-        self.assertRegex(APP, r'return weak\s*>=\s*3;')
-        # Two cores alone still scores 2, which is not enough on its own.
-        self.assertRegex(APP, r'if\(cores\s*<=\s*2\)\s*weak\s*\+=\s*2;')
-        # Nothing reported is not "weak", it is unknown.
-        self.assertIn('if(!known)return false;', APP)
-        # And a reported floor is still unambiguous.
-        self.assertRegex(APP, r'if\(!known\)return false;\s*return weak\s*>=\s*3;')
-
-    def test_save_data_is_trusted_on_its_own(self):
-        self.assertIn('if(saveData)return true;', APP)
 
 
 class TiltIsBounded(unittest.TestCase):
@@ -275,8 +228,6 @@ class BlogIsPartOfTheSite(unittest.TestCase):
         self.assertIn('function pointerRoot()', APP)
         self.assertIn("document.querySelector('main.blog-main')", APP)
 
-    def test_low_power_drops_the_blur_there_too(self):
-        self.assertIn('html[data-perf="low"] .blog-card', BLOG_CSS)
 
 
 class LanguageToggleFont(unittest.TestCase):

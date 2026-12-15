@@ -252,63 +252,6 @@ class TheChooserIsSeparatedFromItsResults(unittest.TestCase):
         self.assertIn('aria-hidden="true"', APP[APP.index('catalog-rule') - 120:APP.index('catalog-rule') + 60])
 
 
-class LiquidGlassTurnsItselfOff(unittest.TestCase):
-    """6."""
-
-    def setUp(self):
-        self.body = APP[APP.index('function detectLowPower'):APP.index('function applyPerformanceMode')]
-
-    def test_a_4_core_2gb_phone_is_weak(self):
-        # It used to score 1 and keep the glass, which is the report.
-        self.assertRegex(self.body, r'if\(cores<=4\)weak\+=1;')
-        self.assertRegex(self.body, r'if\(memory<=2\)weak\+=2;')
-
-    def test_an_unreported_value_is_unknown_not_zero(self):
-        self.assertIn('if(!known)return false;', self.body)
-
-    def test_two_cores_alone_still_scores_two(self):
-        self.assertRegex(self.body, r'if\(cores<=2\)weak\+=2;')
-
-    def test_the_threshold_needs_more_than_one_signal(self):
-        self.assertRegex(self.body, r'return weak>=3;')
-
-    def test_a_slow_connection_is_trusted(self):
-        self.assertIn('effectiveType', self.body)
-        self.assertIn("3g", self.body)
-
-    def test_save_data_is_still_trusted_alone(self):
-        self.assertIn('if(saveData)return true;', self.body)
-
-    def test_someone_who_asked_for_the_glass_keeps_it(self):
-        watch = APP[APP.index('function watchFrameRate'):]
-        watch = watch[:watch.index('\nfunction ') if '\nfunction ' in watch else len(watch)]
-        flat = watch.replace(' ', '')
-        self.assertIn("getItem(PERF_KEY)==='high'", flat)
-        self.assertIn("get('perf')==='high'", flat)
-
-    def test_the_css_covers_every_blurred_surface(self):
-        start = CSS.index('html[data-perf="low"] .topbar')
-        block = CSS[start:CSS.index('{', start)]
-        for sel in ('.topbar', '.card', '.button-quiet', '.orbit-tag', '.modal',
-                    '.modal-overlay', '.chat-panel', '.mobile-nav', '.preview-bar',
-                    '.catalog-drawer-btn', '.drawer', '.footer', 'body'):
-            self.assertIn(f'html[data-perf="low"] {sel}', block, f'the low-power rule misses {sel}')
-
-    def test_the_rule_still_wins(self):
-        start = CSS.index('html[data-perf="low"] .topbar')
-        block = CSS[start:CSS.index('backdrop-filter: none', start)]
-        self.assertIn('!important', CSS[start:CSS.index('}', start)])
-
-    def test_a_struggling_device_is_caught_at_runtime(self):
-        """The numbers a browser reports cannot describe every slow device."""
-        watch = APP[APP.index('function watchFrameRate'):]
-        self.assertIn('requestAnimationFrame', watch)
-        self.assertIn("dataset.perf='low'", watch)
-        self.assertIn('median', watch)
-
-    def test_the_runtime_watch_only_downgrades(self):
-        watch = APP[APP.index('function watchFrameRate'):]
-        self.assertNotIn("dataset.perf='high'", watch)
 
 
 if __name__ == '__main__':

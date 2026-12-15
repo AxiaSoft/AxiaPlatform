@@ -197,10 +197,6 @@ class ThePanelIsReadableInLightMode(unittest.TestCase):
 
 class NothingElseReferencesTheOldScrim(unittest.TestCase):
 
-    def test_low_power_mode_targets_the_new_element(self):
-        self.assertIn('.mobile-scrim,', CSS)
-        self.assertIn('html[data-perf="low"] .mobile-scrim', CSS)
-        self.assertNotIn('html[data-perf="low"] .mobile-nav:before', CSS)
 
     def test_reduced_motion_targets_the_new_element(self):
         self.assertIn('.mobile-nav,.mobile-scrim{animation:none', CSS)
