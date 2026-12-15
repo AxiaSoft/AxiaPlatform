@@ -236,17 +236,12 @@ class TheCover(unittest.TestCase):
         self.assertIn('background:', blog.cover_art('x'))
         self.assertNotIn('<img', blog.cover_markup({'title': 'T', 'slug': 'x'}))
 
-    def test_the_card_and_the_article_both_carry_it(self):
+    def test_cover_is_on_cards_but_not_in_the_article(self):
         cards = BLOG_PY[BLOG_PY.index('def render_index'):BLOG_PY.index('def render_article')]
         self.assertIn('cover_markup(a, root', cards)
         article = BLOG_PY[BLOG_PY.index('def render_article'):BLOG_PY.index('def render_rss')]
-        self.assertIn('cover_markup(article, root', article)
-
-    def test_the_article_hero_sits_above_the_title(self):
-        article = BLOG_PY[BLOG_PY.index('def render_article'):BLOG_PY.index('def render_rss')]
-        self.assertLess(article.index('blog-article-cover'),
-                        article.index('blog-article-head'),
-                        'the cover is a hero, not an illustration')
+        self.assertNotIn('blog-article-cover', article)
+        self.assertNotIn('cover_markup(article, root', article)
 
 
 class TheTwoRenderersAgree(unittest.TestCase):
