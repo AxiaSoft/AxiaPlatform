@@ -22,3 +22,22 @@ test('untrusted HTML and unsafe link schemes are not rendered', () => {
   assert.ok(!html.includes('<script>'));
   assert.ok(!html.includes('<a '));
 });
+test('validated layout survives editor save and reopen', () => {
+  const md=':::axia right 65 140\n## Heading\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n:::';
+  const root=dom.window.document.createElement('div');
+  root.innerHTML=dom.window.markdownToEditorHTML(md);
+  const layout=root.querySelector('.axia-layout');
+  assert.equal(layout.dataset.width,'65');
+  assert.ok(layout.querySelector('table'));
+  const saved=dom.window.editorHTMLToMarkdown(root);
+  assert.equal(saved,md);
+  root.innerHTML=dom.window.markdownToEditorHTML(saved);
+  assert.equal(root.querySelector('.axia-layout').dataset.align,'right');
+});
+test('embedded media is previewed with safe attributes and preserved', () => {
+  dom.window.eval(`function esc(v){return String(v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))} function T(v){return v}`);
+  const source='<iframe src="https://www.youtube.com/embed/123" onload="alert(1)"></iframe>';
+  const root=dom.window.document.createElement('div');root.innerHTML=dom.window.markdownToEditorHTML(source);
+  assert.ok(root.querySelector('iframe'));assert.equal(root.querySelector('iframe').getAttribute('onload'),null);
+  assert.equal(dom.window.editorHTMLToMarkdown(root),source);
+});

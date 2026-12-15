@@ -2,6 +2,14 @@
 (()=>{
 'use strict';
 const fa={
+  'Embedded media':'رسانه جاسازی‌شده',
+  'Select an article element first.':'ابتدا یکی از عناصر مقاله را انتخاب کنید.',
+  'Element width in percent (20–100)':'عرض عنصر به درصد (۲۰ تا ۱۰۰)',
+  'Text size in percent (50–200)':'اندازه متن به درصد (۵۰ تا ۲۰۰)',
+  'Enter a valid percentage.':'یک درصد معتبر وارد کنید.',
+  'Align left':'تراز چپ','Align center':'تراز وسط','Align right':'تراز راست',
+  'Element width':'عرض عنصر','Text size':'اندازه متن',
+
   'Embedded media (preserved on save)':'رسانه جاسازی‌شده (هنگام ذخیره حفظ می‌شود)',
   'Wait for the cover upload to finish.':'منتظر بمانید تا بارگذاری کاور تمام شود.',
   'Excel export is unavailable.':'خروجی اکسل در دسترس نیست.',
