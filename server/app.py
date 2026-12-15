@@ -35,6 +35,7 @@ import time
 import uuid
 
 import db as database
+import audit_export
 import blog
 import roles
 import agent
@@ -915,8 +916,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def audit(self, user, action, entity, eid):
         db = acquire_db()
-        db.execute('INSERT INTO audit_logs(actor_id,action,entity,entity_id) VALUES(?,?,?,?)',
-                   (user['id'] if user else None, action, entity, str(eid)))
+        db.execute('INSERT INTO audit_logs(actor_id,action,entity,entity_id,actor_role) VALUES(?,?,?,?,?)',
+                   (user['id'] if user else None, action, entity, str(eid), (user or {}).get('role','')))
 
     def create_session(self, db, uid):
         raw = secrets.token_urlsafe(32)
@@ -1675,14 +1676,42 @@ class Handler(SimpleHTTPRequestHandler):
 
             if p == '/api/admin/audit':
                 try:
-                    limit = max(1, min(int((q.get('limit') or ['100'])[0]), 200))
-                except Exception:
+                    limit = max(1, min(int((q.get('limit') or ['100'])[0]), 5000))
+                except (TypeError, ValueError):
                     limit = 100
-                rows = db.execute(
-                    'SELECT a.id,a.action,a.entity,a.entity_id,a.created_at,u.name actor_name,u.email actor_email '
-                    'FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC,a.id DESC LIMIT ?',
-                    (limit,)).fetchall()
-                self._send_json([dict(x) for x in rows]); return
+                where, params = [], []
+                if (q.get('admins') or [''])[0] == '1':
+                    where.append("(a.actor_role='admin' OR (a.actor_role='' AND u.role='admin'))")
+                for key, op, suffix in (('from', '>=', ' 00:00:00'), ('to', '<=', ' 23:59:59')):
+                    value = (q.get(key) or [''])[0]
+                    if value:
+                        try:
+                            datetime.strptime(value, '%Y-%m-%d')
+                        except ValueError:
+                            self._send_json({'error': 'Invalid date'}, 400); return
+                        where.append('a.created_at' + op + '?'); params.append(value + suffix)
+                actor = (q.get('actor') or [''])[0]
+                if actor:
+                    if not actor.isdigit():
+                        self._send_json({'error': 'Invalid administrator'}, 400); return
+                    where.append('a.actor_id=?'); params.append(int(actor))
+                sql = ('SELECT a.id,a.actor_id,a.action,a.entity,a.entity_id,a.created_at,u.name actor_name,u.email actor_email '
+                       'FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id ')
+                if where: sql += 'WHERE ' + ' AND '.join(where) + ' '
+                sql += 'ORDER BY a.created_at DESC,a.id DESC LIMIT ?'
+                rows = [dict(x) for x in db.execute(sql, (*params, limit)).fetchall()]
+                if (q.get('format') or [''])[0] == 'xlsx':
+                    raw = audit_export.workbook(rows)
+                    self._responded = True
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+                    self.send_header('Content-Disposition', 'attachment; filename="axia-admin-activity.xlsx"')
+                    self.send_header('Content-Length', str(len(raw)))
+                    self.send_header('Cache-Control', 'no-store')
+                    self.end_headers()
+                    if self.command != 'HEAD': self._write_all(raw)
+                    return
+                self._send_json(rows); return
 
             m = re.fullmatch(r'/api/admin/orders/(\d+)/history', p)
             if m:
@@ -2531,7 +2560,7 @@ def housekeeping():
             time.sleep(3600)
             with database.connection() as conn:
                 database.prune_sessions(conn)
-                database.prune_audit(conn)
+                database.prune_admin_audit(conn)
         except Exception as exc:
             print('housekeeping error:', repr(exc))
 
@@ -2581,6 +2610,8 @@ def _report_assistant():
 def main():
     init()
     bootstrap_admin()
+    with database.connection() as conn:
+        database.prune_admin_audit(conn)
     threading.Thread(target=housekeeping, daemon=True).start()
     port = int(os.environ.get('PORT', '8000'))
     host = os.environ.get('AXIA_HOST', '0.0.0.0')

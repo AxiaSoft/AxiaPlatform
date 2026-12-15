@@ -129,6 +129,10 @@ def migrate(db):
     if 'admin_role' not in user_cols:
         db.execute("ALTER TABLE users ADD COLUMN admin_role TEXT DEFAULT NULL")
 
+    audit_cols = columns(db, 'audit_logs')
+    if 'actor_role' not in audit_cols:
+        db.execute("ALTER TABLE audit_logs ADD COLUMN actor_role TEXT NOT NULL DEFAULT ''")
+
     # When the visitor last opened each conversation. Without it there is no way
     # to answer "has the team replied?" - every reply looked the same as no
     # reply, which is the report that started this.
@@ -269,6 +273,14 @@ def prune_audit(db, keep=20000):
         'DELETE FROM audit_logs WHERE id NOT IN (SELECT id FROM audit_logs ORDER BY id DESC LIMIT ?)',
         (int(keep),),
     ).rowcount
+
+
+def prune_admin_audit(db, current=None):
+    """Rolling 30-day retention for administrative events, in UTC."""
+    from datetime import datetime, timedelta, timezone
+    current = current or datetime.now(timezone.utc)
+    cutoff = (current - timedelta(days=30)).strftime('%Y-%m-%d %H:%M:%S')
+    return db.execute("DELETE FROM audit_logs WHERE created_at<? AND (actor_role='admin' OR (actor_role='' AND actor_id IN (SELECT id FROM users WHERE role='admin')))", (cutoff,)).rowcount
 
 
 if __name__ == '__main__':

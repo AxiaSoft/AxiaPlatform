@@ -105,6 +105,19 @@ class ApiFlowTests(unittest.TestCase):
             self.csrf_for(self.customer))
         return status, body
 
+    def test_administrator_activity_filter_and_excel_export(self):
+        status, report = self.request(self.admin, '/api/admin/audit?admins=1&limit=100')
+        self.assertEqual(status, 200)
+        self.assertTrue(any(item['action'] == 'login' and item['actor_name'] == 'Flow Administrator' for item in report))
+        status, result = self.request(self.admin, '/api/admin/audit?admins=1&from=not-a-date')
+        self.assertEqual(status, 400)
+        status, _ = self.request(self.anon, '/api/admin/audit?format=xlsx')
+        self.assertEqual(status, 403)
+        with self.admin.open(Request(self.base + '/api/admin/audit?admins=1&format=xlsx'), timeout=15) as response:
+            self.assertEqual(response.status, 200)
+            self.assertIn('spreadsheetml', response.headers['Content-Type'])
+            self.assertTrue(response.read().startswith(b'PK'))
+
     # -- the regression formerly known as "database is locked" ------------ #
     def test_duplicate_registration_does_not_wedge_the_database(self):
         payload = {'name': 'Wedged User', 'email': 'wedge@flow.test', 'password': 'correct horse battery'}

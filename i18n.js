@@ -2,6 +2,13 @@
 (()=>{
 'use strict';
 const fa={
+  'Administrator actions are retained for 30 days.':'فعالیت مدیران به مدت ۳۰ روز نگهداری می‌شود.',
+  'Administrator activity':'فعالیت مدیران',
+  'Back to requests':'بازگشت به درخواست‌ها',
+  'Download Excel':'دانلود اکسل',
+  'Excel export needs the live server.':'برای دریافت اکسل به سرور فعال نیاز است.',
+  'From':'از تاریخ', 'To':'تا تاریخ', 'Last 30 days':'۳۰ روز اخیر',
+
   "Blog":"وبلاگ",
   "Blog articles":"مقاله‌های وبلاگ",
   "New article":"مقالهٔ جدید",

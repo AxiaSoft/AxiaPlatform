@@ -76,7 +76,7 @@ async function bootConsole(hash = '#dashboard', overrides = {}) {
     if (u.includes('/api/me')) body = { user: overrides.user || OWNER, csrf: 'c' };
     else if (u.includes('/api/admin/database')) body = overrides.db || DB_PANEL;
     else if (u.includes('/api/admin/overview')) {
-      body = { counts: {}, orders: [], products: [], tickets: [], settings: SETTINGS, demo: false };
+      body = { counts: {}, orders: overrides.orders || [], products: [], tickets: [], settings: SETTINGS, demo: false };
     } else if (u.includes('/api/admin/settings')) {
       body = { settings: SETTINGS };
     }
@@ -318,6 +318,27 @@ async function sitePage(tab) {
    ck('document workspace renders before metadata',!!form && form.querySelector('.rte-page') && form.querySelector('.editor-metadata') && !!(form.querySelector('.rte-page').compareDocumentPosition(form.querySelector('.editor-metadata')) & w.Node.DOCUMENT_POSITION_FOLLOWING));
    ck('article surface is editable',form.querySelector('#articleBody')?.getAttribute('contenteditable')==='true');
  }
+}
+
+/* Editor header moves into and out of the persistent top bar. */
+{
+ const {w,doc}=await bootConsole('#articles');
+ doc.querySelector('[data-act="new-article"]').click();
+ await settle(30);
+ ck('editor actions appear in main header',!!doc.querySelector('.topbar .editor-bar'));
+ ck('editor actions are not in article body',!doc.querySelector('#pageContent .editor-bar'));
+ doc.querySelector('[data-act="close-article"]').click();
+ await settle(30);
+ ck('main header is restored on editor exit',!doc.querySelector('.topbar .editor-bar')&&!doc.querySelector('.topbar.is-editing-article'));
+}
+{
+ const order={id:51,number:'REQ-51',name:'Customer',email:'test@example.test',phone:'+123456789',product_title:'Site',description:'Full project details',requirements:'Another detail',status:'Submitted',created_at:'2026-01-01'};
+ const {w,doc}=await bootConsole('#orders',{orders:[order]});
+ doc.querySelector('[data-act="view-order"]').click();await settle(20);
+ ck('order details open on page not modal',!!doc.querySelector('.order-detail-page')&&!doc.querySelector('.modal-backdrop'));
+ ck('order page includes phone and project details',doc.querySelector('.order-detail-page').textContent.includes('+123456789')&&doc.querySelector('.order-detail-page').textContent.includes('Full project details'));
+ doc.querySelector('[data-act="orders-back"]').click();
+ ck('back returns to requests',!!doc.querySelector('[data-act="view-order"]'));
 }
 
 console.log(`\n== ${pass}/${pass + fail} round 62 console checks passed ==`);
