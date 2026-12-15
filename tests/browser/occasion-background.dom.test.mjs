@@ -25,7 +25,7 @@ test('every occasion has local artwork and changes the whole page in both intens
  assert.equal(root.style.getPropertyValue('--bg'),'');
 });
 test('generated occasion images use an alpha channel and replace the pattern',()=>{
- const names=['nowruz','yalda','ramadan','eid_fitr','eid_ghadir','chaharshanbe_suri','sizdah_bedar','muharram','new_year','christmas'];
+ const names=[...w.AXIA_OCCASIONS].filter(x=>x!=='none');
  for(const theme of names){
   const png=readFileSync(`public/occasion/${theme}.png`);
   assert.deepEqual([...png.subarray(0,8)],[137,80,78,71,13,10,26,10]);
