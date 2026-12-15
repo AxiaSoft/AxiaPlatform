@@ -42,24 +42,6 @@ main{position:relative;flex:1 0 auto}
 @keyframes trustScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @keyframes trustScrollRtl{from{transform:translateX(0)}to{transform:translateX(50%)}}
 html[dir="rtl"] .trust-track{animation-name:trustScrollRtl}
-/* The brand belt: the catalogue's brand row, travelling.
-
-   .brand-belt owns the frame and the clip; .brand-track is the belt. The
-   animation is the trust strip's, unchanged - translate by exactly half the
-   track, which is seamless because the two halves are identical - and the
-   direction is mirrored for Persian for the same reason: the track is laid out
-   in document order, so RTL readers see it move the way they read.
-
-   This one does NOT take pointer-events: none. The tiles are buttons and the
-   whole point of the control is that a visitor clicks one, so the belt pauses
-   under the pointer and under the keyboard, and only what you can see is
-   clickable - the duplicate half is aria-hidden and taken out of the tab order
-   by paceBrandMarquee().
-
-   The mask is asymmetric because the row has a heading above it and products
-   below: a soft fade on the two ends says "there is more of this row" without
-   a scrollbar, and the tiles that are half faded still click.
-*/
 /* The announcement bar.
    Three tones, and each is a surface plus a border rather than a colour on the
    text: a banner that recolours its own sentence is unreadable in one of the
@@ -82,44 +64,6 @@ html[dir="rtl"] .trust-track{animation-name:trustScrollRtl}
 @media (max-width:560px){
   .announce{gap:10px;padding:9px 13px;font-size:12px;align-items:flex-start}
   .announce-link{display:none}
-}
-.brand-belt{overflow:hidden;margin:6px 0 4px;
-  -webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);
-  mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
-.brand-track{display:flex;align-items:stretch;width:max-content;gap:13px;
-  animation:brandScroll var(--brand-duration,44s) linear infinite;will-change:transform}
-@keyframes brandScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-@keyframes brandScrollRtl{from{transform:translateX(0)}to{transform:translateX(50%)}}
-html[dir="rtl"] .brand-track{animation-name:brandScrollRtl}
-/* Why the belt does NOT stop under the pointer.
-
-   It was written that way first, and Round 52 already established the rule
-   this page follows: a belt that stops whenever the mouse crosses it stops
-   exactly when a visitor happens to move the pointer over the section on the
-   way somewhere else, which reads as a belt that is broken rather than as one
-   that is polite. The tiles move at 34px/s, so a click is not a moving target.
-
-   The keyboard is a different question. A visitor who has tabbed into the row
-   is standing on a tile, and a focused tile that slides out from under the
-   focus ring and off the edge is a control they cannot use. So it stops for
-   focus - and only for focus. */
-.brand-belt:focus-within .brand-track{animation-play-state:paused}
-/* One brand, or a screen with room for all of them, does not need to travel.
-   paceBrandMarquee() adds this class when the belt has nothing to loop; the
-   track centres and the animation is switched off rather than left spinning a
-   track that fits. */
-.brand-belt.is-static{-webkit-mask-image:none;mask-image:none}
-.brand-belt.is-static .brand-track{animation:none;justify-content:center}
-/* A visitor who has asked for less motion gets a row that wraps instead of a
-   belt that moves. It is the same tiles, so nothing is lost but the movement. */
-@media (prefers-reduced-motion: reduce){
-  .brand-track{animation:none!important}
-  .brand-belt{overflow:visible;-webkit-mask-image:none;mask-image:none}
-  .brand-track{width:auto;flex-wrap:wrap;justify-content:center}
-  /* The duplicate half exists only for the loop, so with no loop it goes.
-     :nth-child(n+2) cannot know where the halves split, so the pacer's
-     aria-hidden attribute is what identifies the copy. */
-  .brand-track [aria-hidden="true"]{display:none}
 }
 .card{background:var(--surface);backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}.category-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.category-card{padding:23px 23px 58px;min-height:210px;position:relative;overflow:hidden;transition:transform .25s,border-color .25s}.category-card:hover,.product-card:hover{transform:translateY(-4px);border-color:rgba(100,163,255,.36)}.category-card:after{content:"";position:absolute;right:-34px;bottom:-95px;width:190px;height:190px;border-radius:50%;background:var(--blueglow);filter:blur(30px);pointer-events:none}.category-icon{width:42px;height:42px;border:1px solid var(--line);border-radius:13px;display:grid;place-items:center;color:var(--blue);font-size:18px;background:var(--surface2)}.category-card h3{font-weight:570;font-size:18px;margin:26px 0 8px}.category-card p{font-size:12px;color:var(--muted);line-height:1.65;margin:0;max-width:275px}.arrow-link{position:absolute;right:22px;bottom:20px;color:var(--blue);font-size:18px;pointer-events:none}.two-col{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}.feature-panel{min-height:300px;padding:30px;position:relative;overflow:hidden}.feature-panel .big-symbol{font-size:82px;color:var(--blue);opacity:.76;text-shadow:0 0 40px var(--blueglow);margin-bottom:14px}.feature-panel:before{content:"";position:absolute;width:260px;height:260px;border-radius:50%;background:var(--blueglow);filter:blur(42px);right:-100px;top:-100px;pointer-events:none}.feature-list{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px;margin-top:24px}.feature-item{display:flex;gap:9px;align-items:center;font-size:12px;color:var(--muted)}.check{color:var(--green)}.process{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}.step{padding:17px 12px;border-top:1px solid var(--line);position:relative}.step-num{font-size:10px;letter-spacing:.12em;color:var(--blue)}.step h3{font-size:13px;font-weight:570;margin:15px 0 7px}.step p{font-size:10px;line-height:1.6;color:var(--muted);margin:0}.cta-band{padding:34px 38px;display:flex;justify-content:space-between;align-items:center;gap:28px;position:relative;overflow:hidden}.cta-band:after{content:"";position:absolute;width:300px;height:200px;border-radius:50%;background:var(--blueglow);filter:blur(55px);right:14%;top:-130px;pointer-events:none}.cta-band h2{font-size:26px;font-weight:550;letter-spacing:-.03em;margin:0 0 8px}.cta-band p{font-size:12px;color:var(--muted);margin:0;line-height:1.65}.cta-band>*{position:relative;z-index:1}
 .page-head{padding:68px 0 36px}.page-head h1{font-size:clamp(36px,5vw,56px);font-weight:560;letter-spacing:-.05em;margin:16px 0}.page-head p{font-size:14px;color:var(--muted);max-width:590px;line-height:1.8}.tabs{display:flex;gap:8px;margin:16px 0 28px;flex-wrap:wrap}.tab{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:99px;padding:9px 16px;font-size:11px;cursor:pointer}.tab.active{background:var(--blueglow);border-color:rgba(82,150,255,.43);color:var(--text)}.product-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:17px}.product-card{overflow:hidden;transition:transform .25s,border-color .25s}.product-cover{height:174px;position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 70% 40%,rgba(57,130,255,.32),transparent 48%),linear-gradient(135deg,#111e35,#0c1321)}[data-theme=light] .product-cover{background:radial-gradient(circle at 70% 40%,rgba(57,130,255,.19),transparent 48%),linear-gradient(135deg,#e2edff,#f4f7fc)}.product-cover:after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(120,160,220,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(120,160,220,.05) 1px,transparent 1px);background-size:22px 22px;mask-image:linear-gradient(to bottom,black,transparent)}.cover-mark{font-size:46px;color:#80b8ff;filter:drop-shadow(0 0 20px var(--blueglow));z-index:1}.cover-label{position:absolute;left:14px;top:13px;font-size:8px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;z-index:2}.cover-orb{position:absolute;width:150px;height:150px;border:1px solid rgba(142,187,255,.16);border-radius:50%;transform:rotateX(65deg) rotateZ(22deg)}.product-info{padding:19px}.product-top{display:flex;justify-content:space-between;gap:10px;align-items:center}.badge{font-size:9px;border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:5px 8px;white-space:nowrap}.badge-live{color:var(--green)}.product-info h3{font-size:17px;font-weight:580;margin:14px 0 7px}.product-info p{font-size:11px;line-height:1.7;color:var(--muted);min-height:39px;margin:0}.product-price{font-size:10px;color:var(--blue);margin-top:13px}.product-actions{display:flex;gap:var(--btn-gap);margin-top:16px}.product-actions .button{flex:0 0 auto}.product-detail{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:start;padding:44px 0 90px}.detail-visual{height:400px;position:sticky;top:105px;display:grid;place-items:center}.detail-visual .cover-mark{font-size:95px}

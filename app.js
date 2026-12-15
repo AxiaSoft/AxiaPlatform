@@ -1039,9 +1039,6 @@ window.addEventListener('resize', () => {
   clearTimeout(trustResizeTimer);
   trustResizeTimer = setTimeout(() => {
     if (document.querySelector('.trust-strip')) paceTrustMarquee(document);
-    /* The brand belt has the same problem and the same answer: a belt that
-       filled a laptop leaves the seam showing on a monitor plugged in later. */
-    if (document.querySelector('.brand-belt')) paceBrandMarquee(document);
   }, 150);
 });
 
@@ -2036,7 +2033,7 @@ function render(){let raw=decodeURIComponent(location.hash.slice(1)||'/');let [p
    forgotten, including the ones added later. /admin is exempt - it is not
    routed here, but leaving it out of the exemption would be a trap. */
 if(path!=='/admin'&&underMaintenance(path)){app.innerHTML=maintenancePage();return}
-if(path==='/products'&&!visible('show_catalog')){app.innerHTML=sectionOff('catalog');return}if(path==='/products'){let params=new URLSearchParams(query||'');productFilter=params.get('category')||productFilter;app.innerHTML=catalog();bindFilters();paceBrandMarquee(app);return}
+if(path==='/products'&&!visible('show_catalog')){app.innerHTML=sectionOff('catalog');return}if(path==='/products'){let params=new URLSearchParams(query||'');productFilter=params.get('category')||productFilter;app.innerHTML=catalog();bindFilters();return}
 /* '#/' is the AXIASOFT home. A visitor who follows any link back to it is
    asking for the studio, not for the last product brand they browsed, so the
    brand is dropped here too. Without this the header kept showing e.g. Homa
@@ -3554,100 +3551,6 @@ function bindFilters() {
   }
 }
 
-/* The brand row, as a belt that travels.
-
-   It used to be a wrapping grid: four brands fitted one row, a fifth started a
-   second one that was half empty, and a site with eight brands made the
-   catalogue page noticeably longer before the visitor had seen a single
-   product. The complaint was that the section was "too much scrolling and its
-   marquee does not run" - and the reason no marquee ran is that there was
-   never one here. The moving element on this page was the trust strip under
-   the hero; the brand tiles simply stacked.
-
-   So: one line, moving, the same technique the trust strip uses. Two identical
-   halves and a translate of exactly 50%, which is what makes the loop
-   invisible - at -50% the second half sits precisely where the first one
-   started, so the jump back cannot be seen. Copies per half are decided after
-   layout by paceBrandMarquee(), because four tiles are narrower than a monitor.
-
-   Two things are deliberately different from the trust strip. The tiles are
-   BUTTONS, so this cannot use pointer-events: none, and the belt therefore
-   pauses on hover and on focus-within - a visitor reaching for a brand must be
-   able to land on it. And the duplicate halves are marked aria-hidden and
-   taken out of the tab order, so a keyboard user does not walk the same four
-   brands twice. */
-function brandBelt(cards, fa){
-  if (!cards.length) return '';
-  const one = cards.join('');
-  /* data-brand-copy carries the exact markup the pacer will repeat, for the
-     same reason the trust strip does: a second join() is a second place for the
-     markup and the copy to disagree. It is an attribute, not parsed HTML, and
-     the pacer puts it back through innerHTML only into this element. */
-  const safe = one.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-  return `<div class="brand-belt" data-brand-copy="${safe}">
-    <div class="brand-track">${one}${one}</div>
-  </div>`;
-}
-/* How many copies, and how fast. Same measurement as paceTrustMarquee() and for
-   the same two reasons: a half narrower than the window shows the seam, and a
-   fixed duration over a track that changed length is a different speed. */
-const BRAND_SPEED_PX_PER_S = 34;
-function paceBrandMarquee(root){
-  const scope = root && root.querySelector ? root : document;
-  const belt = scope.querySelector('.brand-belt');
-  const track = belt && belt.querySelector('.brand-track');
-  if (!belt || !track) return;
-  const one = belt.dataset.brandCopy;
-  if (!one) return;
-  /* How many tiles one copy holds. Read once from the markup the template
-     wrote, before the track is rebuilt: perHalf counts COPIES, not tiles, and
-     confusing the two is how the duplicate half ended up with only its first
-     tile reachable. */
-  const perCopy = track.children.length / 2;
-  if (!perCopy) return;
-  const viewport = belt.clientWidth || document.documentElement.clientWidth || 0;
-  let perHalf = 1;
-  const rebuild = () => {
-    track.innerHTML = one.repeat(perHalf) + one.repeat(perHalf);
-    const tilesPerHalf = perCopy * perHalf;
-    [...track.children].forEach((el, i) => {
-      if (i >= tilesPerHalf) {
-        /* The duplicate. Hidden from assistive tech and skipped by Tab, so a
-           keyboard user walks the row once rather than twice. */
-        el.setAttribute('aria-hidden', 'true');
-        el.setAttribute('tabindex', '-1');
-      } else {
-        el.removeAttribute('aria-hidden');
-        el.removeAttribute('tabindex');
-      }
-    });
-  };
-  while (perHalf < 64) {
-    rebuild();
-    /* Stop as soon as one half covers the belt: any more is a longer track
-       moving at the same speed, which is only wasted paint. With no layout
-       (a hidden strip, a test renderer) the first pass stands. */
-    if (!viewport || track.scrollWidth / 2 >= viewport) break;
-    perHalf += 1;
-  }
-  const travel = track.scrollWidth / 2;
-  if (travel) {
-    track.style.setProperty('--brand-duration', `${Math.round(travel / BRAND_SPEED_PX_PER_S)}s`);
-  }
-  /* Only one brand has nothing to loop: one tile cannot travel past a copy of
-     itself, and a belt holding a single tile would slide it out of view and
-     back for no reason. Everything else moves.
-
-     This deliberately does NOT stop when the row happens to fit the window.
-     The report was that the marquee "does not run", and a row that sits still
-     on the operator's own monitor reads as broken however well the reasoning
-     holds - the belt is part of the page's character, and a visitor who does
-     not want motion has prefers-reduced-motion, which the stylesheet honours.
-     The pacer only guarantees that half the track is at least a screen wide,
-     so the loop never shows a seam. */
-  belt.classList.toggle('is-static', perCopy < 2);
-}
-
 /* The brand strip. It renders nothing when the catalog has no branded products,
    so an empty installation shows no dead buttons. */
 function brandStrip() {
@@ -3679,8 +3582,7 @@ function brandStrip() {
         </span>
         <span class="brand-pick-count">${String(items.length)}</span>
       </button>`;
-  });
-  const row = brandBelt(cards, fa);
+  }).join('');
   return `<section class="brand-picker" aria-label="${esc(fa ? 'برندهای محصول' : 'Product brands')}">
     <div class="brand-picker-head">
       <div>
@@ -3689,7 +3591,7 @@ function brandStrip() {
       </div>
       ${active ? `<button class="button button-quiet button-small" type="button" data-brand-clear>${esc(fa ? 'نمایش همه' : 'Show all')}</button>` : ''}
     </div>
-    ${row}
+    <div class="brand-picker-row">${cards}</div>
   </section>`;
 }
 
