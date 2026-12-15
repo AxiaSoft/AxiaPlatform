@@ -1000,7 +1000,7 @@ function editorHTML(a){
  <form data-form="article" class="editor-form" data-id="${a.id||''}">
   <div class="field"><span>${esc(T('Article'))}</span>
     <div class="rte">
-      <div class="rte-toolbar" role="toolbar" aria-label="${esc(T('Formatting'))}">${ARTICLE_TOOL_GROUPS.map((group,i)=>`<div class="rte-group"><div class="rte-group-buttons">${group.map(([cmd,label,glyph])=>`<button type="button" class="rte-btn" data-rte="${cmd}" title="${esc(T(label))}" aria-label="${esc(T(label))}">${editorGlyph(glyph)}<span>${esc(T(label))}</span></button>`).join('')}</div><span class="rte-group-label">${esc(document.documentElement.lang==='fa'?['سبک پاراگراف','قالب متن','پاراگراف','درج و ویرایش'][i]:['Styles','Font','Paragraph','Insert & history'][i])}</span></div>`).join('')}</div>
+      <div class="rte-toolbar" role="toolbar" aria-label="${esc(T('Formatting'))}">${ARTICLE_TOOL_GROUPS.map((group,i)=>`<div class="rte-group"><div class="rte-group-buttons">${group.map(([cmd,label,glyph])=>`<button type="button" class="rte-btn" data-rte="${cmd}" title="${esc(T(label))}" aria-label="${esc(T(label))}">${editorGlyph(glyph)}<span>${esc(T(label))}</span></button>`).join('')}</div><span class="rte-group-label">${esc(document.documentElement.lang==='fa'?['سبک پاراگراف','قالب متن','پاراگراف','درج و ویرایش'][i]:['Styles','Font','Paragraph','Insert & history'][i])}</span></div>`).join('')}<div class="rte-group"><div class="rte-group-buttons">${[['left','Align left','چپ'],['center','Align center','وسط'],['right','Align right','راست']].map(([cmd,label,fa])=>`<button type="button" class="rte-btn" data-layout="${cmd}" title="${esc(T(label))}">${esc(document.documentElement.lang==='fa'?fa:label)}</button>`).join('')}<label class="rte-layout-input">${esc(T('Element width'))}<input type="number" data-layout-value="width" min="20" max="100" value="100" aria-label="${esc(T('Element width'))}">%</label><label class="rte-layout-input">${esc(T('Text size'))}<input type="number" data-layout-value="size" min="50" max="200" value="100" aria-label="${esc(T('Text size'))}">%</label></div><span class="rte-group-label">${document.documentElement.lang==='fa'?'اندازه و تراز':'Size and alignment'}</span></div></div>
       <div class="rte-page"><div class="rte-surface" id="articleBody" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${esc(T('Article body'))}" data-placeholder="${esc(document.documentElement.lang==='fa'?'متن مقاله را اینجا بنویسید…':'Start writing your article…')}" spellcheck="true">${markdownToEditorHTML(a.body||'')}</div></div>
     </div>
     <small class="field-hint">${esc(T('Line breaks make paragraphs. Use the toolbar for headings, lists, quotes, code and links.'))}</small>
@@ -1046,12 +1046,35 @@ function editorInlineMarkdown(node){
  if(tag==='img')return `![${node.getAttribute('alt')||''}](${node.getAttribute('src')||''})`;
  return text;
 }
-function markdownToEditorHTML(md){
+function editorMediaPreview(raw){
+ const template=document.createElement('template');template.innerHTML=raw;
+ const media=template.content.querySelector('iframe,video');
+ if(!media)return '';
+ const src=media.getAttribute('src')||'';
+ if(media.tagName==='IFRAME'){
+   if(!/^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|player\.vimeo\.com|codesandbox\.io|stackblitz\.com)\//i.test(src))return '';
+   return `<iframe src="${esc(src)}" loading="lazy" referrerpolicy="no-referrer" title="${esc(T('Embedded media'))}"></iframe>`;
+ }
+ if(!/^(?:https?:\/\/|\/(?!\/))/i.test(src))return '';
+ return `<video src="${esc(src)}" controls playsinline preload="metadata"></video>`;
+}
+function markdownToEditorHTML(md, allowLayout=true){
+ if(allowLayout){
+   const re=/^:::axia (left|center|right) (\d{1,3}) (\d{1,3})\s*\n([\s\S]*?)^:::\s*$/gm;
+   let last=0,out='',m;
+   while((m=re.exec(md))){
+     const width=+m[2],size=+m[3];if(width<20||width>100||size<50||size>200)continue;
+     out+=markdownToEditorHTML(md.slice(last,m.index),false);
+     out+=`<div class="axia-layout" data-align="${m[1]}" data-width="${width}" data-size="${size}" style="${editorLayoutStyle(m[1],width,size)}">${markdownToEditorHTML(m[4],false)}</div>`;
+     last=re.lastIndex;
+   }
+   if(last)return out+markdownToEditorHTML(md.slice(last),false);
+ }
  const esc2=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  return md.split(/\n{2,}/).map(block=>{
    const b=block.trim(); if(!b)return '';
    /* Preserve legacy raw media without executing markup in the editor. */
-   if(/^<(?:figure|iframe|video|source)\b/i.test(b))return `<div class="rte-preserved-media" contenteditable="false" data-raw-media="${esc2(b)}">${esc2(T('Embedded media (preserved on save)'))}</div>`;
+   if(/^<(?:figure|iframe|video|source)\b/i.test(b))return `<div class="rte-preserved-media" contenteditable="false" data-raw-media="${esc2(b)}">${editorMediaPreview(b)||esc2(T('Embedded media (preserved on save)'))}</div>`;
    if(/^###\s/.test(b))return `<h3>${editorInlineHTML(b.replace(/^###\s+/,''))}</h3>`;
    if(/^##\s/.test(b))return `<h2>${editorInlineHTML(b.replace(/^##\s+/,''))}</h2>`;
    if(/^#\s/.test(b))return `<h2>${editorInlineHTML(b.replace(/^#\s+/,''))}</h2>`;
@@ -1102,6 +1125,12 @@ function editorHTMLToMarkdown(root){
    if(node.nodeType===3){const t=node.textContent.trim();if(t)out.push(t);return}
    if(node.nodeType!==1)return;
    const tag=node.tagName.toLowerCase();
+   if(node.classList.contains('axia-layout')){
+     const align=['left','center','right'].includes(node.dataset.align)?node.dataset.align:'center';
+     const width=Math.max(20,Math.min(100,parseInt(node.dataset.width,10)||100));
+     const size=Math.max(50,Math.min(200,parseInt(node.dataset.size,10)||100));
+     out.push(`:::axia ${align} ${width} ${size}\n${editorHTMLToMarkdown(node)}\n:::`);return;
+   }
    if(node.hasAttribute('data-raw-media')){out.push(node.getAttribute('data-raw-media'));return}
    if(tag==='br')return;
    const text=editorInlineMarkdown(node).trim(); if(!text && !['hr','img','figure','table'].includes(tag))return;
@@ -1143,7 +1172,38 @@ function editorHTMLToMarkdown(root){
  });
  return out.join('\n\n')}
 
+/* Layout wraps one block rather than accepting arbitrary HTML or CSS. */
+function editorLayoutStyle(align,width,size){
+ const margin={left:'0 auto 0 0',center:'0 auto',right:'0 0 0 auto'}[align]||'0 auto';
+ return `width:${width}%;margin:${margin};text-align:${align};font-size:${size}%`;
+}
+let editorLayoutTarget=null;
+function applyEditorLayout(action,value){
+ const surface=$('#articleBody');if(!surface)return;
+ const sel=window.getSelection();let node=sel&&sel.anchorNode;
+ if(node&&node.nodeType!==1)node=node.parentElement;
+ let target=node&&surface.contains(node)?node:null;
+ if(editorLayoutTarget&&surface.contains(editorLayoutTarget)&&(editorLayoutTarget.matches('.rte-preserved-media')||editorLayoutTarget.querySelector('.rte-preserved-media')))target=editorLayoutTarget;
+ if(target===surface)target=null;
+ while(target&&target.parentElement!==surface)target=target.parentElement;
+ if(!target&&editorLayoutTarget&&surface.contains(editorLayoutTarget))target=editorLayoutTarget;
+ if(!target){toast(T('Select an article element first.'));return}
+ let wrapper=target.classList.contains('axia-layout')?target:null;
+ let align=wrapper?.dataset.align||'center',width=+(wrapper?.dataset.width||100),size=+(wrapper?.dataset.size||100);
+ if(action==='left'||action==='center'||action==='right')align=action;
+ else {
+   const isWidth=action==='width';
+   const n=Number(String(value||'').trim());if(!Number.isInteger(n)||n<(isWidth?20:50)||n>(isWidth?100:200)){toast(T('Enter a valid percentage.'));return}
+   if(isWidth)width=n;else size=n;
+ }
+ if(!wrapper){wrapper=document.createElement('div');wrapper.className='axia-layout';target.before(wrapper);wrapper.appendChild(target)}
+ wrapper.dataset.align=align;wrapper.dataset.width=width;wrapper.dataset.size=size;wrapper.setAttribute('style',editorLayoutStyle(align,width,size));editorLayoutTarget=wrapper;
+}
+
 /* ---- editor behaviour ------------------------------------------------- */
+root.addEventListener('change',e=>{const input=e.target.closest('[data-layout-value]');if(input)applyEditorLayout(input.dataset.layoutValue,input.value)});
+document.addEventListener('mousedown',e=>{const surface=$('#articleBody');let node=e.target;if(surface&&surface.contains(node)&&node!==surface){while(node.parentElement&&node.parentElement!==surface)node=node.parentElement;editorLayoutTarget=node}});
+
 
 /* Format the current selection. Uses execCommand deliberately: it is the only
    formatting API that behaves the same across Chrome, Firefox and Safari, and
@@ -1970,6 +2030,7 @@ state.siteTab=siteTab.dataset.siteTab;
 state.dirty=false;
 $('#pageContent').innerHTML=contentHTML();
 return}
+ const layoutBtn=e.target.closest('[data-layout]');if(layoutBtn){applyEditorLayout(layoutBtn.dataset.layout);return}
  const rteBtn=e.target.closest('[data-rte]');
  if(rteBtn){applyFormat(rteBtn.dataset.rte);return}
  const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act;
@@ -2606,7 +2667,9 @@ window.addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(p&&P
     });
   }
 function syncEditorHeader(){
- const content=$('#pageContent'), top=$('.topbar');if(!content||!top)return;
+ const content=$('#pageContent'), top=$('.topbar'),workspace=$('.workspace');if(!content||!top||!workspace)return;
+ const toolbar=$('.rte-toolbar',content), old=$(':scope > .rte-toolbar',workspace);
+ if(state.page==='articles'&&state.articleDraft){if(toolbar){old?.remove();workspace.insertBefore(toolbar,content)}}else old?.remove();
  const present=$('.editor-bar',content), previous=$('.editor-bar',top);
  if(state.page==='articles'&&state.articleDraft){if(present){previous?.remove();top.classList.add('is-editing-article');top.appendChild(present)}}
  else {previous?.remove();top.classList.remove('is-editing-article')}
@@ -2623,7 +2686,7 @@ async function exportAudit(){
 
 })();
 
-document.addEventListener('mousedown', e=>{if(e.target.closest('[data-rte]'))e.preventDefault()});
+document.addEventListener('mousedown', e=>{if(e.target.closest('[data-rte],[data-layout]'))e.preventDefault()});
 
 document.addEventListener('click',e=>{const point=e.target.closest('[data-chart-label]');if(!point)return;const box=point.closest('.panel')?.querySelector('.chart-readout');if(box)box.textContent=point.dataset.chartLabel});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.chart-point')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});

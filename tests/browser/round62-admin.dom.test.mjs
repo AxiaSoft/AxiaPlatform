@@ -327,6 +327,14 @@ async function sitePage(tab) {
  await settle(30);
  ck('editor actions appear in main header',!!doc.querySelector('.topbar .editor-bar'));
  ck('editor actions are not in article body',!doc.querySelector('#pageContent .editor-bar'));
+ ck('formatting ribbon is outside the scroll container',!!doc.querySelector('.workspace > .rte-toolbar')&&!doc.querySelector('#pageContent .rte-toolbar'));
+ const surface=doc.querySelector('#articleBody');surface.innerHTML='<p>Editable content</p>';
+ const p=surface.querySelector('p');p.dispatchEvent(new w.MouseEvent('mousedown',{bubbles:true}));
+ doc.querySelector('[data-layout="right"]').click();
+ ck('alignment applies to the selected block',surface.querySelector('.axia-layout')?.dataset.align==='right');
+ const width=doc.querySelector('[data-layout-value="width"]');width.value='65';width.dispatchEvent(new w.Event('change',{bubbles:true}));
+ ck('width applies to the selected block',surface.querySelector('.axia-layout')?.dataset.width==='65');
+
  doc.querySelector('[data-act="close-article"]').click();
  await settle(30);
  ck('main header is restored on editor exit',!doc.querySelector('.topbar .editor-bar')&&!doc.querySelector('.topbar.is-editing-article'));

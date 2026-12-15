@@ -993,3 +993,15 @@ button.spark-bar:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 @media(max-width:760px){.rte-toolbar{margin-inline:-15px;padding-inline:15px}}
 .audit-filters input,.audit-filters select{height:40px;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--surface3);color:var(--text);padding:8px 10px;accent-color:var(--blue)}
 .audit-filters input::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.75}
+/* The ribbon is a flex sibling of the scrolling content, not a sticky child of
+   an overflow ancestor. It remains at the workspace edges on every screen. */
+.workspace > .rte-toolbar{position:relative;top:auto;flex:0 0 auto;z-index:12;width:100%;box-sizing:border-box;margin:0;padding:8px clamp(12px,2vw,24px);justify-content:flex-start}
+.rte-surface .axia-layout{box-sizing:border-box;max-width:100%;overflow-wrap:anywhere;outline:1px dashed transparent}
+.rte-surface .axia-layout:hover,.rte-surface .axia-layout:focus-within{outline-color:var(--blue)}
+.rte-surface .axia-layout img,.rte-surface .axia-layout video,.rte-surface .axia-layout iframe,.rte-surface .axia-layout table{width:100%;max-width:100%;height:auto}
+.rte-surface .axia-layout iframe,.rte-surface .axia-layout video{aspect-ratio:16/9}
+.rte-surface .axia-layout h2{font-size:1.57em}.rte-surface .axia-layout h3{font-size:1.22em}
+.rte-toolbar [data-layout]{width:auto;min-width:40px;padding-inline:8px;font-size:11px}
+.rte-preserved-media iframe,.rte-preserved-media video{pointer-events:none}
+.rte-layout-input{display:inline-flex;align-items:center;gap:3px;font-size:10px;white-space:nowrap;color:var(--muted)}
+.rte-layout-input input{width:48px;height:30px;padding:2px 3px;border:1px solid var(--line);border-radius:7px;background:var(--bg2);color:var(--text);font:inherit}

@@ -595,3 +595,8 @@ html[lang="fa"] .blog-share-label { text-transform: none; letter-spacing: 0; fon
 .blog-card .blog-tags { justify-content:center; margin: auto 0 0; padding-top:10px; }
 .blog-card .blog-card-meta { display:flex; justify-content:space-between; gap:12px; padding-top:14px; border-top:1px solid var(--line); margin-top:auto; }
 .blog-card .blog-tags + .blog-card-meta { margin-top:0; }
+/* Article layout directives are restricted to numeric size and known alignment. */
+.blog-prose .axia-layout{box-sizing:border-box;max-width:100%;overflow-wrap:anywhere}
+.blog-prose .axia-layout h2{font-size:1.7em}.blog-prose .axia-layout h3{font-size:1.18em}
+.blog-prose .axia-layout h4,.blog-prose .axia-layout h5{font-size:1em}
+.blog-prose .axia-layout table{width:100%;max-width:100%}

@@ -271,7 +271,7 @@ def _inline(text):
     return re.sub('\x00X(\\d+)\x00', restore, text)
 
 
-def render_markdown(source):
+def render_markdown(source, _allow_layout=True):
     """Turn the article body into sanitised HTML."""
     if not source:
         return ''
@@ -362,6 +362,23 @@ def render_markdown(source):
             flush()
             index += 1
             continue
+
+        # A bounded layout directive applies only validated numeric CSS. The
+        # inner content goes through the normal Markdown sanitizer again.
+        layout = re.fullmatch(r':::axia (left|center|right) (\d{1,3}) (\d{1,3})', stripped) if _allow_layout else None
+        if layout:
+            end = index + 1
+            while end < len(lines) and lines[end].strip() != ':::':
+                end += 1
+            width, size = int(layout.group(2)), int(layout.group(3))
+            if end < len(lines) and 20 <= width <= 100 and 50 <= size <= 200:
+                flush()
+                align = layout.group(1)
+                margins = {'left': '0 auto 0 0', 'center': '0 auto', 'right': '0 0 0 auto'}[align]
+                content = render_markdown('\n'.join(lines[index + 1:end]), _allow_layout=False)
+                out.append(f'<div class="axia-layout" style="width:{width}%;margin:{margins};text-align:{align};font-size:{size}%">{content}</div>')
+                index = end + 1
+                continue
 
         # Raw allow-listed HTML on its own line.
         raw_block = _clean_raw_block(stripped)

@@ -431,7 +431,7 @@ function mdRawBlock(line){
   }
   return null;
 }
-function blogMarkdown(src){
+function blogMarkdown(src, allowLayout=true){
   const lines=String(src||'').replace(/\r\n?/g,'\n').split('\n');
   const out=[];let para=[];
   /* Lists carry their depth and kind on each item so nesting survives. */
@@ -476,6 +476,17 @@ function blogMarkdown(src){
     }
     if(inCode){codeBuf.push(raw);continue}
     if(!line){flushP();flushL();continue}
+
+    const layout=allowLayout&&line.match(/^:::axia (left|center|right) (\d{1,3}) (\d{1,3})$/);
+    if(layout){
+      let end=i+1;while(end<lines.length&&lines[end].trim()!==':::')end++;
+      const width=+layout[2],size=+layout[3],align=layout[1];
+      if(end<lines.length&&width>=20&&width<=100&&size>=50&&size<=200){
+        flushP();flushL();const margin={left:'0 auto 0 0',center:'0 auto',right:'0 0 0 auto'}[align];
+        out.push(`<div class="axia-layout" style="width:${width}%;margin:${margin};text-align:${align};font-size:${size}%">${blogMarkdown(lines.slice(i+1,end).join('\n'),false)}</div>`);
+        i=end;continue;
+      }
+    }
 
     const rawBlock=mdRawBlock(line);
     if(rawBlock){flushP();flushL();out.push(rawBlock);continue}
