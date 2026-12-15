@@ -198,22 +198,23 @@ class TheSiteActuallyAdoptsIt(unittest.TestCase):
                       'without this a theme cannot be switched off')
         self.assertIn('removeAttribute', body)
 
-    def test_subtle_keeps_the_page_background(self):
+    def test_both_strengths_change_the_page_background(self):
         body = APP[APP.index('function applyOccasion'):]
         body = body[:body.index('\nwindow.AXIA_OCCASIONS')]
-        self.assertIn('isCanvas', body)
-        self.assertIn("strength!=='subtle'", APP)
+        self.assertNotIn('if(isCanvas&&!full)continue', body)
+        self.assertIn('data-occasion-strength', body)
 
     def test_the_engine_runs_correctly(self):
-        """The behaviour, not the source: run the palette code in a DOM."""
-        node = Path('/tmp/jsd')
-        runner = node / 'occasion.js'
-        self.assertTrue(runner.exists(), 'the occasion probe is missing')
-        out = subprocess.run(['node', str(runner)], cwd=str(node),
-                             capture_output=True, text=True, timeout=60)
-        self.assertEqual(out.returncode, 0,
-                         out.stdout + out.stderr)
-        self.assertNotIn('FAIL', out.stdout)
+        """Run the actual palette and artwork checks in the DOM suite."""
+        import shutil
+        if not shutil.which('node'):
+            self.skipTest('Node is unavailable')
+        probe = subprocess.run(['node', '-e', "require.resolve('jsdom')"], cwd=str(ROOT), capture_output=True)
+        if probe.returncode:
+            self.skipTest('jsdom is unavailable')
+        result = subprocess.run(['node', '--test', 'tests/browser/occasion-background.dom.test.mjs'],
+                                cwd=str(ROOT), capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == '__main__':

@@ -686,7 +686,7 @@ function siteTabHTML(){
    <form data-form="settings">
     <div class="setting-grid">
      <div class="field"><label for="s-default_theme">${T('Default theme')}</label>${picker('default_theme', [['dark','Dark'],['light','Light'],['system','Match the device']].map(([v,l])=>({value:v,label:T(l)})), s.default_theme||'dark', {id:'s-default_theme', label:T('Default theme'), onPick:'pickerMarkDirty'})}<span class="field-hint">${T("A visitor's own saved choice always wins.")}</span></div>
-     <div class="field"><label for="s-occasion_strength">${T('How far the occasion reaches')}</label>${picker('occasion_strength',[['subtle','Accents only'],['full','Whole page']].map(([v,l])=>({value:v,label:T(l)})), s.occasion_strength||'subtle', {id:'s-occasion_strength', label:T('Strength'), onPick:'pickerMarkDirty'})}<span class="field-hint">${T('Accents only re-tints buttons and glows, not the page background.')}</span></div>
+     <div class="field"><label for="s-occasion_strength">${T('How far the occasion reaches')}</label>${picker('occasion_strength',[['subtle','Soft background'],['full','Vivid background']].map(([v,l])=>({value:v,label:T(l)})), s.occasion_strength||'subtle', {id:'s-occasion_strength', label:T('Strength'), onPick:'pickerMarkDirty'})}<span class="field-hint">${T('Both styles change the whole site background; choose how strong the pattern looks.')}</span></div>
     </div>
     <input type="hidden" name="occasion" value="${esc(current)}">
     <div class="field full" style="margin-top:14px"><label>${T('Occasion')}</label>

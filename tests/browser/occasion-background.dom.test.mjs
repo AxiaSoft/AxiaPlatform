@@ -1,0 +1,26 @@
+import {readFileSync,existsSync} from 'node:fs';
+import {JSDOM} from 'jsdom';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+const js=readFileSync('public/app.js','utf8');
+const css=readFileSync('public/styles.css','utf8');
+const dom=new JSDOM('',{runScripts:'outside-only'}),w=dom.window;
+w.eval(js.slice(js.indexOf('const OCCASION_PALETTES='),js.indexOf('window.AXIA_OCCASIONS=')+'window.AXIA_OCCASIONS=Object.keys(OCCASION_PALETTES);'.length));
+test('every occasion has local artwork and changes the whole page in both intensities',()=>{
+ const root=w.document.documentElement;
+ for(const theme of w.AXIA_OCCASIONS.filter(x=>x!=='none')){
+  assert.ok(existsSync(`public/occasion/${theme}.svg`),theme);
+  assert.ok(css.includes(`url("occasion/${theme}.svg")`),theme);
+  for(const strength of ['subtle','full']){
+   root.dataset.theme='dark';w.applyOccasion(theme,strength);
+   assert.equal(root.dataset.occasion,theme);assert.equal(root.dataset.occasionStrength,strength);
+   assert.ok(root.style.getPropertyValue('--bg'),`${theme} ${strength} background`);
+   root.dataset.theme='light';w.applyOccasion(theme,strength);
+   assert.match(root.style.getPropertyValue('--bg'),/color-mix/,`${theme} light background`);
+  }
+ }
+ w.applyOccasion('none','full');
+ assert.equal(root.hasAttribute('data-occasion'),false);
+ assert.equal(root.hasAttribute('data-occasion-strength'),false);
+ assert.equal(root.style.getPropertyValue('--bg'),'');
+});

@@ -2,6 +2,9 @@
 (()=>{
 'use strict';
 const fa={
+  'Soft background':'پس‌زمینه ملایم',
+  'Vivid background':'پس‌زمینه پررنگ',
+  'Both styles change the whole site background; choose how strong the pattern looks.':'هر دو حالت پس‌زمینه کل سایت را تغییر می‌دهند؛ میزان جلوه طرح را انتخاب کنید.',
   'Saved in this browser. Open the site to preview your changes.':'در همین مرورگر ذخیره شد. برای دیدن تغییرات سایت را باز کنید.',
   'Browser storage is full or unavailable; changes were not saved.':'حافظه مرورگر پر است یا در دسترس نیست؛ تغییرات ذخیره نشد.',
   'Embedded media':'رسانه جاسازی‌شده',
