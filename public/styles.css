@@ -2006,10 +2006,18 @@ html[data-occasion="sizdah_bedar"]{--occasion-art:url("occasion/sizdah_bedar.png
 html[data-occasion="muharram"]{--occasion-art:url("occasion/muharram.png")}
 html[data-occasion="new_year"]{--occasion-art:url("occasion/new_year.png")}
 html[data-occasion="christmas"]{--occasion-art:url("occasion/christmas.png")}
-:is(html[data-occasion="nowruz"],html[data-occasion="yalda"],html[data-occasion="ramadan"],html[data-occasion="eid_fitr"],html[data-occasion="eid_ghadir"],html[data-occasion="chaharshanbe_suri"],html[data-occasion="sizdah_bedar"],html[data-occasion="muharram"],html[data-occasion="new_year"],html[data-occasion="christmas"]) body{
+html[data-occasion="valentine"]{--occasion-art:url("occasion/valentine.png")}
+html[data-occasion="halloween"]{--occasion-art:url("occasion/halloween.png")}
+html[data-occasion="eid_mubarak"]{--occasion-art:url("occasion/eid_mubarak.png")}
+html[data-occasion="diwali"]{--occasion-art:url("occasion/diwali.png")}
+html[data-occasion="lunar_new_year"]{--occasion-art:url("occasion/lunar_new_year.png")}
+html[data-occasion]:not([data-occasion="none"]) body{
  background-repeat:no-repeat,no-repeat,no-repeat;
  background-position:right 3vw top 12vh,center,center;
  background-size:min(46vw,520px) auto,100% 100%,100% 100%;
 }
-:is(html[data-occasion="nowruz"],html[data-occasion="yalda"],html[data-occasion="ramadan"],html[data-occasion="eid_fitr"],html[data-occasion="eid_ghadir"],html[data-occasion="chaharshanbe_suri"],html[data-occasion="sizdah_bedar"],html[data-occasion="muharram"],html[data-occasion="new_year"],html[data-occasion="christmas"])[data-occasion-strength="full"] body{background-size:min(56vw,650px) auto,100% 100%,100% 100%}
-@media(max-width:760px){:is(html[data-occasion="nowruz"],html[data-occasion="yalda"],html[data-occasion="ramadan"],html[data-occasion="eid_fitr"],html[data-occasion="eid_ghadir"],html[data-occasion="chaharshanbe_suri"],html[data-occasion="sizdah_bedar"],html[data-occasion="muharram"],html[data-occasion="new_year"],html[data-occasion="christmas"]) body{background-position:right -8vw top 18vh,center,center;background-size:62vw auto,100% 100%,100% 100%}:is(html[data-occasion="nowruz"],html[data-occasion="yalda"],html[data-occasion="ramadan"],html[data-occasion="eid_fitr"],html[data-occasion="eid_ghadir"],html[data-occasion="chaharshanbe_suri"],html[data-occasion="sizdah_bedar"],html[data-occasion="muharram"],html[data-occasion="new_year"],html[data-occasion="christmas"])[data-occasion-strength="full"] body{background-size:75vw auto,100% 100%,100% 100%}}
+html[data-occasion-strength="full"] body{background-size:min(56vw,650px) auto,100% 100%,100% 100%}
+@media(max-width:760px){
+ html[data-occasion]:not([data-occasion="none"]) body{background-position:right -8vw top 18vh,center,center;background-size:62vw auto,100% 100%,100% 100%}
+ html[data-occasion-strength="full"] body{background-size:75vw auto,100% 100%,100% 100%}
+}
