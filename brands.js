@@ -81,7 +81,7 @@
   var BRAND_FIELDS = ['id', 'name', 'nameFa', 'tagline', 'taglineFa',
                       'accent', 'accentSoft', 'mark', 'logo'];
 
-  window.AXIA_BRANDS_VALIDATE = function (value) {
+  window.AXIA_BRANDS_VALIDATE = function (value, allowDemoImage) {
     if (!Array.isArray(value)) return { ok: false, error: 'Expected a list of brands.' };
     if (value.length > 12) return { ok: false, error: 'At most 12 brands.' };
     var out = [], seen = {};
@@ -111,10 +111,11 @@
       }
       // Mirrors clean_brand in server/site_settings.py: an image may be absent,
       // and one that is present has to be a path this site can serve.
-      if (b.mark && !MARK_RE.test(b.mark)) {
+      var localImage = function (s) { return allowDemoImage && s.length <= 7000000 && /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(s); };
+      if (b.mark && !MARK_RE.test(b.mark) && !localImage(b.mark)) {
         return { ok: false, error: 'The header mark must be a path such as brand/name-mark.png.' };
       }
-      if (b.logo && !MARK_RE.test(b.logo)) {
+      if (b.logo && !MARK_RE.test(b.logo) && !localImage(b.logo)) {
         return { ok: false, error: 'The logo must be a path such as brand/name-logo.png.' };
       }
       seen[b.id] = true;

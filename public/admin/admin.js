@@ -424,7 +424,7 @@ function fieldText(name,label,value,hint='',extra=''){
    the storefront resolves them. */
 function brandAsset(path){
  const raw=String(path||'').trim();
- if(/^(?:https?:)?\/\//i.test(raw))return raw;
+ if(/^(?:(?:https?:)?\/\/|data:image\/(?:png|jpeg|gif|webp);base64,)/i.test(raw))return raw;
  return baseUrl(raw);
 }
 /* Prefix an absolute path with the deploy base.
@@ -872,7 +872,7 @@ function articlesHTML(){
      <small>/${esc(a.slug)}</small>
    </div>
    <div class="article-row-actions">
-     <a class="btn btn-sm btn-quiet" href="${baseUrl(`blog/${esc(a.slug)}/`)}" target="_blank" rel="noopener">${esc(T('View'))} ${ICON('external')}</a>
+     <a class="btn btn-sm btn-quiet" href="${window.AXIA_DEMO_BACKEND?baseUrl(`#/blog/${encodeURIComponent(a.slug)}`):baseUrl(`blog/${esc(a.slug)}/`)}" target="_blank" rel="noopener">${esc(T('View'))} ${ICON('external')}</a>
      <button class="btn btn-sm btn-quiet" data-act="edit-article" data-id="${a.id}">${esc(T('Edit'))}</button>
      <button class="btn btn-sm btn-danger" data-act="delete-article" data-id="${a.id}">${esc(T('Delete'))}</button>
    </div>
@@ -2073,7 +2073,8 @@ return}
  if(act==='brand-asset-clear'){
   const box=b.closest('[data-brand-asset]');
   const hidden=$('[data-brand-asset-input]',box);
-  hidden.value='';
+  box.dataset.uploadId=String(Number(box.dataset.uploadId||0)+1);box.dataset.uploading='false';
+  hidden.value='';hidden.dispatchEvent(new Event('input',{bubbles:true}));
   $('[data-brand-asset-preview]',box).innerHTML='<span class="brand-asset-empty">—</span>';
   $('[data-brand-asset-path]',box).value='';
   $('[data-brand-asset-status]',box).textContent='';
@@ -2117,14 +2118,14 @@ return}
  if(act==='toggle-product'){toggleProduct(b);return}
  if(act==='settings-refresh'){state.dirty=false;state.settings=null;fetchPageData().then(()=>toast('Settings reloaded.'));return}
  if(act==='settings-reset'){if(state.savedSettings)state.settings={...state.savedSettings};state.siteBrands=null;state.dirty=false;$('#pageContent').innerHTML=contentHTML();toast('Unsaved changes discarded.');return}
- if(act==='preview-site'){window.open(String(b.dataset.target||'/'),'_blank','noopener');return}
+ if(act==='preview-site'){window.open(baseUrl(String(b.dataset.target||'')),'_blank','noopener');return}
  if(act==='feature-product'){toggleFeature(b);return}
  if(act==='move-product'){moveProduct(b);return}
  if(act==='bulk-publish'){bulkPublish(true);return}
  if(act==='bulk-unpublish'){bulkPublish(false);return}
  if(act==='bulk-publish-all'){bulkPublishAll();return}
  if(act==='hide-catalog'){api('/api/admin/settings',{method:'PUT',body:{show_catalog:false}}).then(r=>{state.settings=r.settings||{...state.settings,show_catalog:false};toast('The catalog is hidden from the site.');$('#pageContent').innerHTML=contentHTML()}).catch(e=>toast(e.message,true));return}
- if(act==='demo-reset'){if(window.AXIA_DEMO_RESET)window.AXIA_DEMO_RESET();else toast('Reset is only available in the GitHub Pages demo.',true);return}
+ if(act==='demo-reset'){try{if(window.AXIA_DEMO_RESET)window.AXIA_DEMO_RESET();else toast('Reset is only available in the GitHub Pages demo.',true)}catch(e){toast(T('Browser storage is full or unavailable; changes were not saved.'),true)}return}
  if(act==='demo-samples'){
   if(!window.AXIA_DEMO_SAMPLES){toast('Sample products are only available in the GitHub Pages demo.',true);return}
   let added;try{added=window.AXIA_DEMO_SAMPLES()}catch(e){toast(T('Browser storage is full or unavailable; changes were not saved.'),true);return}
@@ -2183,11 +2184,12 @@ function exportSettings(){
    Validation runs in the browser first so a typo is reported next to the field
    it belongs to rather than as one generic server error. */
 async function saveBrands(form){
+ if(form.querySelector('[data-brand-asset][data-uploading="true"]')){toast(T('Wait for the cover upload to finish.'));return}
  const list=brandDraft();
  // A blank row is what "+ Add brand" leaves behind; dropping it here means the
  // common case (add, then change your mind) needs no Remove click.
  const cleaned=list.filter(b=>String(b.name||'').trim()||String(b.id||'').trim());
- const verdict=window.AXIA_BRANDS_VALIDATE?window.AXIA_BRANDS_VALIDATE(cleaned):{ok:true,brands:cleaned};
+ const verdict=window.AXIA_BRANDS_VALIDATE?window.AXIA_BRANDS_VALIDATE(cleaned, !!window.AXIA_DEMO_BACKEND):{ok:true,brands:cleaned};
  const old=$('.error-note',form);if(old)old.remove();
  if(!verdict.ok){
   const note=document.createElement('div');note.className='error-note';note.textContent=verdict.error;form.prepend(note);
@@ -2252,7 +2254,7 @@ async function saveSettings(form){
   state.savedSettings={...state.settings};
   state.dirty=false;
   $('#pageContent').innerHTML=contentHTML();
-  toast('Website settings saved. The public site now uses them.');
+  toast(window.AXIA_DEMO_BACKEND?T('Saved in this browser. Open the site to preview your changes.'):T('Website settings saved. The public site now uses them.'));
  }catch(e){
   const old=$('.error-note',form);
   if(old)old.remove();
@@ -2581,11 +2583,14 @@ window.addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(p&&P
     const file = input.files && input.files[0];
     input.value = '';
     if (!file) return;
+    const uploadId=String(Number(box.dataset.uploadId||0)+1);box.dataset.uploadId=uploadId;box.dataset.uploading='true';
     status.className = 'brand-asset-status';
     status.textContent = T('Uploading…');
     try {
       const result = await uploadCover(file, { convert: false });
+      if(box.dataset.uploadId!==uploadId)return;
       hidden.value = result.url;
+      hidden.dispatchEvent(new Event('input', {bubbles:true}));
       const pathBox = $('[data-brand-asset-path]', box);
       if (pathBox) pathBox.value = result.url;
       preview.innerHTML = `<img src="${esc(brandAsset(result.url))}" alt="">`;
@@ -2595,9 +2600,10 @@ window.addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(p&&P
         ? T('Read in this browser only — the demo console has no server to store it.')
         : T('Uploaded.');
     } catch (error) {
+      if(box.dataset.uploadId!==uploadId)return;
       status.className = 'brand-asset-status is-error';
       status.textContent = error.message;
-    }
+    } finally { if(box.dataset.uploadId===uploadId)box.dataset.uploading='false'; }
   });
 
   /* Typing a path is the other way in, and it keeps the two fields together. */
@@ -2606,7 +2612,7 @@ window.addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(p&&P
     if (!pathBox) return;
     const box = pathBox.closest('[data-brand-asset]');
     const value = pathBox.value.trim();
-    $('[data-brand-asset-input]', box).value = value;
+    const hidden=$('[data-brand-asset-input]', box); hidden.value = value; hidden.dispatchEvent(new Event('input', {bubbles:true}));
     $('[data-brand-asset-preview]', box).innerHTML = value
       ? `<img src="${esc(brandAsset(value))}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'brand-asset-empty',textContent:'✕'}))">`
       : '<span class="brand-asset-empty">—</span>';

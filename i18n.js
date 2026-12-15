@@ -2,6 +2,7 @@
 (()=>{
 'use strict';
 const fa={
+  'Saved in this browser. Open the site to preview your changes.':'در همین مرورگر ذخیره شد. برای دیدن تغییرات سایت را باز کنید.',
   'Browser storage is full or unavailable; changes were not saved.':'حافظه مرورگر پر است یا در دسترس نیست؛ تغییرات ذخیره نشد.',
   'Embedded media':'رسانه جاسازی‌شده',
   'Select an article element first.':'ابتدا یکی از عناصر مقاله را انتخاب کنید.',
