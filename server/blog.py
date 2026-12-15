@@ -1319,10 +1319,6 @@ def render_article(article, site=None, lang='fa', base='', related=None, article
     root = base.rstrip('/')
     tags = ''.join(f'<span class="blog-tag">{esc(x)}</span>' for x in (article.get('tags') or []))
 
-    # Always present: the article's own cover when it has one, otherwise the
-    # branded gradient generated from its slug.
-    cover = cover_markup(article, root, css_class='blog-cover', eager=True)
-
     # An article written in the other language keeps its own direction so the
     # prose reads correctly even when no translation exists yet, and the page
     # says so rather than presenting the source as a translation.
@@ -1388,7 +1384,6 @@ def render_article(article, site=None, lang='fa', base='', related=None, article
 <nav class="blog-crumbs" aria-label="{t['home']}"><a href="{root}/">{t['nav_products']}</a><span>/</span><a href="{root}/blog/">{t['feed']}</a><span>/</span><span>{esc(article['title'])}</span></nav>
 <article class="blog-article">
   <div class="blog-article-hero">
-    <div class="blog-article-cover">{cover}</div>
     <header class="blog-article-head" dir="{body_dir}">
       <div class="blog-byline">
         <time datetime="{esc(_date(article.get('published_at')))}">{esc(_date(article.get('published_at')))}</time>

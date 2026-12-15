@@ -42,7 +42,7 @@ const enArticle = read('en/blog/fast-website/index.html');
 
   ck('the article page mounts', !!art);
   ck('the hero takes the frame', !!art.querySelector('.blog-article-hero'));
-  ck('the cover is inside the hero', !!art.querySelector('.blog-article-hero .blog-article-cover'));
+  ck('the reading page has no article cover', !art.querySelector('.blog-article-hero .blog-article-cover'));
   ck('the headline is inside the hero', !!art.querySelector('.blog-article-head h1'));
   ck('there is a byline', !!art.querySelector('.blog-byline'));
 

@@ -108,8 +108,13 @@
     } catch (err) { return seedArticles(); }
   }
 
+  function storeLocal(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); }
+    catch (err) { var failure = new Error('Browser storage is full or unavailable; changes were not saved.'); failure.storageFailure = true; throw failure; }
+  }
+
   function writeArticles(list) {
-    try { localStorage.setItem(ARTICLES_KEY, JSON.stringify(list)); } catch (err) {}
+    storeLocal(ARTICLES_KEY, list);
     return list;
   }
 
@@ -133,7 +138,7 @@
   }
 
   function writeProducts(list) {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch (err) { /* ignore */ }
+    storeLocal(STORE_KEY, list);
   }
 
   function snapshot() {
@@ -255,7 +260,7 @@
     for (var key in patch) {
       if (Object.prototype.hasOwnProperty.call(patch, key)) merged[key] = patch[key];
     }
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged)); } catch (err) { /* ignore */ }
+    storeLocal(SETTINGS_KEY, merged);
     return merged;
   }
 
@@ -471,7 +476,7 @@
   /* -------------------------------------------------------------- fetch */
   var originalFetch = window.fetch.bind(window);
 
-  window.fetch = function (input, init) {
+  function demoFetch(input, init) {
     var url = typeof input === 'string' ? input : (input && input.url) || '';
     var method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
     var path = url.split('?')[0];
@@ -577,8 +582,9 @@
         if (Object.keys(fieldErrors).length) {
           return json({ error: 'Some settings were not saved.', fields: fieldErrors }, 400);
         }
+        var savedSettings = writeSettings(payload);
         noteAudit('settings', 'settings', 'site');
-        return json({ ok: true, settings: writeSettings(payload) });
+        return json({ ok: true, settings: savedSettings });
       }
 
       if (path === '/api/admin/articles' && method === 'GET') {
@@ -718,6 +724,11 @@
     }
 
     return originalFetch(input, init);
+  };
+
+  window.fetch = function (input, init) {
+    try { return demoFetch(input, init); }
+    catch (err) { if (err.storageFailure) return fail(err.message, 507); return Promise.reject(err); }
   };
 
   function nextId(list) {

@@ -295,7 +295,7 @@ function demoBlogPosts(){
 }
 async function loadBlogPosts(){
   const demo=demoBlogPosts();if(demo!==null){blogPosts=demo;return demo;}
-  if(blogPosts)return blogPosts;
+  if(blogPosts&&window.AXIA_STATIC_ADAPTER)return blogPosts;
   if(blogPostsPromise)return blogPostsPromise;
   blogPostsPromise=(async()=>{
     const snap=window.AXIA_STATIC;
@@ -313,7 +313,7 @@ async function loadBlogPosts(){
       }catch(err2){blogPosts=[]}
     }
     return blogPosts;
-  })();
+  })().finally(()=>{blogPostsPromise=null});
   return blogPostsPromise;
 }
 /* One article, with its body rendered to HTML. The list response carries no
@@ -606,7 +606,6 @@ function blogArticle(a){
   const t=blogCopy();
   const tags=(a.tags||[]).map(x=>`<span class="blog-tag">${esc(x)}</span>`).join('');
   const dir=String(a.language||'fa')==='fa'?'rtl':'ltr';
-  const cover=a.cover?`<img class="blog-cover" src="${esc(/^(?:(?:https?:)?\/\/|data:image\/(?:png|jpeg|gif|webp);base64,)/i.test(a.cover)?a.cover:assetUrl(a.cover))}" alt="${esc(a.title)}" loading="lazy" decoding="async">`:'';
   const notice=a.translated===false?`<p class="blog-notice" lang="${esc(a.language||'fa')}">${esc(t.source_note)}</p>`:'';
   return `<div class="container">
     <div class="blog-crumbs"><a href="#/blog">${esc(t.feed)}</a><span>/</span><span>${esc(a.title)}</span></div>
@@ -617,11 +616,31 @@ function blogArticle(a){
         <p class="blog-lede">${esc(a.summary||'')}</p>
         ${tags?`<div class="blog-tags">${tags}</div>`:''}
       </header>
-      ${cover}${notice}
+      ${notice}
       <div class="blog-prose" dir="${dir}">${a.html||''}</div>
     </article>
     <p class="blog-back"><a href="#/blog">${ICON('back','dir-icon')} ${esc(t.back)}</a></p>
   </div>`;
+}
+/* Static pre-rendered blog pages normally contain a build-time snapshot. If the
+   local demo console has edits, use that browser's published rows instead. This
+   does not publish anything to other devices or change the generated files. */
+function syncDemoBlogPage(){
+  const rows=demoBlogPosts(),main=document.querySelector('main.blog-main');
+  if(rows===null||!main)return;
+  const base=(window.AXIA_STATIC&&window.AXIA_STATIC.base)||'/';
+  const prefix=base.replace(/\/$/,'')+'/';
+  let relative=location.pathname.startsWith(prefix)?location.pathname.slice(prefix.length):location.pathname.replace(/^\//,'');
+  const match=relative.match(/^(?:en\/)?blog(?:\/([^/]+))?\/?$/);
+  if(!match)return;
+  const slug=match[1]&&match[1]!=='index.html'?decodeURIComponent(match[1]):'';
+  blogPosts=rows;
+  if(!slug)main.innerHTML=blogIndex();
+  else {
+    const post=rows.find(a=>a.slug===slug),t=blogCopy();
+    main.innerHTML=post?blogArticle(withArticleHtml({...post,html:''})):`<div class="container"><section class="page-head"><h1>${esc(t.not_found)}</h1><p>${esc(t.not_found_hint)}</p></section><p class="blog-back"><a href="#/blog">${esc(t.back)}</a></p></div>`;
+  }
+  main.querySelectorAll('a[href^="#/blog"]').forEach(a=>a.setAttribute('href',prefix+a.getAttribute('href')));
 }
 /* The routes. Both are async: they render a placeholder first so the header
    does not sit on a blank page while the list loads, then replace it. The
@@ -1987,6 +2006,8 @@ const IS_SHOP = !!$('#app');
      site settings, because the header's visibility flags and the brand colours
      come from them. */
   if(!IS_SHOP){
+    syncDemoBlogPage();
+    window.addEventListener('storage',e=>{if(e.key==='axia-demo-articles-v1')syncDemoBlogPage()});
     loadSite().then(()=>{applyChrome();applyThemePreference()}).catch(()=>{});
     refresh();
     return;

@@ -50,7 +50,7 @@ async function api(path,{method='GET',body,headers={}}={}){
  const response=await fetch(path,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body),credentials:'same-origin'});
  const token=response.headers.get('X-CSRF-Token');if(token)state.csrf=token;
  const data=await response.json().catch(()=>({error:'The server returned an unreadable response.'}));
- if(!response.ok)throw Object.assign(new Error(data.error||`Request failed (${response.status})`),{status:response.status});return data;
+ if(!response.ok)throw Object.assign(new Error(T(data.error||`Request failed (${response.status})`)),{status:response.status});return data;
 }
 function toast(message,isError=false){const stack=$('.toast-stack')||(()=>{const d=document.createElement('div');d.className='toast-stack';document.body.append(d);return d})();const item=document.createElement('div');item.className='toast'+(isError?' error':'');item.textContent=message;stack.append(item);setTimeout(()=>item.remove(),3800)}
 function fmtNum(n){return new Intl.NumberFormat(document.documentElement.lang==='fa'?'fa-IR':'en').format(Number(n)||0)}
@@ -2127,7 +2127,7 @@ return}
  if(act==='demo-reset'){if(window.AXIA_DEMO_RESET)window.AXIA_DEMO_RESET();else toast('Reset is only available in the GitHub Pages demo.',true);return}
  if(act==='demo-samples'){
   if(!window.AXIA_DEMO_SAMPLES){toast('Sample products are only available in the GitHub Pages demo.',true);return}
-  const added=window.AXIA_DEMO_SAMPLES();
+  let added;try{added=window.AXIA_DEMO_SAMPLES()}catch(e){toast(T('Browser storage is full or unavailable; changes were not saved.'),true);return}
   state.overview=null;
   state.settings=null;
   fetchPageData().then(()=>toast(`${added} product(s) available. Open Products to manage them.`));

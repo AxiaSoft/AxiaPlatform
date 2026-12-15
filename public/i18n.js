@@ -2,6 +2,7 @@
 (()=>{
 'use strict';
 const fa={
+  'Browser storage is full or unavailable; changes were not saved.':'حافظه مرورگر پر است یا در دسترس نیست؛ تغییرات ذخیره نشد.',
   'Embedded media':'رسانه جاسازی‌شده',
   'Select an article element first.':'ابتدا یکی از عناصر مقاله را انتخاب کنید.',
   'Element width in percent (20–100)':'عرض عنصر به درصد (۲۰ تا ۱۰۰)',
