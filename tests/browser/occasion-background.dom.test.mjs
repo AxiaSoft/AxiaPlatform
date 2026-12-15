@@ -24,3 +24,14 @@ test('every occasion has local artwork and changes the whole page in both intens
  assert.equal(root.hasAttribute('data-occasion-strength'),false);
  assert.equal(root.style.getPropertyValue('--bg'),'');
 });
+test('generated occasion images use an alpha channel and replace the pattern',()=>{
+ const names=['nowruz','yalda','ramadan','eid_fitr','eid_ghadir','chaharshanbe_suri','sizdah_bedar','muharram','new_year','christmas'];
+ for(const theme of names){
+  const png=readFileSync(`public/occasion/${theme}.png`);
+  assert.deepEqual([...png.subarray(0,8)],[137,80,78,71,13,10,26,10]);
+  assert.equal(png[25],6,`${theme}: expected RGBA PNG`);
+  const svg=css.lastIndexOf(`html[data-occasion="${theme}"]{--occasion-art:url("occasion/${theme}.svg")}`);
+  const replacement=css.lastIndexOf(`html[data-occasion="${theme}"]{--occasion-art:url("occasion/${theme}.png")}`);
+  assert.ok(replacement>svg,`${theme}: image must override the old art`);
+ }
+});
