@@ -119,7 +119,7 @@ class TheRoundThatWentMissing(unittest.TestCase):
 
     def test_the_storefront_has_its_features(self):
         published = read('app.js')
-        for marker in ('brandBelt', 'paceBrandMarquee', 'maintenancePage',
+        for marker in ('brand-picker-row', 'maintenancePage',
                        'announcementBar', 'applyOccasion'):
             self.assertIn(marker, published,
                           f'the published storefront has no {marker}')
