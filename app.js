@@ -755,7 +755,7 @@ function paintThemeIcon(){
 function themeInit(){let t=localStorage.getItem('axia-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.dataset.theme=t;paintThemeIcon()}
 /* The administrator can choose what a first-time visitor sees. A visitor's own
    saved choice always wins - this only decides the default. */
-function applyThemePreference(){if(!site.default_theme||localStorage.getItem('axia-theme'))return;const sys=site.default_theme==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):site.default_theme;document.documentElement.dataset.theme=sys;const icon=paintThemeIcon()}/* The theme switch listens on the document, not on the button.
+function applyThemePreference(){if(!site.default_theme||localStorage.getItem('axia-theme'))return;const sys=site.default_theme==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):site.default_theme;document.documentElement.dataset.theme=sys;const icon=paintThemeIcon();applyOccasion(site.occasion,site.occasion_strength)}/* The theme switch listens on the document, not on the button.
    It used to be bound to whatever .theme-toggle existed when this line ran.
    That worked on the storefront, whose header is in index.html, and failed on
    every page whose header is built later - the blog, where app.js runs before
@@ -782,6 +782,7 @@ function switchTheme(event){
   const apply = () => {
     document.documentElement.dataset.theme = next;
     localStorage.setItem('axia-theme', next);
+    applyOccasion(site.occasion,site.occasion_strength);
     paintThemeIcon();
   };
   const btn = event && event.target && event.target.closest ? event.target.closest('.theme-toggle') : null;
@@ -1547,12 +1548,16 @@ function applyOccasion(id,strength){
      value and lets styles.css take over again - but only for the ones that were
      ever set, so every theme has to write every variable it owns. */
   for(const [,prop] of OCCASION_VARS)root.style.removeProperty(prop);
+  root.style.removeProperty('--occasion-ink');
   root.removeAttribute('data-occasion');
   if(!palette)return;
   root.setAttribute('data-occasion',id);
   for(const [key,prop,isCanvas] of OCCASION_VARS){
     if(isCanvas&&!full)continue;
-    if(palette[key])root.style.setProperty(prop,palette[key]);
+    if(palette[key]){
+      const value=isCanvas&&root.dataset.theme==='light'?`color-mix(in srgb, ${palette.accent} ${key==='bg'?7:10}%, white)`:palette[key];
+      root.style.setProperty(prop,value);
+    }
   }
   /* The decorative ink is only a variable - no rule reads it unless a theme's
      own stylesheet does - but setting it here means an occasion that wants a
@@ -2028,6 +2033,7 @@ const IS_SHOP = !!$('#app');
    saved changes; the real server is intentionally unaffected. */
 window.addEventListener('storage', async e=>{
   if(!window.AXIA_STATIC_ADAPTER)return;
+  if(e.key==='axia-theme'){if(e.newValue==='light'||e.newValue==='dark'){document.documentElement.dataset.theme=e.newValue;paintThemeIcon()}else applyThemePreference();applyOccasion(site.occasion,site.occasion_strength);return}
   if(e.key!=='axia-demo-settings-v1'&&e.key!=='axia-demo-products-v1'&&e.key!=='axia-demo-articles-v1'&&e.key!==null)return;
   if(e.key==='axia-demo-settings-v1'||e.key===null){await loadSite();applyThemePreference();applyChrome()}
   if(IS_SHOP){

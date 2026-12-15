@@ -1966,3 +1966,7 @@ html[data-theme-wipe]::view-transition { pointer-events: none; }
 }
 .aurion-cover .cover-mark .icon,
 .aurion-cover .cover-mark svg { width: 74px; height: 74px; }
+/* When an occasion is selected, the main accents also wear its palette. */
+html[data-occasion]:not([data-occasion="none"]) .button-primary{background:linear-gradient(130deg,var(--blue),var(--blue2));box-shadow:0 8px 26px var(--blueglow)}
+html[data-occasion]:not([data-occasion="none"]) .headline .gradient,
+html[data-occasion]:not([data-occasion="none"]) .gradient{background-image:linear-gradient(110deg,var(--blue2),var(--blue));}

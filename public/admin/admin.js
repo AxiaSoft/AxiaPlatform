@@ -688,6 +688,7 @@ function siteTabHTML(){
      <div class="field"><label for="s-default_theme">${T('Default theme')}</label>${picker('default_theme', [['dark','Dark'],['light','Light'],['system','Match the device']].map(([v,l])=>({value:v,label:T(l)})), s.default_theme||'dark', {id:'s-default_theme', label:T('Default theme'), onPick:'pickerMarkDirty'})}<span class="field-hint">${T("A visitor's own saved choice always wins.")}</span></div>
      <div class="field"><label for="s-occasion_strength">${T('How far the occasion reaches')}</label>${picker('occasion_strength',[['subtle','Accents only'],['full','Whole page']].map(([v,l])=>({value:v,label:T(l)})), s.occasion_strength||'subtle', {id:'s-occasion_strength', label:T('Strength'), onPick:'pickerMarkDirty'})}<span class="field-hint">${T('Accents only re-tints buttons and glows, not the page background.')}</span></div>
     </div>
+    <input type="hidden" name="occasion" value="${esc(current)}">
     <div class="field full" style="margin-top:14px"><label>${T('Occasion')}</label>
      <div class="occasion-grid" role="radiogroup" aria-label="${esc(T('Occasion'))}">
       ${occ.map(o=>`<button type="button" class="occasion-chip ${o.id===current?'active':''}" role="radio" aria-checked="${o.id===current?'true':'false'}" data-act="occasion-pick" data-id="${esc(o.id)}">${swatch(o)}<span>${esc(T(o.label))}</span>${o.id===current?`<span class="occasion-check">${ICON('check')}</span>`:''}</button>`).join('')}
@@ -2085,7 +2086,13 @@ return}
     re-renders so the tick moves, and the value is held in state until Save.
     Writing it straight to the server would make the website change under a
     visitor's feet while the operator is still deciding between two palettes. */
- if(act==='occasion-pick'){const id=String(b.dataset.id||'');if(!OCCASION_CHOICES.some(o=>o.id===id))return;state.settings={...(state.settings||{}),occasion:id};state.dirty=true;$('#pageContent').innerHTML=contentHTML();return}
+ if(act==='occasion-pick'){
+  const id=String(b.dataset.id||'');if(!OCCASION_CHOICES.some(o=>o.id===id))return;
+  const form=b.closest('form'),input=form&&form.querySelector('[name="occasion"]');if(!input)return;
+  input.value=id;state.dirty=true;
+  form.querySelectorAll('.occasion-chip').forEach(chip=>{const chosen=chip.dataset.id===id;chip.classList.toggle('active',chosen);chip.setAttribute('aria-checked',String(chosen));chip.querySelector('.occasion-check')?.remove();if(chosen)chip.insertAdjacentHTML('beforeend',`<span class="occasion-check">${ICON('check')}</span>`)});
+  return}
+
  if(act==='brand-add'){const list=brandDraft();if(list.length>=12){toast('Twelve brands is the maximum.');return}list.push({id:'',name:'',nameFa:'',tagline:'',taglineFa:'',accent:'#1f5fa8',accentSoft:'#3f8ad8',mark:'',logo:''});state.dirty=true;$('#pageContent').innerHTML=contentHTML();const last=$('.brand-edit:last-child [data-field="id"]');last?.focus();return}
  /* Opening one row closes the others: the list is meant to stay a list. */
  if(act==='db-refresh'){state.db=null;$('#pageContent').innerHTML=contentHTML();await fetchPageData();$('#pageContent').innerHTML=contentHTML();toast(T('Re-read the database.'));return}
@@ -2250,6 +2257,9 @@ async function saveSettings(form){
  if(button){button.disabled=true;button.dataset.old=button.textContent;button.textContent='Saving…'}
  try{
   const r=await api('/api/admin/settings',{method:'PUT',body:payload});
+  /* In the local demo, applying a default is an explicit preview action. A
+     previous manual toggle must not silently hide the newly saved choice. */
+  if(window.AXIA_DEMO_BACKEND&&Object.prototype.hasOwnProperty.call(payload,'default_theme')){try{localStorage.removeItem('axia-theme')}catch(e){}}
   state.settings=r.settings||{...state.settings,...payload};
   state.savedSettings={...state.settings};
   state.dirty=false;
