@@ -285,7 +285,16 @@ function blogCopy(){
    data/products.js, or - if neither is there - the committed
    data/articles.json, which is the same file the static build starts from.
    A reader of the built site therefore sees posts with no network at all. */
+// On the Pages demo, article edits live only in this browser. A present empty
+// array is authoritative too: deleting all demo articles must not restore seeds.
+function demoBlogPosts(){
+  if(!window.AXIA_STATIC_ADAPTER)return null;
+  try{const raw=localStorage.getItem('axia-demo-articles-v1');if(raw===null)return null;
+    const rows=JSON.parse(raw);return Array.isArray(rows)?rows.filter(a=>a&&a.slug&&a.status==='published'):null;
+  }catch(e){return null}
+}
 async function loadBlogPosts(){
+  const demo=demoBlogPosts();if(demo!==null){blogPosts=demo;return demo;}
   if(blogPosts)return blogPosts;
   if(blogPostsPromise)return blogPostsPromise;
   blogPostsPromise=(async()=>{
@@ -312,6 +321,7 @@ async function loadBlogPosts(){
    article route asks for the slug it is showing. On a build with no server the
    same record is already in the snapshot, body and all. */
 async function loadBlogPost(slug){
+  const demo=demoBlogPosts();if(demo!==null){const a=demo.find(x=>x.slug===slug);return a?withArticleHtml(a):null}
   const snap=window.AXIA_STATIC;
   const local=(snap&&Array.isArray(snap.articles)?snap.articles:[]).find(a=>a&&a.slug===slug);
   if(local&&(local.html||local.body))return withArticleHtml(local);
@@ -550,7 +560,7 @@ function blogDate(value){
   return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())}`;
 }
 function blogCover(a){
-  if(a.cover)return `<img class="blog-card-cover" src="${esc(/^(?:https?:)?\/\//i.test(a.cover)?a.cover:assetUrl(a.cover))}" alt="${esc(a.title||'')}" loading="lazy" decoding="async">`;
+  if(a.cover)return `<img class="blog-card-cover" src="${esc(/^(?:(?:https?:)?\/\/|data:image\/(?:png|jpeg|gif|webp);base64,)/i.test(a.cover)?a.cover:assetUrl(a.cover))}" alt="${esc(a.title||'')}" loading="lazy" decoding="async">`;
   const palettes=[['#1b4ea8','#0a1b34','#6aa9ff'],['#0f5c52','#06201d','#52d5b0'],['#3d2a7a','#150d2e','#b2a5ff'],['#7a3b1d','#2a1206','#f4c879'],['#123a6e','#061426','#3fd6bd'],['#5a1f52','#210a1d','#ff9ecb']];
   let hash=0;Array.from(String(a.slug||a.title||'')).forEach((c,i)=>{hash=(Math.imul(hash,31)+c.codePointAt(0)*(i+7))>>>0});
   const [start,end,glow]=palettes[hash%palettes.length], angle=110+((hash>>>5)%90);
@@ -585,7 +595,7 @@ function blogArticle(a){
   const t=blogCopy();
   const tags=(a.tags||[]).map(x=>`<span class="blog-tag">${esc(x)}</span>`).join('');
   const dir=String(a.language||'fa')==='fa'?'rtl':'ltr';
-  const cover=a.cover?`<img class="blog-cover" src="${esc(a.cover)}" alt="${esc(a.title)}" loading="lazy" decoding="async">`:'';
+  const cover=a.cover?`<img class="blog-cover" src="${esc(/^(?:(?:https?:)?\/\/|data:image\/(?:png|jpeg|gif|webp);base64,)/i.test(a.cover)?a.cover:assetUrl(a.cover))}" alt="${esc(a.title)}" loading="lazy" decoding="async">`:'';
   const notice=a.translated===false?`<p class="blog-notice" lang="${esc(a.language||'fa')}">${esc(t.source_note)}</p>`:'';
   return `<div class="container">
     <div class="blog-crumbs"><a href="#/blog">${esc(t.feed)}</a><span>/</span><span>${esc(a.title)}</span></div>

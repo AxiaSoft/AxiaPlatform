@@ -2,6 +2,10 @@
 (()=>{
 'use strict';
 const fa={
+  'Embedded media (preserved on save)':'رسانه جاسازی‌شده (هنگام ذخیره حفظ می‌شود)',
+  'Wait for the cover upload to finish.':'منتظر بمانید تا بارگذاری کاور تمام شود.',
+  'Excel export is unavailable.':'خروجی اکسل در دسترس نیست.',
+  'Excel export downloaded.':'فایل اکسل دانلود شد.',
   'Administrator actions are retained for 30 days.':'فعالیت مدیران به مدت ۳۰ روز نگهداری می‌شود.',
   'Administrator activity':'فعالیت مدیران',
   'Back to requests':'بازگشت به درخواست‌ها',
