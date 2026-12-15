@@ -1513,9 +1513,7 @@ async function loadSite(){try{const r=await api('/api/site');if(r&&r.settings)si
    A theme is applied by overriding CSS custom properties on :root, which is
    how the site is painted already: every surface, glow and gradient in
    styles.css reads one of these variables. Nothing here touches a rule.
-   `subtle` keeps the page background and pastel surfaces and only re-tints the
-   interactive colour and its glow, which is the version that can sit on a
-   news site without looking like a costume; `full` also tints the canvas. */
+   Both strengths cover the page; subtle and full control the intensity. */
 const OCCASION_PALETTES={
   none:null,
   nowruz:{accent:'#2f9e6e',accentSoft:'#7fd6a8',glow:'rgba(47,158,110,.22)',bg:'#08150f',surface:'rgba(14,38,27,.78)',ink:'#ffd166'},
@@ -1534,9 +1532,8 @@ const OCCASION_PALETTES={
   diwali:{accent:'#e8a33d',accentSoft:'#d64570',glow:'rgba(232,163,61,.22)',bg:'#14100a',surface:'rgba(44,32,14,.78)',ink:'#ffd166'},
   lunar_new_year:{accent:'#d1342b',accentSoft:'#e8a33d',glow:'rgba(209,52,43,.24)',bg:'#140a0a',surface:'rgba(44,16,16,.78)',ink:'#ffd166'}
 };
-/* The variables an occasion owns. `budget` marks the ones that change the page's
-   canvas rather than its ink, so `subtle` can skip them and leave the visitor's
-   dark or light background exactly where they put it. */
+/* Both strengths tint the page and surfaces; isCanvas marks colours that need
+   a light-mode alternative so the page remains readable. */
 const OCCASION_VARS=[['accent','--blue'],['accentSoft','--blue2'],['glow','--blueglow'],
                      ['bg','--bg',true],['surface','--surface',true]];
 function applyOccasion(id,strength){
@@ -1550,12 +1547,14 @@ function applyOccasion(id,strength){
   for(const [,prop] of OCCASION_VARS)root.style.removeProperty(prop);
   root.style.removeProperty('--occasion-ink');
   root.removeAttribute('data-occasion');
+  root.removeAttribute('data-occasion-strength');
   if(!palette)return;
   root.setAttribute('data-occasion',id);
+  root.setAttribute('data-occasion-strength',full?'full':'subtle');
   for(const [key,prop,isCanvas] of OCCASION_VARS){
-    if(isCanvas&&!full)continue;
     if(palette[key]){
-      const value=isCanvas&&root.dataset.theme==='light'?`color-mix(in srgb, ${palette.accent} ${key==='bg'?7:10}%, white)`:palette[key];
+      const value=isCanvas&&root.dataset.theme==='light'?`color-mix(in srgb, ${palette.accent} ${full?(key==='bg'?9:11):(key==='bg'?5:7)}%, white)`
+        :isCanvas&&!full&&key==='bg'?`color-mix(in srgb, ${palette.bg} 65%, #080d18)`:palette[key];
       root.style.setProperty(prop,value);
     }
   }
