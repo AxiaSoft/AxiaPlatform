@@ -1536,6 +1536,63 @@ const OCCASION_PALETTES={
    a light-mode alternative so the page remains readable. */
 const OCCASION_VARS=[['accent','--blue'],['accentSoft','--blue2'],['glow','--blueglow'],
                      ['bg','--bg',true],['surface','--surface',true]];
+// Independent ornaments: choose a new arrangement on page load or occasion
+// change, but keep it stable when only the colour theme is toggled.
+const scatterAssetBase = new URL('.', document.currentScript?.src || document.baseURI);
+const SCATTER_ASSETS={
+ nowruz:['nowruz-sabzeh','nowruz-sib','nowruz-sir','nowruz-serkeh','nowruz-senjed','nowruz-somagh','nowruz-samanu'],
+ ramadan:['ramadan-zoolbia','ramadan-bamieh'],halloween:['halloween-duo'],yalda:['yalda-watermelon'],
+ eid_fitr:['eid-dates'],eid_ghadir:['eid-dates'],eid_mubarak:['eid-dates'],
+ chaharshanbe_suri:['chaharshanbe-sparkler'],sizdah_bedar:['sizdah-picnic'],muharram:['muharram-tea'],
+ new_year:['new-year-confetti'],christmas:['christmas-cookie'],valentine:['valentine-rose'],
+ diwali:['diwali-sweets'],lunar_new_year:['lunar-red-envelope']
+};
+let scatterLayer=null,scatterTheme='',scatterStrength='';
+function layoutOccasionScatter(){
+ if(!scatterLayer)return;
+ const w=window.innerWidth,h=window.innerHeight,mobile=w<=760,full=scatterStrength==='full';
+ const artWidth=mobile?w*(full?.75:.62):Math.min(w*(full?.56:.46),full?650:520);
+ const artTop=h*(mobile?.18:.12),artLeft=w-(mobile?-.08*w:.03*w)-artWidth-16;
+ const artBottom=artTop+artWidth*1.5+16;
+ const size=mobile?Math.max(32,Math.min(w*.08,48)):Math.max(42,Math.min(w*.05,68));
+ const margin=size*.7+12, placed=[];
+ // Random candidates with spacing; fall back to fewer ornaments on tiny screens.
+ for(const item of scatterLayer.children){
+  let point=null;
+  for(let tries=0;tries<250;tries++){
+   const x=margin+Math.random()*Math.max(0,w-2*margin);
+   const y=Math.min(h-margin,76+margin)+Math.random()*Math.max(0,h-Math.min(h-margin,76+margin)-margin);
+   if(x+margin>artLeft && y+margin>artTop && y-margin<artBottom)continue;
+   if(placed.some(p=>Math.hypot(p.x-x,p.y-y)<size*1.65))continue;
+   point={x,y};break;
+  }
+  item.hidden=!point;
+  if(!point)continue;
+  placed.push(point);
+  item.style.left=`${point.x}px`;item.style.top=`${point.y}px`;
+ }
+}
+function updateOccasionScatter(id,strength){
+ const assets=SCATTER_ASSETS[id];
+ if(!assets){if(scatterLayer)scatterLayer.remove();scatterLayer=null;scatterTheme='';document.body.classList.remove('has-occasion-scatter');return}
+ if(scatterLayer&&scatterTheme===id&&scatterStrength===strength)return;
+ if(scatterLayer)scatterLayer.remove();
+ scatterTheme=id;scatterStrength=strength;
+ scatterLayer=document.createElement('div');scatterLayer.className='occasion-scatter';scatterLayer.setAttribute('aria-hidden','true');
+ const count=assets.length>2?assets.length:7;
+ for(let i=0;i<count;i++){
+  const item=document.createElement('img');item.className='occasion-scatter-item';item.alt='';item.draggable=false;
+  item.src=new URL(`occasion/scatter/${assets[i%assets.length]}.png`,scatterAssetBase).href;
+  item.style.setProperty('--angle',`${Math.round(Math.random()*100-50)}deg`);
+  item.style.setProperty('--drift-x',`${Math.round(Math.random()*12-6)}px`);
+  item.style.setProperty('--drift-y',`${Math.round(5+Math.random()*7)}px`);
+  item.style.setProperty('--duration',`${(5+Math.random()*6).toFixed(2)}s`);
+  item.style.setProperty('--delay',`${(-Math.random()*10).toFixed(2)}s`);
+  scatterLayer.appendChild(item);
+ }
+ document.body.prepend(scatterLayer);document.body.classList.add('has-occasion-scatter');layoutOccasionScatter();
+}
+window.addEventListener('resize',layoutOccasionScatter);
 function applyOccasion(id,strength){
   const root=document.documentElement;
   const palette=OCCASION_PALETTES[id];
@@ -1548,7 +1605,8 @@ function applyOccasion(id,strength){
   root.style.removeProperty('--occasion-ink');
   root.removeAttribute('data-occasion');
   root.removeAttribute('data-occasion-strength');
-  if(!palette)return;
+  if(!palette){updateOccasionScatter('',strength);return}
+  updateOccasionScatter(id,full?'full':'subtle');
   root.setAttribute('data-occasion',id);
   root.setAttribute('data-occasion-strength',full?'full':'subtle');
   for(const [key,prop,isCanvas] of OCCASION_VARS){
