@@ -2021,3 +2021,26 @@ html[data-occasion-strength="full"] body{background-size:min(56vw,650px) auto,10
  html[data-occasion]:not([data-occasion="none"]) body{background-position:right -8vw top 18vh,center,center;background-size:62vw auto,100% 100%,100% 100%}
  html[data-occasion-strength="full"] body{background-size:75vw auto,100% 100%,100% 100%}
 }
+/* Independent, non-interactive scatter layer. The larger occasion artwork in
+   the body's background stays exactly where it was. */
+html:is([data-occasion="nowruz"],[data-occasion="ramadan"],[data-occasion="halloween"]) body{isolation:isolate}
+html:is([data-occasion="nowruz"],[data-occasion="ramadan"],[data-occasion="halloween"]) body::before{
+ content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background-repeat:no-repeat;background-size:clamp(90px,10vw,145px) auto;opacity:.22;
+}
+html:is([data-occasion="nowruz"],[data-occasion="ramadan"],[data-occasion="halloween"])[data-occasion-strength="full"] body::before{opacity:.38}
+html[data-occasion="nowruz"] body::before{
+ background-image:url("occasion/scatter/nowruz-sabzeh.png"),url("occasion/scatter/nowruz-sib.png"),url("occasion/scatter/nowruz-sir.png"),url("occasion/scatter/nowruz-serkeh.png"),url("occasion/scatter/nowruz-senjed.png"),url("occasion/scatter/nowruz-somagh.png"),url("occasion/scatter/nowruz-samanu.png");
+ background-position:6% 15%,32% 13%,66% 20%,91% 34%,11% 72%,43% 83%,83% 78%;
+}
+html[data-occasion="ramadan"] body::before{
+ background-image:url("occasion/scatter/ramadan-zoolbia.png"),url("occasion/scatter/ramadan-bamieh.png"),url("occasion/scatter/ramadan-zoolbia.png"),url("occasion/scatter/ramadan-bamieh.png"),url("occasion/scatter/ramadan-zoolbia.png"),url("occasion/scatter/ramadan-bamieh.png");
+ background-position:7% 15%,34% 25%,80% 13%,12% 75%,51% 84%,87% 70%;
+}
+html[data-occasion="halloween"] body::before{
+ background-image:url("occasion/scatter/halloween-duo.png"),url("occasion/scatter/halloween-duo.png"),url("occasion/scatter/halloween-duo.png"),url("occasion/scatter/halloween-duo.png");
+ background-position:8% 16%,48% 20%,15% 75%,85% 76%;
+}
+@media(max-width:760px){
+ html:is([data-occasion="nowruz"],[data-occasion="ramadan"],[data-occasion="halloween"]) body::before{background-size:clamp(72px,18vw,110px) auto}
+}
