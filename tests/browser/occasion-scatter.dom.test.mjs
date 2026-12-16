@@ -15,3 +15,11 @@ test('scatter images are independent, transparent PNGs and theme specific',()=>{
  }
  assert.match(css,/body::before\{[\s\S]*?pointer-events:none/);
 });
+test('scatter is clipped away from the large artwork and respects reduced motion',()=>{
+ assert.match(css,/clip-path:polygon\(0 0,100% 0,100% var\(--art-top\)/);
+ assert.match(css,/--art-bottom:calc\(var\(--art-top\) \+ var\(--art-width\) \* 1\.5 \+ 12px\)/);
+ assert.match(css,/--art-width:min\(56vw, 650px\)/);
+ assert.match(css,/--art-width:75vw/);
+ assert.match(css,/@keyframes occasion-scatter-shimmer/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)[\s\S]*?animation:none/);
+});
