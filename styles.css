@@ -1996,21 +1996,21 @@ html[data-occasion="diwali"]{--occasion-art:url("occasion/diwali.svg")}
 html[data-occasion="lunar_new_year"]{--occasion-art:url("occasion/lunar_new_year.svg")}
 
 /* Transparent occasion illustrations: one quiet ornament, not a tiled icon. */
-html[data-occasion="nowruz"]{--occasion-art:url("occasion/nowruz.png?v=3")}
-html[data-occasion="yalda"]{--occasion-art:url("occasion/yalda.png?v=3")}
-html[data-occasion="ramadan"]{--occasion-art:url("occasion/ramadan.png?v=3")}
-html[data-occasion="eid_fitr"]{--occasion-art:url("occasion/eid_fitr.png?v=3")}
-html[data-occasion="eid_ghadir"]{--occasion-art:url("occasion/eid_ghadir.png?v=3")}
-html[data-occasion="chaharshanbe_suri"]{--occasion-art:url("occasion/chaharshanbe_suri.png?v=3")}
-html[data-occasion="sizdah_bedar"]{--occasion-art:url("occasion/sizdah_bedar.png?v=3")}
-html[data-occasion="muharram"]{--occasion-art:url("occasion/muharram.png?v=3")}
-html[data-occasion="new_year"]{--occasion-art:url("occasion/new_year.png?v=3")}
-html[data-occasion="christmas"]{--occasion-art:url("occasion/christmas.png?v=3")}
-html[data-occasion="valentine"]{--occasion-art:url("occasion/valentine.png?v=3")}
-html[data-occasion="halloween"]{--occasion-art:url("occasion/halloween.png?v=3")}
-html[data-occasion="eid_mubarak"]{--occasion-art:url("occasion/eid_mubarak.png?v=3")}
-html[data-occasion="diwali"]{--occasion-art:url("occasion/diwali.png?v=3")}
-html[data-occasion="lunar_new_year"]{--occasion-art:url("occasion/lunar_new_year.png?v=3")}
+html[data-occasion="nowruz"]{--occasion-art:url("occasion/nowruz.png?v=4")}
+html[data-occasion="yalda"]{--occasion-art:url("occasion/yalda.png?v=4")}
+html[data-occasion="ramadan"]{--occasion-art:url("occasion/ramadan.png?v=4")}
+html[data-occasion="eid_fitr"]{--occasion-art:url("occasion/eid_fitr.png?v=4")}
+html[data-occasion="eid_ghadir"]{--occasion-art:url("occasion/eid_ghadir.png?v=4")}
+html[data-occasion="chaharshanbe_suri"]{--occasion-art:url("occasion/chaharshanbe_suri.png?v=4")}
+html[data-occasion="sizdah_bedar"]{--occasion-art:url("occasion/sizdah_bedar.png?v=4")}
+html[data-occasion="muharram"]{--occasion-art:url("occasion/muharram.png?v=4")}
+html[data-occasion="new_year"]{--occasion-art:url("occasion/new_year.png?v=4")}
+html[data-occasion="christmas"]{--occasion-art:url("occasion/christmas.png?v=4")}
+html[data-occasion="valentine"]{--occasion-art:url("occasion/valentine.png?v=4")}
+html[data-occasion="halloween"]{--occasion-art:url("occasion/halloween.png?v=4")}
+html[data-occasion="eid_mubarak"]{--occasion-art:url("occasion/eid_mubarak.png?v=4")}
+html[data-occasion="diwali"]{--occasion-art:url("occasion/diwali.png?v=4")}
+html[data-occasion="lunar_new_year"]{--occasion-art:url("occasion/lunar_new_year.png?v=4")}
 html[data-occasion]:not([data-occasion="none"]) body{
  background-repeat:no-repeat,no-repeat,no-repeat;
  background-position:right 3vw top 12vh,center,center;
