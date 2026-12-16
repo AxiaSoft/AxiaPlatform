@@ -31,7 +31,7 @@ test('generated occasion images use an alpha channel and replace the pattern',()
   assert.deepEqual([...png.subarray(0,8)],[137,80,78,71,13,10,26,10]);
   assert.equal(png[25],6,`${theme}: expected RGBA PNG`);
   const svg=css.lastIndexOf(`html[data-occasion="${theme}"]{--occasion-art:url("occasion/${theme}.svg")}`);
-  const replacement=css.lastIndexOf(`html[data-occasion="${theme}"]{--occasion-art:url("occasion/${theme}.png?v=3")}`);
+  const replacement=css.lastIndexOf(`html[data-occasion="${theme}"]{--occasion-art:url("occasion/${theme}.png?v=5")}`);
   assert.ok(replacement>svg,`${theme}: image must override the old art`);
  }
 });

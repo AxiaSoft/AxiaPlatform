@@ -6,7 +6,7 @@ const themes={nowruz:['nowruz-sabzeh','nowruz-sib','nowruz-sir','nowruz-serkeh',
 test('scatter images are independent, transparent PNGs and theme specific',()=>{
  for(const [theme,items] of Object.entries(themes)){
   assert.ok(css.includes(`html[data-occasion="${theme}"] body::before`));
-  assert.ok(css.includes(`--occasion-art:url("occasion/${theme}.png?v=3")`),'main artwork retained');
+  assert.ok(css.includes(`--occasion-art:url("occasion/${theme}.png?v=5")`),'main artwork retained');
   for(const item of items){
    const path=`occasion/scatter/${item}.png`;
    assert.ok(existsSync(`public/${path}`),path);assert.ok(css.includes(`url("${path}${item === "sizdah-picnic" ? "?v=2" : ""}")`));
