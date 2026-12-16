@@ -631,3 +631,16 @@ body[data-fx="admin"] .stat-card {
   .fx-spotlight { display: none; }
   .product-card .product-cover::before { display: none; }
 }
+
+/* Use the active occasion palette for motion layers, in both colour modes. */
+html[data-occasion]:not([data-occasion="none"]){--fx-spot:var(--blueglow)}
+html[data-occasion]:not([data-occasion="none"]) .aurora-field{background:radial-gradient(38vmax 30vmax at 18% 22%,var(--blueglow),transparent 70%),radial-gradient(30vmax 26vmax at 82% 30%,color-mix(in srgb,var(--blue2) 14%,transparent),transparent 70%),radial-gradient(34vmax 30vmax at 55% 88%,var(--blueglow),transparent 72%)}
+html[data-occasion]:not([data-occasion="none"]) .scroll-progress{background:linear-gradient(90deg,var(--blue),var(--blue2));box-shadow:0 0 14px var(--blueglow)}
+html[data-occasion]:not([data-occasion="none"])[dir="rtl"] .scroll-progress{background:linear-gradient(270deg,var(--blue),var(--blue2))}
+html[data-occasion]:not([data-occasion="none"]) .cta-band::before,
+html[data-occasion]:not([data-occasion="none"]) .feature-panel::after{background:linear-gradient(90deg,transparent,var(--blue),var(--blue2),transparent);opacity:.5}
+html[data-occasion]:not([data-occasion="none"]) .nav-links a::after{background:linear-gradient(90deg,var(--blue),var(--blue2))}
+html[data-occasion]:not([data-occasion="none"])[dir="rtl"] .nav-links a::after{background:linear-gradient(270deg,var(--blue),var(--blue2))}
+html[data-occasion]:not([data-occasion="none"]) .hero-art::before{background:conic-gradient(from 0deg,transparent 0deg,var(--blue) 52deg,transparent 128deg,transparent 240deg,var(--blue2) 300deg,transparent 360deg)}
+html[data-occasion]:not([data-occasion="none"]) .fx-ripple.dark{background:radial-gradient(circle,var(--blueglow),transparent 70%)}
+html[data-occasion]:not([data-occasion="none"]) ::selection{background:var(--blueglow)}

@@ -189,8 +189,13 @@
       time = now;
       ctx.clearRect(0, 0, w, h);
       const light = isLight();
-      const dot = light ? '43, 79, 140' : '150, 196, 255';
-      const link = light ? '43, 79, 140' : '110, 168, 255';
+      // Occasion accents are installed as a hex colour by applyOccasion.
+      // Read inline values so the animation does not force a style calculation.
+      const accent = root.dataset.occasion && root.style.getPropertyValue('--blue').trim();
+      const match = /^#([0-9a-f]{6})$/i.exec(accent || '');
+      const rgb = match ? [0,2,4].map(i => parseInt(match[1].slice(i,i+2),16)).join(', ') : null;
+      const dot = rgb || (light ? '43, 79, 140' : '150, 196, 255');
+      const link = rgb || (light ? '43, 79, 140' : '110, 168, 255');
 
       for (const p of particles) {
         p.x += p.vx * dt;

@@ -1536,8 +1536,8 @@ const OCCASION_PALETTES={
    a light-mode alternative so the page remains readable. */
 const OCCASION_VARS=[['accent','--blue'],['accentSoft','--blue2'],['glow','--blueglow'],
                      ['bg','--bg',true],['surface','--surface',true]];
-// Independent ornaments: choose a new arrangement on page load or occasion
-// change, but keep it stable when only the colour theme is toggled.
+// A deterministic, irregular layout: the same occasion and viewport always
+// receive the same arrangement, including after a reload.
 const scatterAssetBase = new URL('.', document.currentScript?.src || document.baseURI);
 const SCATTER_ASSETS={
  nowruz:['nowruz-sabzeh','nowruz-sib','nowruz-sir','nowruz-serkeh','nowruz-senjed','nowruz-somagh','nowruz-samanu','nowruz-sekeh'],
@@ -1548,6 +1548,11 @@ const SCATTER_ASSETS={
  diwali:['diwali-sweets'],lunar_new_year:['lunar-red-envelope']
 };
 let scatterLayer=null,scatterTheme='',scatterStrength='';
+function scatterRandom(seed){
+ let state=2166136261;
+ for(const ch of seed)state=Math.imul(state^ch.charCodeAt(0),16777619);
+ return ()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296};
+}
 function layoutOccasionScatter(){
  if(!scatterLayer)return;
  const w=window.innerWidth,h=window.innerHeight,mobile=w<=760,full=scatterStrength==='full';
@@ -1555,13 +1560,13 @@ function layoutOccasionScatter(){
  const artTop=h*(mobile?.18:.12),artLeft=w-(mobile?-.08*w:.03*w)-artWidth-16;
  const artBottom=artTop+artWidth*1.5+16;
  const size=mobile?Math.max(32,Math.min(w*.08,48)):Math.max(42,Math.min(w*.05,68));
- const margin=size*.7+12, placed=[];
- // Random candidates with spacing; fall back to fewer ornaments on tiny screens.
+ const margin=size*.7+12, placed=[], random=scatterRandom(scatterTheme+':layout');
+ // Repeatable irregular candidates with spacing; fewer on tiny screens.
  for(const item of scatterLayer.children){
   let point=null;
   for(let tries=0;tries<250;tries++){
-   const x=margin+Math.random()*Math.max(0,w-2*margin);
-   const y=Math.min(h-margin,76+margin)+Math.random()*Math.max(0,h-Math.min(h-margin,76+margin)-margin);
+   const x=margin+random()*Math.max(0,w-2*margin);
+   const y=Math.min(h-margin,76+margin)+random()*Math.max(0,h-Math.min(h-margin,76+margin)-margin);
    if(x+margin>artLeft && y+margin>artTop && y-margin<artBottom)continue;
    if(placed.some(p=>Math.hypot(p.x-x,p.y-y)<size*1.65))continue;
    point={x,y};break;
@@ -1579,16 +1584,16 @@ function updateOccasionScatter(id,strength){
  if(scatterLayer)scatterLayer.remove();
  scatterTheme=id;scatterStrength=strength;
  scatterLayer=document.createElement('div');scatterLayer.className='occasion-scatter';scatterLayer.setAttribute('aria-hidden','true');
- const count=assets.length>2?assets.length:7;
+ const count=assets.length>2?assets.length:7, random=scatterRandom(id+':motion');
  for(let i=0;i<count;i++){
   const item=document.createElement('img');item.className='occasion-scatter-item';item.alt='';item.draggable=false;
   const asset=assets[i%assets.length];
   item.src=new URL(`occasion/scatter/${asset}.png${asset==='sizdah-picnic'?'?v=2':''}`,scatterAssetBase).href;
-  item.style.setProperty('--angle',`${Math.round(Math.random()*100-50)}deg`);
-  item.style.setProperty('--drift-x',`${Math.round(Math.random()*12-6)}px`);
-  item.style.setProperty('--drift-y',`${Math.round(5+Math.random()*7)}px`);
-  item.style.setProperty('--duration',`${(5+Math.random()*6).toFixed(2)}s`);
-  item.style.setProperty('--delay',`${(-Math.random()*10).toFixed(2)}s`);
+  item.style.setProperty('--angle',`${Math.round(random()*100-50)}deg`);
+  item.style.setProperty('--drift-x',`${Math.round(random()*12-6)}px`);
+  item.style.setProperty('--drift-y',`${Math.round(5+random()*7)}px`);
+  item.style.setProperty('--duration',`${(5+random()*6).toFixed(2)}s`);
+  item.style.setProperty('--delay',`${(-random()*10).toFixed(2)}s`);
   scatterLayer.appendChild(item);
  }
  document.body.prepend(scatterLayer);document.body.classList.add('has-occasion-scatter');layoutOccasionScatter();
