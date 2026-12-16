@@ -6,7 +6,7 @@ const themes={nowruz:['nowruz-sabzeh','nowruz-sib','nowruz-sir','nowruz-serkeh',
 test('scatter images are independent, transparent PNGs and theme specific',()=>{
  for(const [theme,items] of Object.entries(themes)){
   assert.ok(css.includes(`html[data-occasion="${theme}"] body::before`));
-  assert.ok(css.includes(`--occasion-art:url("occasion/${theme}.png${theme === "sizdah_bedar" ? "?v=2" : ""}")`),'main artwork retained');
+  assert.ok(css.includes(`--occasion-art:url("occasion/${theme}.png?v=3")`),'main artwork retained');
   for(const item of items){
    const path=`occasion/scatter/${item}.png`;
    assert.ok(existsSync(`public/${path}`),path);assert.ok(css.includes(`url("${path}${item === "sizdah-picnic" ? "?v=2" : ""}")`));
@@ -22,4 +22,10 @@ test('scatter is clipped away from the large artwork and respects reduced motion
  assert.match(css,/--art-width:75vw/);
  assert.match(css,/@keyframes occasion-scatter-shimmer/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)[\s\S]*?animation:none/);
+});
+test('occasion ornaments are fully visible rather than faded',()=>{
+ assert.match(css,/\.occasion-scatter\{[\s\S]*?opacity:1;/);
+ assert.match(css,/html\[data-occasion-strength="full"\] \.occasion-scatter\{[^}]*opacity:1/);
+ assert.match(css,/--scatter-opacity:1;/);
+ assert.doesNotMatch(css,/opacity:calc\(var\(--scatter-opacity\) \* \.7\)/);
 });
