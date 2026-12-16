@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 const js=readFileSync('public/app.js','utf8');
 const css=readFileSync('public/styles.css','utf8');
-const dom=new JSDOM('',{runScripts:'outside-only'}),w=dom.window;
+const dom=new JSDOM('',{runScripts:'outside-only',url:'https://example.test/AxiaPlatform/'}),w=dom.window;
 w.eval(js.slice(js.indexOf('const OCCASION_PALETTES='),js.indexOf('window.AXIA_OCCASIONS=')+'window.AXIA_OCCASIONS=Object.keys(OCCASION_PALETTES);'.length));
 test('every occasion has local artwork and changes the whole page in both intensities',()=>{
  const root=w.document.documentElement;
@@ -34,4 +34,19 @@ test('generated occasion images use an alpha channel and replace the pattern',()
   const replacement=css.lastIndexOf(`html[data-occasion="${theme}"]{--occasion-art:url("occasion/${theme}.png")}`);
   assert.ok(replacement>svg,`${theme}: image must override the old art`);
  }
+});
+
+test('independent scatter is randomized, bounded and removed when disabled',()=>{
+ w.innerWidth=1440;w.innerHeight=900;w.applyOccasion('nowruz','full');
+ const layer=w.document.querySelector('.occasion-scatter');
+ assert.equal(layer.children.length,7);
+ const first=[...layer.children].map(el=>[el.style.left,el.style.top,el.style.getPropertyValue('--angle')]);
+ assert.ok([...layer.children].every(el=>el.src.includes('/AxiaPlatform/occasion/scatter/')));
+ assert.ok([...layer.children].every(el=>el.style.getPropertyValue('--duration')));
+ for(const el of layer.children){if(el.hidden)continue; const x=parseFloat(el.style.left),y=parseFloat(el.style.top);assert.ok(x<1440-43.2-650-16 || y<108 || y>1099);}
+ w.applyOccasion('none','full');assert.equal(w.document.querySelector('.occasion-scatter'),null);
+ w.applyOccasion('nowruz','full');
+ const second=[...w.document.querySelector('.occasion-scatter').children].map(el=>[el.style.left,el.style.top,el.style.getPropertyValue('--angle')]);
+ assert.notDeepEqual(first,second);
+ w.applyOccasion('none','full');
 });
