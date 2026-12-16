@@ -2023,12 +2023,12 @@ html[data-occasion-strength="full"] body{background-size:min(56vw,650px) auto,10
 }
 /* Independent, non-interactive scatter layer. The larger occasion artwork in
    the body's background stays exactly where it was. */
-html:is([data-occasion="nowruz"],[data-occasion="ramadan"],[data-occasion="halloween"]) body{isolation:isolate}
-html:is([data-occasion="nowruz"],[data-occasion="ramadan"],[data-occasion="halloween"]) body::before{
+html[data-occasion]:not([data-occasion="none"]) body{isolation:isolate}
+html[data-occasion]:not([data-occasion="none"]) body::before{
  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
  background-repeat:no-repeat;background-size:clamp(90px,10vw,145px) auto;opacity:.22;
 }
-html:is([data-occasion="nowruz"],[data-occasion="ramadan"],[data-occasion="halloween"])[data-occasion-strength="full"] body::before{opacity:.38}
+html[data-occasion]:not([data-occasion="none"])[data-occasion-strength="full"] body::before{opacity:.38}
 html[data-occasion="nowruz"] body::before{
  background-image:url("occasion/scatter/nowruz-sabzeh.png"),url("occasion/scatter/nowruz-sib.png"),url("occasion/scatter/nowruz-sir.png"),url("occasion/scatter/nowruz-serkeh.png"),url("occasion/scatter/nowruz-senjed.png"),url("occasion/scatter/nowruz-somagh.png"),url("occasion/scatter/nowruz-samanu.png");
  background-position:6% 15%,32% 13%,66% 20%,91% 34%,11% 72%,43% 83%,83% 78%;
@@ -2042,5 +2042,29 @@ html[data-occasion="halloween"] body::before{
  background-position:8% 16%,48% 20%,15% 75%,85% 76%;
 }
 @media(max-width:760px){
- html:is([data-occasion="nowruz"],[data-occasion="ramadan"],[data-occasion="halloween"]) body::before{background-size:clamp(72px,18vw,110px) auto}
+ html[data-occasion]:not([data-occasion="none"]) body::before{background-size:clamp(72px,18vw,110px) auto}
 }
+
+html[data-occasion="yalda"] body::before{background-image:url("occasion/scatter/yalda-watermelon.png"),url("occasion/scatter/yalda-watermelon.png"),url("occasion/scatter/yalda-watermelon.png"),url("occasion/scatter/yalda-watermelon.png"),url("occasion/scatter/yalda-watermelon.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
+
+html[data-occasion="eid_fitr"] body::before{background-image:url("occasion/scatter/eid-dates.png"),url("occasion/scatter/eid-dates.png"),url("occasion/scatter/eid-dates.png"),url("occasion/scatter/eid-dates.png"),url("occasion/scatter/eid-dates.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
+
+html[data-occasion="eid_ghadir"] body::before{background-image:url("occasion/scatter/eid-dates.png"),url("occasion/scatter/eid-dates.png"),url("occasion/scatter/eid-dates.png"),url("occasion/scatter/eid-dates.png"),url("occasion/scatter/eid-dates.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
+
+html[data-occasion="eid_mubarak"] body::before{background-image:url("occasion/scatter/eid-dates.png"),url("occasion/scatter/eid-dates.png"),url("occasion/scatter/eid-dates.png"),url("occasion/scatter/eid-dates.png"),url("occasion/scatter/eid-dates.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
+
+html[data-occasion="chaharshanbe_suri"] body::before{background-image:url("occasion/scatter/chaharshanbe-sparkler.png"),url("occasion/scatter/chaharshanbe-sparkler.png"),url("occasion/scatter/chaharshanbe-sparkler.png"),url("occasion/scatter/chaharshanbe-sparkler.png"),url("occasion/scatter/chaharshanbe-sparkler.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
+
+html[data-occasion="sizdah_bedar"] body::before{background-image:url("occasion/scatter/sizdah-picnic.png"),url("occasion/scatter/sizdah-picnic.png"),url("occasion/scatter/sizdah-picnic.png"),url("occasion/scatter/sizdah-picnic.png"),url("occasion/scatter/sizdah-picnic.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
+
+html[data-occasion="muharram"] body::before{background-image:url("occasion/scatter/muharram-tea.png"),url("occasion/scatter/muharram-tea.png"),url("occasion/scatter/muharram-tea.png"),url("occasion/scatter/muharram-tea.png"),url("occasion/scatter/muharram-tea.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
+
+html[data-occasion="new_year"] body::before{background-image:url("occasion/scatter/new-year-confetti.png"),url("occasion/scatter/new-year-confetti.png"),url("occasion/scatter/new-year-confetti.png"),url("occasion/scatter/new-year-confetti.png"),url("occasion/scatter/new-year-confetti.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
+
+html[data-occasion="christmas"] body::before{background-image:url("occasion/scatter/christmas-cookie.png"),url("occasion/scatter/christmas-cookie.png"),url("occasion/scatter/christmas-cookie.png"),url("occasion/scatter/christmas-cookie.png"),url("occasion/scatter/christmas-cookie.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
+
+html[data-occasion="valentine"] body::before{background-image:url("occasion/scatter/valentine-rose.png"),url("occasion/scatter/valentine-rose.png"),url("occasion/scatter/valentine-rose.png"),url("occasion/scatter/valentine-rose.png"),url("occasion/scatter/valentine-rose.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
+
+html[data-occasion="diwali"] body::before{background-image:url("occasion/scatter/diwali-sweets.png"),url("occasion/scatter/diwali-sweets.png"),url("occasion/scatter/diwali-sweets.png"),url("occasion/scatter/diwali-sweets.png"),url("occasion/scatter/diwali-sweets.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
+
+html[data-occasion="lunar_new_year"] body::before{background-image:url("occasion/scatter/lunar-red-envelope.png"),url("occasion/scatter/lunar-red-envelope.png"),url("occasion/scatter/lunar-red-envelope.png"),url("occasion/scatter/lunar-red-envelope.png"),url("occasion/scatter/lunar-red-envelope.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
