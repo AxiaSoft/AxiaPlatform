@@ -2002,7 +2002,7 @@ html[data-occasion="ramadan"]{--occasion-art:url("occasion/ramadan.png")}
 html[data-occasion="eid_fitr"]{--occasion-art:url("occasion/eid_fitr.png")}
 html[data-occasion="eid_ghadir"]{--occasion-art:url("occasion/eid_ghadir.png")}
 html[data-occasion="chaharshanbe_suri"]{--occasion-art:url("occasion/chaharshanbe_suri.png")}
-html[data-occasion="sizdah_bedar"]{--occasion-art:url("occasion/sizdah_bedar.png")}
+html[data-occasion="sizdah_bedar"]{--occasion-art:url("occasion/sizdah_bedar.png?v=2")}
 html[data-occasion="muharram"]{--occasion-art:url("occasion/muharram.png")}
 html[data-occasion="new_year"]{--occasion-art:url("occasion/new_year.png")}
 html[data-occasion="christmas"]{--occasion-art:url("occasion/christmas.png")}
@@ -2055,7 +2055,7 @@ html[data-occasion="eid_mubarak"] body::before{background-image:url("occasion/sc
 
 html[data-occasion="chaharshanbe_suri"] body::before{background-image:url("occasion/scatter/chaharshanbe-sparkler.png"),url("occasion/scatter/chaharshanbe-sparkler.png"),url("occasion/scatter/chaharshanbe-sparkler.png"),url("occasion/scatter/chaharshanbe-sparkler.png"),url("occasion/scatter/chaharshanbe-sparkler.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
 
-html[data-occasion="sizdah_bedar"] body::before{background-image:url("occasion/scatter/sizdah-picnic.png"),url("occasion/scatter/sizdah-picnic.png"),url("occasion/scatter/sizdah-picnic.png"),url("occasion/scatter/sizdah-picnic.png"),url("occasion/scatter/sizdah-picnic.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
+html[data-occasion="sizdah_bedar"] body::before{background-image:url("occasion/scatter/sizdah-picnic.png?v=2"),url("occasion/scatter/sizdah-picnic.png?v=2"),url("occasion/scatter/sizdah-picnic.png?v=2"),url("occasion/scatter/sizdah-picnic.png?v=2"),url("occasion/scatter/sizdah-picnic.png?v=2");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
 
 html[data-occasion="muharram"] body::before{background-image:url("occasion/scatter/muharram-tea.png"),url("occasion/scatter/muharram-tea.png"),url("occasion/scatter/muharram-tea.png"),url("occasion/scatter/muharram-tea.png"),url("occasion/scatter/muharram-tea.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
 

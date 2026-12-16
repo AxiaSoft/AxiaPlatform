@@ -1582,7 +1582,8 @@ function updateOccasionScatter(id,strength){
  const count=assets.length>2?assets.length:7;
  for(let i=0;i<count;i++){
   const item=document.createElement('img');item.className='occasion-scatter-item';item.alt='';item.draggable=false;
-  item.src=new URL(`occasion/scatter/${assets[i%assets.length]}.png`,scatterAssetBase).href;
+  const asset=assets[i%assets.length];
+  item.src=new URL(`occasion/scatter/${asset}.png${asset==='sizdah-picnic'?'?v=2':''}`,scatterAssetBase).href;
   item.style.setProperty('--angle',`${Math.round(Math.random()*100-50)}deg`);
   item.style.setProperty('--drift-x',`${Math.round(Math.random()*12-6)}px`);
   item.style.setProperty('--drift-y',`${Math.round(5+Math.random()*7)}px`);
