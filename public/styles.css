@@ -2068,3 +2068,43 @@ html[data-occasion="valentine"] body::before{background-image:url("occasion/scat
 html[data-occasion="diwali"] body::before{background-image:url("occasion/scatter/diwali-sweets.png"),url("occasion/scatter/diwali-sweets.png"),url("occasion/scatter/diwali-sweets.png"),url("occasion/scatter/diwali-sweets.png"),url("occasion/scatter/diwali-sweets.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
 
 html[data-occasion="lunar_new_year"] body::before{background-image:url("occasion/scatter/lunar-red-envelope.png"),url("occasion/scatter/lunar-red-envelope.png"),url("occasion/scatter/lunar-red-envelope.png"),url("occasion/scatter/lunar-red-envelope.png"),url("occasion/scatter/lunar-red-envelope.png");background-position:8% 14%,40% 23%,84% 14%,16% 77%,83% 78%}
+
+/* Keep the animated confetti out of the fixed large illustration's bounding
+   box, including its tallest (portrait) artwork and the full-strength size. */
+html[data-occasion]:not([data-occasion="none"]) body::before{
+ --scatter-opacity:.22;
+ --art-width:min(46vw, 520px);
+ --art-top:12vh;
+ --art-right:3vw;
+ --art-bottom:calc(var(--art-top) + var(--art-width) * 1.5 + 12px);
+ --art-left:calc(100% - var(--art-right) - var(--art-width) - 12px);
+ clip-path:polygon(0 0,100% 0,100% var(--art-top),var(--art-left) var(--art-top),var(--art-left) var(--art-bottom),100% var(--art-bottom),100% 100%,0 100%);
+ background-size:clamp(42px,5vw,68px) auto;
+ background-position:4% 3%,26% 5%,5% 28%,24% 47%,5% 68%,26% 88%,74% 96%;
+ opacity:var(--scatter-opacity);
+ animation:occasion-scatter-shimmer 7s ease-in-out infinite alternate;
+}
+html[data-occasion]:not([data-occasion="none"])[data-occasion-strength="full"] body::before{
+ --scatter-opacity:.38;
+ --art-width:min(56vw, 650px);
+}
+@keyframes occasion-scatter-shimmer{
+ from{opacity:calc(var(--scatter-opacity) * .7);background-size:clamp(42px,5vw,68px) auto}
+ to{opacity:var(--scatter-opacity);background-size:clamp(45px,5.3vw,72px) auto}
+}
+@media(max-width:760px){
+ html[data-occasion]:not([data-occasion="none"]) body::before{
+  --art-width:62vw;--art-top:18vh;--art-right:-8vw;
+  background-size:clamp(32px,8vw,48px) auto;
+  background-position:3% 3%,30% 5%,2% 25%,5% 45%,2% 65%,8% 88%,78% 96%;
+  animation-name:occasion-scatter-shimmer-mobile;
+ }
+ html[data-occasion]:not([data-occasion="none"])[data-occasion-strength="full"] body::before{--art-width:75vw}
+ @keyframes occasion-scatter-shimmer-mobile{
+  from{opacity:calc(var(--scatter-opacity) * .7);background-size:clamp(32px,8vw,48px) auto}
+  to{opacity:var(--scatter-opacity);background-size:clamp(34px,8.5vw,51px) auto}
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ html[data-occasion]:not([data-occasion="none"]) body::before{animation:none}
+}
