@@ -2030,7 +2030,7 @@ html[data-occasion]:not([data-occasion="none"]) body::before{
 }
 html[data-occasion]:not([data-occasion="none"])[data-occasion-strength="full"] body::before{opacity:.38}
 html[data-occasion="nowruz"] body::before{
- background-image:url("occasion/scatter/nowruz-sabzeh.png"),url("occasion/scatter/nowruz-sib.png"),url("occasion/scatter/nowruz-sir.png"),url("occasion/scatter/nowruz-serkeh.png"),url("occasion/scatter/nowruz-senjed.png"),url("occasion/scatter/nowruz-somagh.png"),url("occasion/scatter/nowruz-samanu.png");
+ background-image:url("occasion/scatter/nowruz-sabzeh.png"),url("occasion/scatter/nowruz-sib.png"),url("occasion/scatter/nowruz-sir.png"),url("occasion/scatter/nowruz-serkeh.png"),url("occasion/scatter/nowruz-senjed.png"),url("occasion/scatter/nowruz-somagh.png"),url("occasion/scatter/nowruz-samanu.png"),url("occasion/scatter/nowruz-sekeh.png");
  background-position:6% 15%,32% 13%,66% 20%,91% 34%,11% 72%,43% 83%,83% 78%;
 }
 html[data-occasion="ramadan"] body::before{

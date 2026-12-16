@@ -39,7 +39,8 @@ test('generated occasion images use an alpha channel and replace the pattern',()
 test('independent scatter is randomized, bounded and removed when disabled',()=>{
  w.innerWidth=1440;w.innerHeight=900;w.applyOccasion('nowruz','full');
  const layer=w.document.querySelector('.occasion-scatter');
- assert.equal(layer.children.length,7);
+ assert.equal(layer.children.length,8);
+ assert.ok([...layer.children].some(el=>el.src.endsWith("/nowruz-sekeh.png")));
  const first=[...layer.children].map(el=>[el.style.left,el.style.top,el.style.getPropertyValue('--angle')]);
  assert.ok([...layer.children].every(el=>el.src.includes('/AxiaPlatform/occasion/scatter/')));
  assert.ok([...layer.children].every(el=>el.style.getPropertyValue('--duration')));
