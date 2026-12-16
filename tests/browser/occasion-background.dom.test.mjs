@@ -36,7 +36,7 @@ test('generated occasion images use an alpha channel and replace the pattern',()
  }
 });
 
-test('independent scatter is randomized, bounded and removed when disabled',()=>{
+test('independent scatter is stable, bounded and removed when disabled',()=>{
  w.innerWidth=1440;w.innerHeight=900;w.applyOccasion('nowruz','full');
  const layer=w.document.querySelector('.occasion-scatter');
  assert.equal(layer.children.length,8);
@@ -48,6 +48,17 @@ test('independent scatter is randomized, bounded and removed when disabled',()=>
  w.applyOccasion('none','full');assert.equal(w.document.querySelector('.occasion-scatter'),null);
  w.applyOccasion('nowruz','full');
  const second=[...w.document.querySelector('.occasion-scatter').children].map(el=>[el.style.left,el.style.top,el.style.getPropertyValue('--angle')]);
- assert.notDeepEqual(first,second);
+ assert.deepEqual(first,second);
+ w.dispatchEvent(new w.Event("resize"));
+ assert.deepEqual([...w.document.querySelector('.occasion-scatter').children].map(el=>[el.style.left,el.style.top,el.style.getPropertyValue('--angle')]), first);
  w.applyOccasion('none','full');
+});
+test('occasion palette also drives secondary interface surfaces and effects',()=>{
+ const fxCss=readFileSync('public/effects.css','utf8');
+ const fxJs=readFileSync('public/effects.js','utf8');
+ assert.match(css,/--surface2:color-mix\(in srgb,var\(--bg\)/);
+ assert.match(css,/\.chat-launcher\{background:linear-gradient\(140deg,var\(--blue\)/);
+ assert.match(fxCss,/\.aurora-field\{background:radial-gradient\([^;]+var\(--blueglow\)/);
+ assert.match(fxCss,/\.scroll-progress\{background:linear-gradient\(90deg,var\(--blue\),var\(--blue2\)\)/);
+ assert.match(fxJs,/root\.style\.getPropertyValue\('--blue'\)/);
 });
