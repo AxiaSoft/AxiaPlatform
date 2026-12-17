@@ -1015,7 +1015,6 @@ const adminPreviewFa={
   "A file on this server. No service to run, nothing to install.": "فایلی روی همین سرور است؛ به نصب یا اجرای سرویس جداگانه نیاز ندارد.",
   "A server. Needs a database, a user and psycopg installed.": "مبتنی بر سرور است؛ به پایگاه داده، کاربر و نصب psycopg نیاز دارد.",
   "A server. Needs a database, a user and PyMySQL installed.": "مبتنی بر سرور است؛ به پایگاه داده، کاربر و نصب PyMySQL نیاز دارد.",
-  "info, promo, warning": "اطلاع، تبلیغ، هشدار",
 
   'user':'کاربر', 'customer':'مشتری',
   '← All customers':'← همهٔ مشتریان',
@@ -1024,6 +1023,12 @@ const adminPreviewFa={
   'Approval records a decision only. The website does not process or confirm payment-provider refunds.':'تأیید فقط تصمیم بررسی را ثبت می‌کند. این سایت بازپرداخت پرداخت‌یار را انجام یا تأیید نمی‌کند.',
   'Rejection records a decision only. The website does not process or confirm payment-provider refunds.':'رد فقط تصمیم بررسی را ثبت می‌کند. این سایت بازپرداخت پرداخت‌یار را انجام یا تأیید نمی‌کند.',
 };
+// A link with this opt-in parameter enables the private preview for this
+// browser on the admin origin; it never changes website data or other browsers.
+try {
+  if(document.body?.dataset.fx==='admin' && new URLSearchParams(location.search).get('admin_fa_preview')==='1')
+    localStorage.setItem('axia-admin-fa-preview','1');
+} catch(e) {}
 function adminPreviewEnabled(){
   try { return document.body?.dataset.fx==='admin' && localStorage.getItem('axia-admin-fa-preview')==='1'; }
   catch(e) { return false; }
@@ -1072,7 +1077,7 @@ function translateText(value, element){const key=normal(value);if(!key)return va
    whitespace-only nodes matters because those normalise to "" and used to be
    rewritten with their own leading/trailing whitespace on every mutation, which
    grew the node by a third on each pass until the string overflowed. */
-function translateNode(node){const original=node.nodeValue;if(!original||!original.trim())return;const parent=node.parentElement;if(adminPreviewEnabled()&&parent?.closest('[contenteditable],.preview-article,.blog-prose,.thread .message,.cell-main,.cust-row-main,.detail-item p'))return;const key=normal(original);const translated=translateText(original,parent);if(!translated||translated===key)return;const lead=(original.match(/^\s*/)||[''])[0],tail=(original.match(/\s*$/)||[''])[0];node.nodeValue=lead+translated+tail}
+function translateNode(node){const original=node.nodeValue;if(!original||!original.trim())return;const parent=node.parentElement;if(adminPreviewEnabled()&&parent?.closest('[contenteditable],textarea,.preview-article,.blog-prose,.thread .message,.cell-main,.cust-row-main,.detail-item p'))return;const key=normal(original);const translated=translateText(original,parent);if(!translated||translated===key)return;const lead=(original.match(/^\s*/)||[''])[0],tail=(original.match(/\s*$/)||[''])[0];node.nodeValue=lead+translated+tail}
 function apply(root){if(!root)return;const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=walker.nextNode())){if(n.parentElement?.closest('script,style,noscript'))continue;translateNode(n)}const translateAttrs=el=>{for(const attr of ['placeholder','aria-label','title']){const v=el.getAttribute?.(attr);if(v){const translated=translateText(v,el);if(translated)el.setAttribute(attr,translated)}}};if(root.nodeType===Node.ELEMENT_NODE)translateAttrs(root);if(root.querySelectorAll)root.querySelectorAll('[placeholder],[aria-label],[title]').forEach(translateAttrs)}
 /* Is this a server-rendered article page rather than the storefront?
    It is asked while the document is still parsing, when <body> does not exist
