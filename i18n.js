@@ -1172,7 +1172,7 @@ const serverDeclared=(function(){
   return (tag === 'en' || tag === 'fa') ? tag : null;
 })();
 let lang=serverDeclared||localStorage.getItem('axia-lang');
-try{const q=new URLSearchParams(location.search).get('lang');if(q==='en'||q==='fa'){lang=q;localStorage.setItem('axia-lang',q)}}catch(e){}
+try{const params=new URLSearchParams(location.search);const q=params.get('lang');if(q==='en'||q==='fa'){lang=q;localStorage.setItem('axia-lang',q)}else if(document.body?.dataset.fx==='admin' && params.get('admin_fa_preview')==='1'){lang='fa'}}catch(e){}
 if(!lang)lang='fa';setLanguage(lang);
 /* The language switch listens on the document, not on the button.
    This file runs before the header is drawn on a server-rendered page, so

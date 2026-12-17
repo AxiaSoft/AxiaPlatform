@@ -42,3 +42,10 @@ test('an explicit admin preview link enables only this origin and console',async
   assert.equal(w.document.querySelector('p').textContent,admin?'بدون مناسبت':'No occasion');w.close();
  }
 });
+
+test('the personal preview link opens in Persian even if the website language is English',()=>{
+ for(const [path,expected] of [['/admin/?admin_fa_preview=1','fa'],['/?admin_fa_preview=1','en'],['/admin/?admin_fa_preview=1&lang=en','en']]){
+  const admin=path.startsWith('/admin/');const dom=new JSDOM(`<!doctype html><html><body ${admin?'data-fx="admin"':''}><main></main></body></html>`,{url:'https://example.test'+path,runScripts:'outside-only'});
+  const w=dom.window;w.localStorage.setItem('axia-lang','en');w.eval(script);assert.equal(w.document.documentElement.lang,expected);assert.equal(w.localStorage.getItem('axia-lang'),'en');w.close();
+ }
+});

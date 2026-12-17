@@ -2060,7 +2060,7 @@ async function refreshAll(){state.overview=null;state.orders=[];state.products=[
 function setSearch(value){state.search=value;const c=$('#pageContent');if(c)c.innerHTML=contentHTML()}
 async function clickHandler(e){
  const page=e.target.closest('[data-page]');if(page){e.preventDefault();nav(page.dataset.page);return}
- const toggle=e.target.closest('#languageToggle');if(toggle){localStorage.setItem('axia-lang',document.documentElement.lang==='fa'?'en':'fa');location.reload();return}
+ const toggle=e.target.closest('#languageToggle');if(toggle){e.stopPropagation();localStorage.setItem('axia-lang',document.documentElement.lang==='fa'?'en':'fa');const url=new URL(location.href);url.searchParams.delete('admin_fa_preview');url.searchParams.delete('lang');location.assign(url.href);return}
  const siteTab=e.target.closest('[data-site-tab]');
 if(siteTab){
 if(state.dirty&&!await confirmDialog({title:'Discard your changes?',
