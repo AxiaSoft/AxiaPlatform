@@ -3,4 +3,4 @@ window.AXIA_STATIC = window.AXIA_STATIC || {};
 window.AXIA_STATIC.base = "/AxiaPlatform/";
 window.AXIA_STATIC.origin = "https://axiasoft.github.io";
 window.AXIA_STATIC.mode = "static";
-window.AXIA_STATIC.generatedAt = window.AXIA_STATIC.generatedAt || "2026-12-17T10:04:44Z";
+window.AXIA_STATIC.generatedAt = window.AXIA_STATIC.generatedAt || "2026-12-17T11:16:03Z";

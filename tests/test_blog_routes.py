@@ -12,6 +12,7 @@ import unittest
 from http.cookiejar import CookieJar
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 
@@ -63,6 +64,26 @@ class BlogRouteTests(unittest.TestCase):
                 return response.status, response.read().decode('utf-8', 'replace')
         except HTTPError as exc:
             return exc.code, exc.read().decode('utf-8', 'replace')
+
+    def test_api_localises_only_when_language_requested(self):
+        with patch.object(app.blog, 'localised', side_effect=lambda row, db, target: {**row, 'requested_language': target}) as localise:
+            status, body = self.get('/api/articles/a-live-post?lang=en')
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(body)['requested_language'], 'en')
+            self.assertEqual(localise.call_count, 1)
+            status, body = self.get('/api/articles/a-live-post?lang=fa')
+            self.assertEqual(json.loads(body)['requested_language'], 'fa')
+            self.get('/api/articles/a-live-post?lang=invalid')
+            self.assertEqual(localise.call_count, 2)
+
+    def test_api_reports_missing_translation_honestly(self):
+        with patch('agent.translation_available', return_value=False):
+            status, body = self.get('/api/articles/a-live-post?lang=en')
+            article = json.loads(body)
+            self.assertEqual(status, 200)
+            self.assertEqual(article['language'], 'fa')
+            self.assertFalse(article['translated'])
+            self.assertTrue(article['html'])
 
     def test_the_published_post_resolves(self):
         status, body = self.get('/blog/a-live-post/')

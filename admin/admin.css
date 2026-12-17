@@ -1009,3 +1009,7 @@ button.spark-bar:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 /* Role menus are portalled outside scrolling tables and glass panels. */
 .role-picker-portal{position:fixed;z-index:110;inset:auto;min-width:0;box-sizing:border-box}
 .role-picker-portal .picker-option{white-space:normal;overflow-wrap:anywhere;line-height:1.6}
+
+/* The console keeps interaction animations without decorative ambient lighting. */
+html[data-admin-quiet-effects="true"] body[data-fx="admin"]{background:var(--bg)}
+html[data-admin-quiet-effects="true"] body[data-fx="admin"] .stat-card::after{content:none}
