@@ -795,9 +795,9 @@ function customerHTML() {
   const eventRows = r.events.length ? r.events.slice(0, 18).map(e => `<div class="cust-event"><span>${esc(moneyFreeDate(e.created_at))}</span><b>${esc(T(e.action))}</b><span class="cell-sub">${esc(e.entity)}${e.entity_id ? ' · ' + esc(e.entity_id) : ''}${e.actor_name ? ' · ' + esc(e.actor_name) : ''}</span></div>`).join('') : '<p class="empty-note">No recorded activity.</p>';
   return `${pageHead(esc(c.name), 'Customer profile', 'Everything recorded about this account, and the controls the server allows over it.', `<button class="btn btn-quiet" data-act="customer-back">← All customers</button>`)}
   <div class="stat-grid">
-    <div class="panel stat"><small>${esc(T('Requests'))}</small><strong>${fmtNum(r.orders.length)}</strong></div>
-    <div class="panel stat"><small>${esc(T('Open conversations'))}</small><strong>${fmtNum(open)}</strong></div>
-    <div class="panel stat"><small>${esc(T('Refunds'))}</small><strong>${fmtNum(r.refunds.length)}${appr ? ` <span class="cell-sub">${appr} ${esc(T('approved'))}</span>` : ''}</strong></div>
+    ${can('sales')?`<div class="panel stat"><small>${esc(T('Requests'))}</small><strong>${fmtNum(r.orders.length)}</strong></div>`:''}
+    ${can('support')?`<div class="panel stat"><small>${esc(T('Open conversations'))}</small><strong>${fmtNum(open)}</strong></div>`:''}
+    ${can('sales')?`<div class="panel stat"><small>${esc(T('Refunds'))}</small><strong>${fmtNum(r.refunds.length)}${appr ? ` <span class="cell-sub">${appr} ${esc(T('approved'))}</span>` : ''}</strong></div>`:''}
     <div class="panel stat"><small>${esc(T('Account'))}</small><strong style="font-size:15px">${pill(T(c.active ? 'Active' : 'Suspended'))}</strong></div>
   </div>
   <div class="panel" style="padding:18px;margin-bottom:18px">
@@ -815,10 +815,10 @@ function customerHTML() {
       <span class="lock-note">${esc(T('Suspending revokes active sessions immediately.'))} ${esc(T('Passwords and card details are never shown, and nothing here moves money.'))}</span>
     </div>
   </div>
-  <div class="panel" style="padding:18px;margin-bottom:18px"><div class="panel-head"><div><h2>${esc(T('Project requests'))}</h2><p>${esc(T('Change a status here and the customer sees it in their account.'))}</p></div></div>${orderRows}</div>
-  <div class="panel" style="padding:18px;margin-bottom:18px"><div class="panel-head"><div><h2>${esc(T('Refunds'))}</h2><p>${esc(T('A decision is recorded only. No money is transferred.'))}</p></div></div>${refundRows}</div>
-  <div class="panel" style="padding:18px;margin-bottom:18px"><div class="panel-head"><div><h2>${esc(T('Support'))}</h2><p>${esc(T('Replies written from the ticket thread reach the customer in their messages page.'))}</p></div></div>${ticketRows}</div>
-  <div class="panel" style="padding:18px"><div class="panel-head"><div><h2>${esc(T('Activity'))}</h2><p>${esc(T('Sign-ins, changes and decisions recorded against this account.'))}</p></div></div>${eventRows}</div>`;
+  ${can('sales')?`<div class="panel" style="padding:18px;margin-bottom:18px"><div class="panel-head"><div><h2>${esc(T('Project requests'))}</h2><p>${esc(T('Change a status here and the customer sees it in their account.'))}</p></div></div>${orderRows}</div>`:''}
+  ${can('sales')?`<div class="panel" style="padding:18px;margin-bottom:18px"><div class="panel-head"><div><h2>${esc(T('Refunds'))}</h2><p>${esc(T('A decision is recorded only. No money is transferred.'))}</p></div></div>${refundRows}</div>`:''}
+  ${can('support')?`<div class="panel" style="padding:18px;margin-bottom:18px"><div class="panel-head"><div><h2>${esc(T('Support'))}</h2><p>${esc(T('Replies written from the ticket thread reach the customer in their messages page.'))}</p></div></div>${ticketRows}</div>`:''}
+  ${can('activity')?`<div class="panel" style="padding:18px"><div class="panel-head"><div><h2>${esc(T('Activity'))}</h2><p>${esc(T('Sign-ins, changes and decisions recorded against this account.'))}</p></div></div>${eventRows}</div>`:''}`;
 }
 
 /* From a customer's profile into one of their conversations.

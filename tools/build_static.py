@@ -747,6 +747,7 @@ for (const fn of include) code += bodyOf(fn) + '\n';
 // is no session while the build renders, and the copy it produces does not
 // depend on it, so an empty user is the honest stand-in.
 const sandbox = {products, site: settings, me: null, esc, AXIA_T: (s) => s,
+  window: {AXIA_T: (s) => s},
   document: {documentElement: {lang: 'fa'}}, location: {hash: '#/'}, console};
 vm.createContext(sandbox);
 vm.runInContext(code + '\nthis.__pages = {' + wanted.map((fn) => fn + ': typeof ' + fn + " === 'function' ? " + fn + ' : null').join(', ') + '};', sandbox);
