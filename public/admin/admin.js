@@ -192,7 +192,7 @@ function overviewHTML(){
    dispatched on the hidden input, so existing handlers keep working. */
 function picker(name, options, current, {id='', label='', placeholder='', onPick='', dataId=''}={}){
   const chosen = options.find(o => String(o.value) === String(current));
-  return `<div class="picker" data-picker ${onPick ? `data-picker-act="${esc(onPick)}"` : ''}${dataId ? ` data-id="${esc(dataId)}"` : ''}>
+  return `<div class="picker" data-picker ${name==='admin_role' ? 'data-role-picker' : ''} ${onPick ? `data-picker-act="${esc(onPick)}"` : ''}${dataId ? ` data-id="${esc(dataId)}"` : ''}>
     <button type="button" class="picker-btn" data-picker-btn ${id ? `id="${esc(id)}"` : ''}
       aria-haspopup="listbox" aria-expanded="false" ${label ? `aria-label="${esc(label)}"` : ''}>
       <span class="picker-value${chosen ? '' : ' is-empty'}">${esc(chosen ? chosen.label : (placeholder || label))}</span>
@@ -1782,28 +1782,55 @@ function confirmDialog({title, body='', confirmLabel='Confirm', cancelLabel='Can
 
 /* Open one listbox, choose, close. Only one is ever open, and a click anywhere
    else or Escape closes it - the same two ways a <select> closes. */
+function pickerList(p){return p._portalList || p.querySelector('[data-picker-list]')}
 function closePickers(except){
   document.querySelectorAll('[data-picker].is-open').forEach(p=>{
     if(p===except)return;
-    p.classList.remove('is-open');
-    const btn=p.querySelector('[data-picker-btn]'), list=p.querySelector('[data-picker-list]');
-    if(btn)btn.setAttribute('aria-expanded','false');
-    if(list)list.hidden=true;
+    togglePicker(p,false);
+  });
+  // A page rerender can remove an open picker without a click.
+  document.querySelectorAll('.role-picker-portal').forEach(list=>{
+    if(!list._pickerHost?.isConnected)list.remove();
   });
 }
 function togglePicker(pickerEl, open){
-  const btn=pickerEl.querySelector('[data-picker-btn]'), list=pickerEl.querySelector('[data-picker-list]');
+  const btn=pickerEl.querySelector('[data-picker-btn]'), list=pickerEl._portalList || pickerEl.querySelector('[data-picker-list]');
   if(!btn||!list)return;
   const next = open===undefined ? list.hidden : open;
   if(next)closePickers(pickerEl);
   pickerEl.classList.toggle('is-open',next);
   btn.setAttribute('aria-expanded',String(next));
+  if(next&&pickerEl.hasAttribute('data-role-picker')){
+    // Escape clipping and backdrop-filter containing blocks on the admin table.
+    pickerEl._portalList=list;list._pickerHost=pickerEl;
+    document.body.appendChild(list);list.classList.add('role-picker-portal');
+    list.hidden=false;
+    const rect=btn.getBoundingClientRect(), width=Math.min(Math.max(rect.width,220),window.innerWidth-16);
+    list.style.width=width+'px';list.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-width-8))+'px';
+    const height=Math.min(list.scrollHeight,280,window.innerHeight-16);
+    const below=window.innerHeight-rect.bottom-8, above=rect.top-8;
+    const useAbove=below<height && above>below;
+    list.style.maxHeight=Math.max(40,Math.min(280,useAbove?above-6:below-6))+'px';
+    list.style.top=(useAbove?Math.max(8,rect.top-6-Math.min(height,above-6)):rect.bottom+6)+'px';
+  } else if(!next&&pickerEl._portalList){
+    list.classList.remove('role-picker-portal');list.removeAttribute('style');
+    pickerEl.appendChild(list);pickerEl._portalList=null;list._pickerHost=null;
+  }
   list.hidden=!next;
   if(next){
     const on=list.querySelector('.picker-option.is-on')||list.querySelector('.picker-option');
-    if(on)on.focus();
+    if(on)on.focus({preventScroll:true});
   }
 }
+// Close on scrolling an ancestor or resizing, but allow scrolling the menu.
+document.addEventListener('scroll',e=>{
+  const open=document.querySelector('[data-role-picker].is-open');
+  if(open&&!pickerList(open)?.contains(e.target))togglePicker(open,false);
+},true);
+window.addEventListener('resize',()=>closePickers());
+new MutationObserver(()=>{
+  document.querySelectorAll('.role-picker-portal').forEach(list=>{if(!list._pickerHost?.isConnected)list.remove()});
+}).observe(document.body,{childList:true,subtree:true});
 document.addEventListener('toggle', e => {
   const fold = e.target.closest && e.target.closest('[data-fold="categories"]');
   if (fold) state.foldCategories = fold.open;
@@ -1825,7 +1852,8 @@ document.addEventListener('click',e=>{
   if(btn){togglePicker(btn.closest('[data-picker]'));return}
   const opt=e.target.closest('[data-picker-option]');
   if(opt){
-    const host=opt.closest('[data-picker]');
+    const host=opt.closest('[data-picker]')||opt.closest('.role-picker-portal')?._pickerHost;
+    if(!host)return;
     const input=host.querySelector('[data-picker-input]');
     const value=opt.dataset.value;
     const act=host.dataset.pickerAct;
@@ -1853,7 +1881,7 @@ document.addEventListener('click',e=>{
     else if(input)input.dispatchEvent(new Event('change',{bubbles:true}));
     return;
   }
-  if(!e.target.closest('[data-picker]'))closePickers();
+  if(!e.target.closest('[data-picker],.role-picker-portal'))closePickers();
 });
 document.addEventListener('keydown',e=>{
   const open=document.querySelector('[data-picker].is-open');
@@ -1861,7 +1889,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){e.preventDefault();const b=open.querySelector('[data-picker-btn]');togglePicker(open,false);if(b)b.focus();return}
   if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
   e.preventDefault();
-  const opts=[...open.querySelectorAll('[data-picker-option]')];
+  const opts=[...pickerList(open).querySelectorAll('[data-picker-option]')];
   const i=opts.indexOf(document.activeElement);
   const next=e.key==='ArrowDown'?Math.min(opts.length-1,i+1):Math.max(0,i-1);
   if(opts[next])opts[next].focus();
@@ -2059,7 +2087,7 @@ return}
      danger:true,
    }).then(async ok=>{
      if(!ok)return;
-     try{await api('/api/admin/admins',{method:'DELETE',body:JSON.stringify({id})});
+     try{await api('/api/admin/admins',{method:'DELETE',body:{id}});
        state.admins=await api('/api/admin/admins');$('#pageContent').innerHTML=contentHTML();toast(T('Administrator removed.'))}
      catch(err){state.adminsError=err.message;$('#pageContent').innerHTML=contentHTML()}
    });
@@ -2344,8 +2372,8 @@ async function submitHandler(e){const form=e.target.closest('form[data-form]');i
  if(form.dataset.form==='settings'){await saveSettings(form);return}
  if(form.dataset.form==='admin-create'){
    try{
-     await api('/api/admin/admins',{method:'POST',body:JSON.stringify({
-       name:values.name,email:values.email,password:values.password,admin_role:values.admin_role})});
+     await api('/api/admin/admins',{method:'POST',body:{
+       name:values.name,email:values.email,password:values.password,admin_role:values.admin_role}});
      state.admins=await api('/api/admin/admins');state.adminForm=false;state.adminsError='';
      $('#pageContent').innerHTML=contentHTML();toast(T('Administrator created.'));
    }catch(err){state.adminsError=err.message;state.adminForm=false;$('#pageContent').innerHTML=contentHTML()}
@@ -2353,8 +2381,8 @@ async function submitHandler(e){const form=e.target.closest('form[data-form]');i
  }
  if(form.dataset.form==='admin-password'){
    try{
-     await api('/api/admin/admins/password',{method:'POST',body:JSON.stringify({
-       id:Number(form.dataset.id),password:values.password})});
+     await api('/api/admin/admins/password',{method:'POST',body:{
+       id:Number(form.dataset.id),password:values.password}});
      closeModal();toast(T('Password changed. That account is signed out everywhere.'));
    }catch(err){toast(err.message)}
    return;
@@ -2451,7 +2479,7 @@ window.pickerAdminRole = async (value, host) => {
   const id = Number(host.dataset.id || 0);
   if (!id) return;
   try {
-    await api('/api/admin/admins', {method:'PUT', body:JSON.stringify({id, admin_role:value})});
+    await api('/api/admin/admins', {method:'PUT', body:{id, admin_role:value}});
     state.admins = await api('/api/admin/admins');
     $('#pageContent').innerHTML = contentHTML();
     toast(T('Role updated.'));
