@@ -10,7 +10,7 @@ function setup({preview=false,lang='fa',admin=true}={}){
 }
 test('private Persian console preview translates dynamic text and attributes',async()=>{
  const w=setup({preview:true});const el=w.document.querySelector('#app');
- el.innerHTML='<p>Database</p><p>Customer ID 12</p><p>Approved request REF-1</p><button aria-label="Switch language">Nowruz</button><input value="Nowruz" placeholder="Write a clear, helpful response…">';
+ el.innerHTML='<p>Database</p><p class="cell-sub">Customer ID 12</p><div class="modal-head"><p>Approved request REF-1</p></div><button aria-label="Switch language">Nowruz</button><input value="Nowruz" placeholder="Write a clear, helpful response…">';
  await tick();assert.match(el.textContent,/پایگاه داده/);assert.match(el.textContent,/شناسهٔ مشتری 12/);assert.match(el.textContent,/درخواست تأییدشده REF-1/);assert.match(el.textContent,/نوروز/);
  assert.equal(el.querySelector('button').getAttribute('aria-label'),'تغییر زبان');assert.match(el.querySelector('input').placeholder,/پاسخی روشن/);assert.equal(el.querySelector('input').value,'Nowruz');w.close();
 });
@@ -18,4 +18,17 @@ test('preview is opt-in, confined to admin, and never translates English mode',a
  for(const options of [{},{preview:true,admin:false},{preview:true,lang:'en'}]){
   const w=setup(options);const el=w.document.querySelector('#app');el.innerHTML='<p>Database</p><p>Nowruz</p>';await tick();assert.equal(el.textContent,'DatabaseNowruz');w.close();
  }
+});
+
+test('private preview leaves authored article, support and record text intact',async()=>{
+ const w=setup({preview:true});const el=w.document.querySelector('#app');
+ el.innerHTML='<div contenteditable="true">Nowruz</div><div class="thread"><div class="message">Database</div></div><span class="cell-main">Nowruz</span><p>Nowruz</p>';
+ await tick();assert.equal(el.querySelector('[contenteditable]').textContent,'Nowruz');assert.equal(el.querySelector('.message').textContent,'Database');assert.equal(el.querySelector('.cell-main').textContent,'Nowruz');assert.equal(el.querySelector('p').textContent,'نوروز');w.close();
+});
+
+test('private preview localizes confirmations and validation without rewriting user names',async()=>{
+ const w=setup({preview:true});const el=w.document.querySelector('#app');
+ el.innerHTML='<div class="modal"><div class="modal-head"><h2>Suspend Sample Customer?</h2></div><div class="modal-body"><p>“My Draft” comes off the site immediately: its page, its sitemap entry and its RSS item all go. This cannot be undone.</p></div><button>Confirm</button></div>';
+ await tick();assert.match(el.querySelector('h2').textContent,/Sample Customer/);assert.match(el.querySelector('h2').textContent,/تعلیق شود/);assert.match(el.querySelector('.modal-body p').textContent,/«My Draft»/);assert.match(el.querySelector('.modal-body p').textContent,/برگشت‌پذیر نیست/);assert.equal(el.querySelector('button').textContent,'تأیید');
+ assert.equal(w.AXIA_T('Email or password is incorrect.'),'ایمیل یا گذرواژه نادرست است.');w.close();
 });
