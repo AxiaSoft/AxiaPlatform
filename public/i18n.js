@@ -2,6 +2,13 @@
 (()=>{
 'use strict';
 const fa={
+  'Access control':'کنترل دسترسی', 'Changes saved.':'تغییرات ذخیره شد.',
+  'Roles and permissions':'نقش‌ها و دسترسی‌ها',
+  'Roles':'نقش‌ها','Additional roles':'نقش‌های بیشتر','Additional permissions':'دسترسی‌های اضافی',
+  'Choose at least one role.':'حداقل یک نقش انتخاب کنید.',
+  'Permissions from selected roles are combined with additional permissions.':'دسترسی نقش‌های انتخاب‌شده با دسترسی‌های اضافی ترکیب می‌شود.',
+  'Database access currently shows status only.':'دسترسی دیتابیس فعلاً فقط وضعیت را نشان می‌دهد.',
+
   "Write a sentence or two about the problem you want solved — what it is, who it is for, and what has to happen for the project to count as done. That is enough to begin. You do not need a specification, a budget figure or a chosen package: we read every message ourselves and reply within two working days to work out the rest together. No payment is taken on this site.":"در یکی دو جمله مسئله‌ای را که می‌خواهید حل شود توضیح دهید: چیست، برای چه کسی است و نتیجهٔ مطلوبتان چیست. برای شروع نیازی به مشخصات فنی، بودجه یا بستهٔ انتخاب‌شده نیست؛ پیام را خودمان می‌خوانیم و ظرف دو روز کاری برای مشخص‌کردن جزئیات پاسخ می‌دهیم. هیچ پرداختی در این سایت انجام نمی‌شود.",
   "Send us a message":"برای ما پیام بفرستید",
   "Three fields. Everything else we can work out in the reply.":"سه کادر کافی است؛ بقیهٔ جزئیات را در پاسخ هماهنگ می‌کنیم.",

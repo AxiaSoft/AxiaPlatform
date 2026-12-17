@@ -339,10 +339,11 @@ def public_user(row):
             stored = row['admin_role']
         except (IndexError, KeyError):
             stored = None
-        role = roles.normalise_role(stored) if stored else 'owner'
-        data['admin_role'] = role or 'owner'
-        data['admin_role_label'] = roles.ROLE_LABELS.get(role or 'owner', 'Owner')
-        data['permissions'] = roles.permissions_for(role or 'owner')
+        role = roles.role_of(dict(row))
+        data['admin_role'] = role
+        data['admin_role_label'] = roles.ROLE_LABELS.get(role, 'Unknown role')
+        data['admin_roles'] = roles.assigned_roles(dict(row))
+        data['permissions'] = roles.permissions_of(dict(row))
     return data
 
 
@@ -490,6 +491,22 @@ def ADMIN_ROUTE_PERMISSION(path):
         if path == prefix or path.startswith(prefix + '/'):
             return permission
     return 'activity'
+
+
+def validate_admin_access(data, primary):
+    """Validate explicit grants; omitted arrays retain legacy single-role behavior."""
+    selected = data.get('admin_roles')
+    extra = data.get('extra_permissions')
+    if selected is not None:
+        if not isinstance(selected, list) or not selected or any(r not in roles.ADMIN_ROLES or r == 'owner' for r in selected):
+            raise ValueError('Choose at least one valid non-owner role.')
+        if primary not in selected:
+            raise ValueError('The primary role must be selected.')
+    if extra is not None:
+        if not isinstance(extra, list) or any(p not in roles.PERMISSIONS or p == 'admins' for p in extra):
+            raise ValueError('Choose valid additional permissions.')
+    return (json.dumps(selected) if selected is not None else None,
+            json.dumps(extra) if extra is not None else None)
 
 
 def acquire_db():
@@ -1584,13 +1601,16 @@ class Handler(SimpleHTTPRequestHandler):
             if p == '/api/admin/admins':
                 # Reached only by a role holding 'admins', which is the owner. The
                 # gate above this block already answered 403 for everyone else.
-                rows = db.execute("SELECT id,name,email,admin_role,active,created_at FROM users "
+                rows = db.execute("SELECT * FROM users "
                                   "WHERE role='admin' ORDER BY id").fetchall()
                 out = []
                 for row in rows:
-                    role = roles.normalise_role(row['admin_role']) or 'owner'
+                    role = roles.role_of(dict(row))
                     out.append({'id': row['id'], 'name': row['name'], 'email': row['email'],
-                                'admin_role': role, 'admin_role_label': roles.ROLE_LABELS[role],
+                                'admin_role': role, 'admin_role_label': roles.ROLE_LABELS.get(role, 'Unknown role'),
+                                'admin_roles': roles.assigned_roles(dict(row)),
+                                'extra_permissions': roles.extra_permissions(dict(row)),
+                                'permissions': roles.permissions_of(dict(row)),
                                 'active': row['active'], 'created_at': row['created_at'],
                                 'is_owner': role == 'owner', 'is_me': row['id'] == user['id']})
                 self._send_json({'admins': out,
@@ -1599,7 +1619,8 @@ class Handler(SimpleHTTPRequestHandler):
                                             'grants': roles.ROLE_GRANTS_TEXT[r],
                                             'permissions': sorted(roles.GRANTS[r])}
                                            for r in roles.ADMIN_ROLES],
-                                 'is_owner': roles.role_of(user) == 'owner'}); return
+                                 'is_owner': roles.role_of(user) == 'owner',
+                                 'available_permissions': [p for p in roles.PERMISSIONS if p != 'admins']}); return
 
             if p == '/api/admin/overview':
                 counts = overview_counts(db)
@@ -1743,6 +1764,8 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json({'error': 'Administrator sign-in required.'}, 403); return
         if not self.check_csrf(user):
             self._send_json({'error': 'Your session expired. Sign in again.'}, 403); return
+        if not roles.can_user(user, 'catalog'):
+            self._send_json({'error': 'Your role does not include this area.', 'permission': 'catalog'}, 403); return
         if not self.rate('api_write'):
             return
 
@@ -2123,6 +2146,10 @@ class Handler(SimpleHTTPRequestHandler):
         # ---- administrator writes --------------------------------------- #
         if p.startswith('/api/admin/') and user['role'] != 'admin':
             self._send_json({'error': 'Administrator access required'}, 403); return
+        if p.startswith('/api/admin/'):
+            need = ADMIN_ROUTE_PERMISSION(p)
+            if not roles.can_user(user, need):
+                self._send_json({'error': 'Your role does not include this area.', 'permission': need}, 403); return
 
         if p == '/api/admin/tickets/status' and method == 'PUT':
             try:
@@ -2319,8 +2346,12 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send_json({'error': 'A password of at least 12 characters is required.'}, 400); return
             if db.execute('SELECT 1 FROM users WHERE email=?', (email,)).fetchone():
                 self._send_json({'error': 'That email address already has an account.'}, 409); return
-            db.execute('INSERT INTO users(name,email,password_hash,role,admin_role) VALUES(?,?,?,?,?)',
-                       (name, email, hash_password(password), 'admin', role))
+            try:
+                assigned, extra = validate_admin_access(d, role)
+            except ValueError as exc:
+                self._send_json({'error': str(exc)}, 400); return
+            db.execute('INSERT INTO users(name,email,password_hash,role,admin_role,admin_roles,admin_extra_permissions) VALUES(?,?,?,?,?,?,?)',
+                       (name, email, hash_password(password), 'admin', role, assigned, extra))
             self.audit(user, 'admin_create', 'user', email)
             self._send_json({'ok': True, 'email': email, 'admin_role': role}, 201); return
 
@@ -2345,7 +2376,12 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send_json({'error': 'Choose a valid role.'}, 400); return
             if new_role == 'owner':
                 self._send_json({'error': 'There is only one owner.'}, 400); return
-            db.execute('UPDATE users SET admin_role=? WHERE id=?', (new_role, uid))
+            try:
+                assigned, extra = validate_admin_access(d, new_role)
+            except ValueError as exc:
+                self._send_json({'error': str(exc)}, 400); return
+            db.execute('UPDATE users SET admin_role=?,admin_roles=?,admin_extra_permissions=? WHERE id=?',
+                       (new_role, assigned, extra, uid))
             self.audit(user, 'admin_role', 'user', row['email'] or str(uid))
             self._send_json({'ok': True, 'admin_role': new_role}); return
 
@@ -2385,7 +2421,7 @@ class Handler(SimpleHTTPRequestHandler):
             if role == 'owner':
                 self._send_json({'error': 'The owner cannot be removed.'}, 400); return
             db.execute('DELETE FROM sessions WHERE user_id=?', (uid,))
-            db.execute("UPDATE users SET role='customer', admin_role=NULL WHERE id=?", (uid,))
+            db.execute("UPDATE users SET role='customer', admin_role=NULL, admin_roles=NULL, admin_extra_permissions=NULL WHERE id=?", (uid,))
             self.audit(user, 'admin_remove', 'user', row['email'] or str(uid))
             self._send_json({'ok': True}); return
 
