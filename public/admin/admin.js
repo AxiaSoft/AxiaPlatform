@@ -1933,8 +1933,12 @@ function productFormHead(edit, p){
    fields are unchanged; only where they are drawn has moved. */
 async function openProductEditor(p){
   state.productDraft = p ? p.id : 'new';
-  const html = await productForm(p);
-  if (!html) return;                       // the "add a category first" guard
+  // Load asynchronous data before rendering. All HTML renderers below are
+  // synchronous so re-rendering a draft never inserts a Promise into the DOM.
+  if(!state.settings){
+    try{const r=await api('/api/admin/settings');state.settings=r.settings||null}catch(e){state.settings=null}
+  }
+  const html = productForm(p);
   if (location.hash !== '#products') history.replaceState(null, '', '#products');
   state.page = 'products';
   $('#pageContent').innerHTML = html;
@@ -1946,26 +1950,20 @@ function productDraftHTML(){
   const p = state.productDraft === 'new'
     ? null
     : state.products.find(x => Number(x.id) === Number(state.productDraft));
-  return productForm(p, true) || productsHTML();
+  return productForm(p);
 }
 
-async function productForm(p=null, sync=false){
+function productForm(p=null){
  const edit=!!p;
- /* The categories live in the settings document. Fetch it if this screen has
-    not already, so the form is not limited to the one route that preloads it. */
- if(!state.settings && !sync){
-  try{const r=await api('/api/admin/settings');state.settings=r.settings||null}catch(e){state.settings=null}
- }
  const cats=siteCategories();
  /* A product cannot be saved without a category the site can print, and the
     category list is the operator's. Rather than let the form submit into a 400
     from the API, the whole action is refused with the reason on screen and a
     button that jumps to the editor below. */
  if(!cats.length){
-  if(!sync) $('#pageContent').innerHTML = `${modalHead('Catalog editor',T('Add a category first'),T('Products are filed under a category, and this site has none yet.'))}
+  return `${modalHead('Catalog editor',T('Add a category first'),T('Products are filed under a category, and this site has none yet.'))}
    <p class="muted" style="font-size:11px;line-height:1.8">${T('Categories are the tabs the public catalog offers.')} ${T('Add one below, then come back and add the product.')}</p>
    <div class="form-actions"><button class="btn btn-quiet" type="button" data-act="product-cancel">${T('Cancel')}</button><button class="btn btn-primary" type="button" data-act="goto-categories">${T('Go to categories')}</button></div>`;
-  return '';
  }
  const current=p?.category||(cats[0]?.id||'');
  // A product whose category was deleted keeps its value, marked, so that saving
@@ -2037,7 +2035,7 @@ return}
  const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act;
  if(act==='close-modal'||(act==='backdrop-close'&&e.target===b)){closeModal();return}
  if(act==='editor-insert'){insertFromEditorDialog();return}
- if(act==='goto-categories'){state.page='products';state.foldCategories=true;if(location.hash!=='#products')history.replaceState(null,'','#products');fetchPageData().then(()=>{document.querySelector('#categoriesPanel')?.scrollIntoView({behavior:'smooth',block:'center'});const f=$('[data-form="category-add"] input');if(f)f.focus();});return}
+ if(act==='goto-categories'){state.productDraft=null;state.page='products';state.foldCategories=true;if(location.hash!=='#products')history.replaceState(null,'','#products');fetchPageData().then(()=>{document.querySelector('#categoriesPanel')?.scrollIntoView({behavior:'smooth',block:'center'});const f=$('[data-form="category-add"] input');if(f)f.focus();});return}
  if(act==='move-category'){moveCategory(b);return}
  if(act==='delete-category'){deleteCategory(b);return}
  if(act==='toggle-nav'){const side=$('#sidebar');if(window.innerWidth<=760){side?.classList.toggle('open');$('.side-scrim')?.classList.toggle('show',side?.classList.contains('open'));b.setAttribute('aria-expanded',side?.classList.contains('open')?'true':'false')}else{const shell=$('.admin-shell');shell?.classList.toggle('nav-closed');b.setAttribute('aria-expanded',shell?.classList.contains('nav-closed')?'false':'true')}return}
