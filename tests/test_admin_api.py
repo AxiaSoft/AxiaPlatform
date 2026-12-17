@@ -98,6 +98,13 @@ class AdminApiTests(unittest.TestCase):
         self.assertEqual(self.request(limited, '/api/admin/orders')[0], 403)
         self.assertEqual(self.request(limited, '/api/admin/orders/status', 'PUT', {}, token)[0], 403)
         self.assertEqual(self.request(limited, '/api/admin/admins', 'POST', {}, token)[0], 403)
+        status, profile = self.request(limited, f'/api/admin/customers/detail?id={self.customer_id}')
+        self.assertEqual(status, 200)
+        self.assertEqual(profile['orders'], [])
+        self.assertEqual(profile['refunds'], [])
+        self.assertEqual(self.request(limited, '/api/admin/customers/detail?id=1')[0], 404)
+        self.assertEqual(self.request(limited, '/api/orders')[0], 403)
+        self.assertEqual(self.request(limited, '/api/refunds')[0], 403)
         status, data = self.request(self.admin, '/api/admin/admins')
         item = next(a for a in data['admins'] if a['email'] == 'limited-role@example.test')
         status, _ = self.request(self.admin, '/api/admin/admins', 'PUT', {
@@ -107,6 +114,46 @@ class AdminApiTests(unittest.TestCase):
         self.assertEqual(self.request(limited, '/api/admin/settings')[0], 403)
         self.assertEqual(self.request(limited, '/api/admin/orders/status', 'PUT', {}, token)[0], 400)
         self.assertEqual(self.request(limited, '/api/admin/database')[0], 403)
+
+    def test_limited_admin_cannot_read_other_groups_or_customer_threads(self):
+        status, _ = self.request(self.admin, '/api/admin/admins', 'POST', {
+            'name': 'Analyst Manager', 'email': 'audit-limited@example.test',
+            'password': 'a long enough password', 'admin_role': 'analyst'}, self.csrf)
+        self.assertEqual(status, 201)
+        limited = build_opener(HTTPCookieProcessor(CookieJar()))
+        token = self.login(limited, 'audit-limited@example.test', 'a long enough password')
+        for path in ('/api/orders', '/api/support', '/api/refunds'):
+            self.assertEqual(self.request(limited, path)[0], 403, path)
+        status, overview = self.request(limited, '/api/admin/overview')
+        self.assertEqual(status, 200)
+        self.assertEqual(overview['orders'], [])
+        self.assertEqual(overview['products'], [])
+        self.assertEqual(overview['tickets'], [])
+        self.assertIsNone(overview['settings'])
+        conn = db.connect()
+        ticket_id = conn.execute('INSERT INTO tickets(ref,user_id,email,subject,message) VALUES(?,?,?,?,?)',
+                                 ('TEST-PERM-' + self.__class__.__name__, self.customer_id, 'customer@example.test',
+                                  'A private question', 'A private support message')).lastrowid
+        conn.close()
+        self.assertEqual(self.request(limited, f'/api/support/{ticket_id}/messages', 'POST',
+                                      {'message': 'A reply'}, token)[0], 404)
+        self.assertEqual(self.request(self.admin, '/api/support')[0], 200)
+        app.RATE.reset('auth', 'ip:127.0.0.1')
+
+    def test_content_editor_can_open_catalog_without_sales_records(self):
+        status, _ = self.request(self.admin, '/api/admin/admins', 'POST', {
+            'name': 'Content Manager', 'email': 'content-limited@example.test',
+            'password': 'a long enough password', 'admin_role': 'content'}, self.csrf)
+        self.assertEqual(status, 201)
+        limited = build_opener(HTTPCookieProcessor(CookieJar()))
+        self.login(limited, 'content-limited@example.test', 'a long enough password')
+        status, overview = self.request(limited, '/api/admin/overview')
+        self.assertEqual(status, 200)
+        self.assertTrue(overview['products'])
+        self.assertEqual(overview['orders'], [])
+        self.assertEqual(overview['tickets'], [])
+        self.assertEqual(self.request(limited, '/api/support')[0], 403)
+        app.RATE.reset('auth', 'ip:127.0.0.1')
 
     def test_admin_customer_list_is_role_gated_and_does_not_expose_passwords(self):
         status, _ = self.request(build_opener(), '/api/admin/customers')

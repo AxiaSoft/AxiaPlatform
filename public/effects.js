@@ -20,9 +20,14 @@
   const root = document.documentElement;
   const isAdmin = /\/admin(\/|$)/.test(location.pathname) || document.body.dataset.fx === 'admin';
 
-  // Opt-in is browser-local: other administrators keep the existing appearance.
+  // The personal admin preview has one switch: enabling the Persian preview
+  // also suppresses ambient effects. Effects loads before i18n, so recognise
+  // the explicit link here as well as the saved browser preference.
   let quietAdmin = false;
-  try { quietAdmin = isAdmin && localStorage.getItem('axia-admin-quiet-effects') === '1'; } catch (e) {}
+  if (isAdmin) {
+    try { quietAdmin = new URLSearchParams(location.search).get('admin_fa_preview') === '1'; } catch (e) {}
+    try { quietAdmin = quietAdmin || localStorage.getItem('axia-admin-quiet-effects') === '1' || localStorage.getItem('axia-admin-fa-preview') === '1'; } catch (e) {}
+  }
   if (quietAdmin) root.dataset.adminQuietEffects = 'true';
 
   let rafId = 0;

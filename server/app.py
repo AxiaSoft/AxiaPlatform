@@ -1510,6 +1510,8 @@ class Handler(SimpleHTTPRequestHandler):
         if p == '/api/orders':
             if not user:
                 self._send_json({'error': 'Please sign in first'}, 401); return
+            if user['role'] == 'admin' and not roles.can_user(user, 'sales'):
+                self._send_json({'error': 'Your role does not include this area.', 'permission': 'sales'}, 403); return
             if user['role'] == 'admin':
                 rows = db.execute('SELECT o.*,p.title product_title FROM orders o JOIN products p ON p.id=o.product_id ORDER BY o.created_at DESC LIMIT 500').fetchall()
             else:
@@ -1519,6 +1521,8 @@ class Handler(SimpleHTTPRequestHandler):
         if p == '/api/support':
             if not user:
                 self._send_json({'error': 'Please sign in first'}, 401); return
+            if user['role'] == 'admin' and not roles.can_user(user, 'support'):
+                self._send_json({'error': 'Your role does not include this area.', 'permission': 'support'}, 403); return
             if user['role'] == 'admin':
                 rows = db.execute('SELECT * FROM tickets ORDER BY created_at DESC LIMIT 500').fetchall()
             else:
@@ -1553,6 +1557,8 @@ class Handler(SimpleHTTPRequestHandler):
         if p == '/api/refunds':
             if not user:
                 self._send_json({'error': 'Please sign in first'}, 401); return
+            if user['role'] == 'admin' and not roles.can_user(user, 'sales'):
+                self._send_json({'error': 'Your role does not include this area.', 'permission': 'sales'}, 403); return
             if user['role'] == 'admin':
                 rows = db.execute('SELECT r.*,o.number order_number FROM refunds r JOIN orders o ON o.id=r.order_id ORDER BY r.created_at DESC LIMIT 500').fetchall()
             else:
@@ -1567,7 +1573,8 @@ class Handler(SimpleHTTPRequestHandler):
             # each branch - a branch that forgets its check is the classic way
             # a new console tab ships open to every administrator.
             need = ADMIN_ROUTE_PERMISSION(p)
-            if not roles.can_user(user, need):
+            overview_access = p == '/api/admin/overview' and any(roles.can_user(user, group) for group in ('activity', 'sales', 'catalog'))
+            if not overview_access and not roles.can_user(user, need):
                 self._send_json({'error': 'Your role does not include this area.',
                                  'permission': need}, 403); return
 
@@ -1624,13 +1631,13 @@ class Handler(SimpleHTTPRequestHandler):
 
             if p == '/api/admin/overview':
                 counts = overview_counts(db)
-                orders = db.execute('SELECT o.*,p.title product_title FROM orders o JOIN products p ON p.id=o.product_id ORDER BY o.created_at DESC LIMIT 500').fetchall()
-                products = db.execute('SELECT * FROM products ORDER BY featured DESC, position, id').fetchall()
-                tickets = db.execute('SELECT * FROM tickets ORDER BY created_at DESC LIMIT 8').fetchall()
+                orders = db.execute('SELECT o.*,p.title product_title FROM orders o JOIN products p ON p.id=o.product_id ORDER BY o.created_at DESC LIMIT 500').fetchall() if roles.can_user(user, 'sales') else []
+                products = db.execute('SELECT * FROM products ORDER BY featured DESC, position, id').fetchall() if roles.can_user(user, 'catalog') else []
+                tickets = db.execute('SELECT * FROM tickets ORDER BY created_at DESC LIMIT 8').fetchall() if roles.can_user(user, 'support') else []
                 self._send_json({'counts': counts, 'orders': [dict(x) for x in orders],
                                  'products': [product_out(x) for x in products],
                                  'tickets': [dict(x) for x in tickets],
-                                 'settings': database.get_settings(db),
+                                 'settings': database.get_settings(db) if roles.can_user(user, 'content') else None,
                                  'demo': False}); return
 
             if p == '/api/admin/settings':
@@ -1665,7 +1672,7 @@ class Handler(SimpleHTTPRequestHandler):
                     cid = int((q.get('id') or ['0'])[0])
                 except (TypeError, ValueError):
                     cid = 0
-                row = db.execute('SELECT * FROM users WHERE id=?', (cid,)).fetchone()
+                row = db.execute("SELECT * FROM users WHERE id=? AND role='customer'", (cid,)).fetchone()
                 if not row:
                     self._send_json({'error': 'No such customer'}, 404); return
                 profile = dict(row)
@@ -1677,13 +1684,14 @@ class Handler(SimpleHTTPRequestHandler):
                 orders = [dict(x) for x in db.execute(
                     'SELECT o.*,p.title product_title FROM orders o '
                     'LEFT JOIN products p ON p.id=o.product_id '
-                    'WHERE o.user_id=? ORDER BY o.created_at DESC LIMIT 200', (cid,))]
+                    'WHERE o.user_id=? ORDER BY o.created_at DESC LIMIT 200', (cid,))] if roles.can_user(user, 'sales') else []
                 refunds = [dict(x) for x in db.execute(
                     'SELECT r.*,o.number order_number FROM refunds r '
                     'LEFT JOIN orders o ON o.id=r.order_id '
-                    'WHERE r.user_id=? ORDER BY r.created_at DESC LIMIT 200', (cid,))]
+                    'WHERE r.user_id=? ORDER BY r.created_at DESC LIMIT 200', (cid,))] if roles.can_user(user, 'sales') else []
                 tickets = []
-                for t in db.execute('SELECT * FROM tickets WHERE user_id=? ORDER BY created_at DESC LIMIT 200', (cid,)):
+                ticket_rows = db.execute('SELECT * FROM tickets WHERE user_id=? ORDER BY created_at DESC LIMIT 200', (cid,)) if roles.can_user(user, 'support') else []
+                for t in ticket_rows:
                     item = dict(t)
                     item['messages'] = [dict(m) for m in db.execute(
                         'SELECT tm.id,tm.message,tm.created_at,tm.sender_id,u.name sender,u.role sender_role '
@@ -1697,7 +1705,7 @@ class Handler(SimpleHTTPRequestHandler):
                     'FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id '
                     'WHERE a.actor_id=? OR (a.entity=? AND a.entity_id=?) '
                     'ORDER BY a.created_at DESC,a.id DESC LIMIT 100',
-                    (cid, 'user', str(cid)))]
+                    (cid, 'user', str(cid)))] if roles.can_user(user, 'activity') else []
                 self._send_json({'customer': profile, 'orders': orders, 'refunds': refunds,
                                  'tickets': tickets, 'events': events}); return
 
@@ -2080,7 +2088,7 @@ class Handler(SimpleHTTPRequestHandler):
             row = db.execute('SELECT * FROM tickets WHERE id=?', (tid,)).fetchone()
             # 404 rather than 403 for someone else's ticket: whether a reference
             # exists is not something to confirm to a stranger.
-            if not row or (row['user_id'] != user['id'] and user['role'] != 'admin'):
+            if not row or (row['user_id'] != user['id'] and not roles.can_user(user, 'support')):
                 self._send_json({'error': 'Ticket not found'}, 404); return
             message = clean(d.get('message'), 3000)
             if len(message) < 2:
