@@ -1464,7 +1464,13 @@ class Handler(SimpleHTTPRequestHandler):
             row = db.execute("SELECT * FROM articles WHERE slug=? AND status='published'", (slug,)).fetchone()
             if not row:
                 self._send_json({'error': 'Article not found'}, 404); return
-            self._send_json(blog.article_out(row, full=True)); return
+            item = blog.article_out(row, full=True)
+            # The SPA reader supplies its current language. Reuse the same
+            # cached/provider-backed translation as the server-rendered page.
+            lang = (q.get('lang') or [''])[0].lower()
+            if lang in ('fa', 'en'):
+                item = blog.localised(item, db, target=lang)
+            self._send_json(item); return
 
         if p == '/api/agent/history':
             # Reads are separate from writes here, as everywhere else in this

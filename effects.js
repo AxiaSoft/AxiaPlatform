@@ -20,6 +20,11 @@
   const root = document.documentElement;
   const isAdmin = /\/admin(\/|$)/.test(location.pathname) || document.body.dataset.fx === 'admin';
 
+  // Opt-in is browser-local: other administrators keep the existing appearance.
+  let quietAdmin = false;
+  try { quietAdmin = isAdmin && localStorage.getItem('axia-admin-quiet-effects') === '1'; } catch (e) {}
+  if (quietAdmin) root.dataset.adminQuietEffects = 'true';
+
   let rafId = 0;
   let running = false;
   const frameTasks = new Set();
@@ -420,7 +425,7 @@
   function boot() {
     if (prefersReduced()) {
       root.classList.add('fx-calm');
-    } else {
+    } else if (!quietAdmin) {
       initAurora();
       initParticles();
       initSpotlight();
