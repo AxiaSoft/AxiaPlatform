@@ -858,6 +858,64 @@ Object.assign(fa,{
   "The image is stored under /uploads/covers. Choose a new image to replace the current one.": "تصویر در /uploads/covers نگهداری می‌شود. برای جایگزینی، تصویر تازه‌ای انتخاب کنید.",
 });
 
+// These console-only corrections are opt-in in this browser; the public site
+// and other administrators keep their existing language behaviour.
+const adminPreviewFa={
+  "Database": "پایگاه داده",
+  "Infrastructure": "زیرساخت",
+  "Catalog editor": "ویرایشگر فهرست محصولات",
+  "Switch language": "تغییر زبان",
+  "Project requests over the last six months": "درخواست‌های پروژه در شش ماه اخیر",
+  "Requests per day for the last 14 days": "درخواست‌های روزانه در ۱۴ روز اخیر",
+  "No occasion": "بدون مناسبت",
+  "Nowruz": "نوروز",
+  "Yalda night": "شب یلدا",
+  "Ramadan": "رمضان",
+  "Eid al-Fitr": "عید فطر",
+  "Eid al-Ghadir": "عید غدیر",
+  "Chaharshanbe Suri": "چهارشنبه‌سوری",
+  "Sizdah Bedar": "سیزده‌بدر",
+  "Muharram": "محرم",
+  "New Year": "سال نو میلادی",
+  "Christmas": "کریسمس",
+  "Valentine's Day": "روز ولنتاین",
+  "Halloween": "هالووین",
+  "Eid (global)": "عید (جهانی)",
+  "Diwali": "دیوالی",
+  "Lunar New Year": "سال نوی قمری",
+  "Switch parts of the site off while you work on it, and run the bulk actions.": "هنگام کار روی سایت، بخش‌هایی از آن را موقتاً غیرفعال کنید یا عملیات گروهی را اجرا کنید.",
+  "Close the site": "بستن سایت",
+  "Shows the message above on every page except this one.": "پیام بالا را در همهٔ صفحه‌ها به‌جز همین پنل نمایش می‌دهد.",
+  "Pause the contact form": "توقف فرم تماس",
+  "The page stays, the form is replaced by your email address.": "صفحه باقی می‌ماند و نشانی ایمیل شما به‌جای فرم نمایش داده می‌شود.",
+  "Pause product requests": "توقف درخواست محصولات",
+  "Cards and product pages stay; requesting one shows the message above.": "کارت‌ها و صفحه‌های محصولات باقی می‌مانند؛ درخواست محصول پیام بالا را نشان می‌دهد.",
+  "Show the bar": "نمایش نوار اطلاع‌رسانی",
+  "Off means no bar, whatever the text says.": "اگر خاموش باشد، نوار صرف‌نظر از متن آن نمایش داده نمی‌شود.",
+  "Bulk actions": "عملیات گروهی",
+  "Catalog-wide changes and the browser demo.": "تغییرات کل فهرست محصولات و نسخهٔ نمایشی مرورگر.",
+  "Free options: Groq, Google AI Studio (Gemini), OpenRouter free tier, Mistral, Cerebras, or a local Ollama — all OpenAI-compatible.": "گزینه‌های رایگان شامل Groq، Google AI Studio (Gemini)، سطح رایگان OpenRouter، Mistral، Cerebras و Ollama محلی هستند؛ همگی با رابط OpenAI سازگارند.",
+  "A file on this server. No service to run, nothing to install.": "فایلی روی همین سرور است؛ به نصب یا اجرای سرویس جداگانه نیاز ندارد.",
+  "A server. Needs a database, a user and psycopg installed.": "مبتنی بر سرور است؛ به پایگاه داده، کاربر و نصب psycopg نیاز دارد.",
+  "A server. Needs a database, a user and PyMySQL installed.": "مبتنی بر سرور است؛ به پایگاه داده، کاربر و نصب PyMySQL نیاز دارد.",
+  "info, promo, warning": "اطلاع، تبلیغ، هشدار",
+
+  'user':'کاربر', 'customer':'مشتری',
+  '← All customers':'← همهٔ مشتریان',
+  'Support conversation':'گفت‌وگوی پشتیبانی',
+  'Write a clear, helpful response…':'پاسخی روشن و راهگشا بنویسید…',
+  'Approval records a decision only. The website does not process or confirm payment-provider refunds.':'تأیید فقط تصمیم بررسی را ثبت می‌کند. این سایت بازپرداخت پرداخت‌یار را انجام یا تأیید نمی‌کند.',
+  'Rejection records a decision only. The website does not process or confirm payment-provider refunds.':'رد فقط تصمیم بررسی را ثبت می‌کند. این سایت بازپرداخت پرداخت‌یار را انجام یا تأیید نمی‌کند.',
+};
+function adminPreviewEnabled(){
+  try { return document.body?.dataset.fx==='admin' && localStorage.getItem('axia-admin-fa-preview')==='1'; }
+  catch(e) { return false; }
+}
+const adminPreviewPatterns=[
+  [/^Customer ID (\d+)$/, 'شناسهٔ مشتری $1'],
+  [/^Approved request (.+)$/, 'درخواست تأییدشده $1'],
+  [/^Rejected request (.+)$/, 'درخواست ردشده $1']
+];
 const faPatterns=[
  [/^Good to see you, (.+)\.$/,'خوش آمدی، $1.'],
  [/^Hello, (.+?)\. I can share approved information about AXIASOFT, products and the order process\. For account-specific help or a human, I can create a support request\.$/,'سلام، $1. می‌توانم اطلاعات تأییدشده دربارهٔ AXIASOFT، محصولات و روند سفارش بدهم. برای پیگیری حساب یا ارتباط با کارشناس، درخواست پشتیبانی ثبت می‌کنم.'],
@@ -882,7 +940,7 @@ window.AXIA_T=function(value){
   const translated=translateText(source);
   return translated||source;
 }
-function translateText(value){const key=normal(value);if(!key)return value;if(fa[key])return fa[key];for(const [re,to] of faPatterns){const m=key.match(re);if(m)return to.replace('$1',m[1]||'')}}
+function translateText(value){const key=normal(value);if(!key)return value;if(adminPreviewEnabled()){if(adminPreviewFa[key])return adminPreviewFa[key];for(const [re,to] of adminPreviewPatterns){const m=key.match(re);if(m)return to.replace('$1',m[1]||'')}}if(fa[key])return fa[key];for(const [re,to] of faPatterns){const m=key.match(re);if(m)return to.replace('$1',m[1]||'')}}
 /* Translation is idempotent by construction: a value that is already Persian
    normalises to itself, and the write below is skipped. The guard against
    whitespace-only nodes matters because those normalise to "" and used to be
