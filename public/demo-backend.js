@@ -594,6 +594,10 @@
         });
       }
 
+      if (path === '/api/admin/database' && method === 'GET') {
+        return fail('The browser demo has no connected database.', 501);
+      }
+
       if (path === '/api/admin/settings' && method === 'GET') {
         return json({ settings: readSettings() });
       }
