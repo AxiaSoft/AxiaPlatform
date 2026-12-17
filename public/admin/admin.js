@@ -1563,11 +1563,12 @@ function adminsHTML(){
   const rows = list.map(a => `
     <tr>
       <td><span class="cell-main">${esc(a.name)}</span><span class="cell-sub">${esc(a.email)}</span></td>
-      <td>${roleChips(a.admin_role)}</td>
+      <td>${(a.admin_roles?.length?a.admin_roles:[a.admin_role]).map(roleChips).join(' ')}</td>
       <td>${a.is_me ? `<span class="pill">${esc(T('You'))}</span>` : (a.active ? `<span class="pill green">${esc(T('Active'))}</span>` : `<span class="pill amber">${esc(T('Suspended'))}</span>`)}</td>
       <td style="white-space:nowrap">
         ${a.is_owner ? `<span class="cell-sub">${esc(T('Fixed role'))}</span>` : (isOwner ? `
           ${picker('admin_role', roles.filter(r=>r.id!=='owner').map(r=>({value:r.id,label:T(r.label)})), a.admin_role, {label:T('Role'), onPick:'pickerAdminRole', dataId:a.id})}
+          <button class="btn btn-sm btn-quiet" data-act="admin-access" data-id="${a.id}">${esc(T('Roles and permissions'))}</button>
           <button class="btn btn-sm btn-quiet" data-act="admin-password" data-id="${a.id}" data-email="${esc(a.email)}">${ICON('lock')} ${esc(T('Reset password'))}</button>
           <button class="btn btn-sm btn-danger" data-act="admin-remove" data-id="${a.id}" data-email="${esc(a.email)}">${ICON('trash')} ${esc(T('Remove'))}</button>
         ` : `<span class="cell-sub">${esc(T('Owner only'))}</span>`)}
@@ -1589,6 +1590,8 @@ function adminsHTML(){
         <div class="field"><label for="adm-email">${esc(T('Email'))}</label><input id="adm-email" name="email" type="email" required maxlength="254"></div>
         <div class="field"><label for="adm-role">${esc(T('Role'))}</label>
           ${picker('admin_role', roles.filter(r=>r.id!=='owner').map(r=>({value:r.id,label:`${T(r.label)} · ${T(r.summary)}`})), 'support', {id:'adm-role', label:T('Role')})}</div>
+        <div class="field full"><label>${esc(T('Additional roles'))}</label><div class="row-actions">${roles.filter(r=>r.id!=='owner').map(r=>`<label><input type="checkbox" name="extra_role" value="${esc(r.id)}"> ${esc(T(r.label))}</label>`).join(' ')}</div></div>
+        <div class="field full"><label>${esc(T('Additional permissions'))}</label><div class="row-actions">${(data.available_permissions||[]).map(p=>`<label><input type="checkbox" name="extra_permission" value="${esc(p)}"> ${esc(T(p))}</label>`).join(' ')}</div><p class="notice">${esc(T('Database access currently shows status only.'))}</p></div>
         <div class="field"><label for="adm-pass">${esc(T('Initial password'))}</label><input id="adm-pass" name="password" type="password" required minlength="12" autocomplete="new-password"><span class="field-hint">${esc(T('At least 12 characters. Give it to them directly; there is no email in this build.'))}</span></div>
       </div>
       <div class="row-actions" style="margin-top:14px">
@@ -1898,6 +1901,16 @@ document.addEventListener('keydown',e=>{
 /* Reset an administrator's password. The owner types the new one and passes it
    on; there is no mail server in this build, so inventing a "we emailed you" step
    would be a lie on screen. */
+function openAdminAccess(id){
+ const a=state.admins?.admins?.find(x=>x.id===id);if(!a||a.is_owner)return;
+ const roleList=(state.admins.roles||[]).filter(r=>r.id!=='owner');
+ const assigned=a.admin_roles?.length?a.admin_roles:[a.admin_role],extra=a.extra_permissions||[];
+ showModal(`${modalHead(T('Access control'),T('Roles and permissions'),esc(a.name))}<form data-form="admin-access" data-id="${id}">
+ <p>${esc(T('Permissions from selected roles are combined with additional permissions.'))}</p>
+ <fieldset><legend>${esc(T('Roles'))}</legend>${roleList.map(r=>`<label style="display:block;margin:8px"><input type="checkbox" name="roles" value="${esc(r.id)}" ${assigned.includes(r.id)?'checked':''}> ${esc(T(r.label))}</label>`).join('')}</fieldset>
+ <fieldset><legend>${esc(T('Additional permissions'))}</legend>${(state.admins.available_permissions||[]).map(p=>`<label style="display:block;margin:8px"><input type="checkbox" name="permissions" value="${esc(p)}" ${extra.includes(p)?'checked':''}> ${esc(T(p))}</label>`).join('')}</fieldset>
+ <p class="notice">${esc(T('Database access currently shows status only.'))}</p><div class="modal-actions"><button type="button" class="btn" data-act="close-modal">${esc(T('Cancel'))}</button><button class="btn btn-primary">${esc(T('Save'))}</button></div></form>`);
+}
 function openResetModal(id, email){
   showModal(`${modalHead('Access', esc(T('Reset password')))}
     <form data-form="admin-password" data-id="${id}">
@@ -2073,6 +2086,7 @@ return}
  /* ---- administrators ---- */
  if(act==='admin-new'){state.adminForm=true;state.adminsError='';$('#pageContent').innerHTML=contentHTML();$('#adm-name')?.focus();return}
  if(act==='admin-form-cancel'){state.adminForm=false;$('#pageContent').innerHTML=contentHTML();return}
+ if(act==='admin-access'){openAdminAccess(Number(b.dataset.id));return}
  if(act==='admin-password'){
    const id=Number(b.dataset.id), email=b.dataset.email||'';
    openResetModal(id,email);
@@ -2373,11 +2387,17 @@ async function submitHandler(e){const form=e.target.closest('form[data-form]');i
  if(form.dataset.form==='admin-create'){
    try{
      await api('/api/admin/admins',{method:'POST',body:{
-       name:values.name,email:values.email,password:values.password,admin_role:values.admin_role}});
+       name:values.name,email:values.email,password:values.password,admin_role:values.admin_role,admin_roles:[...new Set([values.admin_role,...new FormData(form).getAll('extra_role')])],extra_permissions:new FormData(form).getAll('extra_permission')}});
      state.admins=await api('/api/admin/admins');state.adminForm=false;state.adminsError='';
      $('#pageContent').innerHTML=contentHTML();toast(T('Administrator created.'));
    }catch(err){state.adminsError=err.message;state.adminForm=false;$('#pageContent').innerHTML=contentHTML()}
    return;
+ }
+ if(form.dataset.form==='admin-access'){
+   const f=new FormData(form),assigned=f.getAll('roles');
+   if(!assigned.length){toast(T('Choose at least one role.'),true);return}
+   await api('/api/admin/admins',{method:'PUT',body:{id:Number(form.dataset.id),admin_role:assigned[0],admin_roles:assigned,extra_permissions:f.getAll('permissions')}});
+   state.admins=await api('/api/admin/admins');closeModal();$('#pageContent').innerHTML=contentHTML();toast(T('Changes saved.'));return;
  }
  if(form.dataset.form==='admin-password'){
    try{
@@ -2479,7 +2499,9 @@ window.pickerAdminRole = async (value, host) => {
   const id = Number(host.dataset.id || 0);
   if (!id) return;
   try {
-    await api('/api/admin/admins', {method:'PUT', body:{id, admin_role:value}});
+    const a=state.admins?.admins?.find(x=>x.id===id);
+    const rest=(a?.admin_roles||[]).filter(r=>r!==a.admin_role && r!==value);
+    await api('/api/admin/admins', {method:'PUT', body:{id, admin_role:value,admin_roles:[value,...rest],extra_permissions:a?.extra_permissions||[]}});
     state.admins = await api('/api/admin/admins');
     $('#pageContent').innerHTML = contentHTML();
     toast(T('Role updated.'));

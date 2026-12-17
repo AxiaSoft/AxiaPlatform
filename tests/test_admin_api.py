@@ -86,6 +86,28 @@ class AdminApiTests(unittest.TestCase):
         self.assertIsNotNone(session['user'])
         return session['csrf']
 
+    def test_combined_roles_are_enforced_for_reads_and_writes(self):
+        status, _ = self.request(self.admin, '/api/admin/admins', 'POST', {
+            'name': 'Limited Manager', 'email': 'limited-role@example.test',
+            'password': 'a long enough password', 'admin_role': 'support',
+            'admin_roles': ['support', 'content'], 'extra_permissions': []}, self.csrf)
+        self.assertEqual(status, 201)
+        limited = build_opener(HTTPCookieProcessor(CookieJar()))
+        token = self.login(limited, 'limited-role@example.test', 'a long enough password')
+        self.assertEqual(self.request(limited, '/api/admin/settings')[0], 200)
+        self.assertEqual(self.request(limited, '/api/admin/orders')[0], 403)
+        self.assertEqual(self.request(limited, '/api/admin/orders/status', 'PUT', {}, token)[0], 403)
+        self.assertEqual(self.request(limited, '/api/admin/admins', 'POST', {}, token)[0], 403)
+        status, data = self.request(self.admin, '/api/admin/admins')
+        item = next(a for a in data['admins'] if a['email'] == 'limited-role@example.test')
+        status, _ = self.request(self.admin, '/api/admin/admins', 'PUT', {
+            'id': item['id'], 'admin_role': 'analyst', 'admin_roles': ['analyst'],
+            'extra_permissions': ['sales']}, self.csrf)
+        self.assertEqual(status, 200)
+        self.assertEqual(self.request(limited, '/api/admin/settings')[0], 403)
+        self.assertEqual(self.request(limited, '/api/admin/orders/status', 'PUT', {}, token)[0], 400)
+        self.assertEqual(self.request(limited, '/api/admin/database')[0], 403)
+
     def test_admin_customer_list_is_role_gated_and_does_not_expose_passwords(self):
         status, _ = self.request(build_opener(), '/api/admin/customers')
         self.assertEqual(status, 403)

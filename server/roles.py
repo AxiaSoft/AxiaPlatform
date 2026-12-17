@@ -29,6 +29,7 @@ Nothing here is decorative: ``can()`` is called by the request handler on every
 admin route, and the console hides what the role cannot use.
 """
 from __future__ import annotations
+import json
 
 # The order matters: it is the order the console lists them in, and the first
 # entry is the role a new administrator gets if none is named.
@@ -116,25 +117,55 @@ def is_admin(user) -> bool:
 
 
 def role_of(user) -> str:
-    """The effective admin role. Missing or unknown values become 'owner'."""
+    """The effective role; legacy null is owner, unknown values fail closed."""
     if not user:
         return ''
     if user.get('role') != 'admin':
         return ''
     stored = user.get('admin_role')
-    return normalise_role(stored) or 'owner'
+    return 'owner' if not stored else (normalise_role(stored) or '')
+
+
+def _read_list(user, key):
+    raw = user.get(key)
+    if raw is None:
+        return None
+    try:
+        value = json.loads(raw) if isinstance(raw, str) else raw
+        return value if isinstance(value, list) else []
+    except (ValueError, TypeError):
+        return []
+
+
+def assigned_roles(user):
+    if not is_admin(user):
+        return []
+    if role_of(user) == 'owner':
+        return ['owner']
+    stored = _read_list(user, 'admin_roles')
+    if stored is None:
+        return [role_of(user)] if role_of(user) else []
+    return [r for r in ADMIN_ROLES if r != 'owner' and r in stored]
+
+
+def extra_permissions(user):
+    stored = _read_list(user, 'admin_extra_permissions') or []
+    return [p for p in PERMISSIONS if p != 'admins' and p in stored]
 
 
 def can_user(user, permission: str) -> bool:
-    if not is_admin(user):
-        return False
-    return can(role_of(user), permission)
+    return permission in permissions_of(user)
 
 
 def permissions_of(user) -> list[str]:
     if not is_admin(user):
         return []
-    return permissions_for(role_of(user))
+    if role_of(user) == 'owner':
+        return list(PERMISSIONS)
+    allowed = set(extra_permissions(user))
+    for role in assigned_roles(user):
+        allowed.update(GRANTS[role])
+    return [p for p in PERMISSIONS if p in allowed]
 
 
 def may_manage_admins(user) -> bool:

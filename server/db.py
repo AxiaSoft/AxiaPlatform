@@ -129,6 +129,11 @@ def migrate(db):
     if 'admin_role' not in user_cols:
         db.execute("ALTER TABLE users ADD COLUMN admin_role TEXT DEFAULT NULL")
 
+    if 'admin_roles' not in user_cols:
+        db.execute('ALTER TABLE users ADD COLUMN admin_roles TEXT')
+    if 'admin_extra_permissions' not in user_cols:
+        db.execute('ALTER TABLE users ADD COLUMN admin_extra_permissions TEXT')
+
     audit_cols = columns(db, 'audit_logs')
     if 'actor_role' not in audit_cols:
         db.execute("ALTER TABLE audit_logs ADD COLUMN actor_role TEXT NOT NULL DEFAULT ''")
