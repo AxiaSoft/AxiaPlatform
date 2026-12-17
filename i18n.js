@@ -979,6 +979,7 @@ const adminPreviewFa={
   "Choose valid additional permissions.":"دسترسی‌های اضافی معتبر انتخاب کنید.",
 
   "Database": "پایگاه داده",
+  "The browser demo has no connected database.": "نسخهٔ نمایشی مرورگر به پایگاه داده‌ای متصل نیست.",
   "Infrastructure": "زیرساخت",
   "Catalog editor": "ویرایشگر فهرست محصولات",
   "Switch language": "تغییر زبان",
@@ -1035,6 +1036,11 @@ function adminPreviewEnabled(){
 }
 const adminPreviewPatterns=[
   [/^(EN)$/, 'انگلیسی', '#languageToggle'],
+  [/^1\. On the server: (.+)$/, '۱. در سرور اجرا کنید: $1', '.engine-steps'],
+  [/^2\. Create an empty database and a user that can write to it\.$/, '۲. یک پایگاه دادهٔ خالی و کاربری با مجوز نوشتن در آن ایجاد کنید.', '.engine-steps'],
+  [/^3\. Copy the data: (.+)$/, '۳. داده‌ها را کپی کنید: $1', '.engine-steps'],
+  [/^4\. Start the server with (.+)$/, '۴. سرور را با این تنظیم اجرا کنید: $1', '.engine-steps'],
+  [/^\(the schema is created automatically on first start\)$/, '(طرح‌واره در نخستین راه‌اندازی به‌طور خودکار ایجاد می‌شود)', '.engine-steps'],
   [/^Customer ID (\d+)$/, 'شناسهٔ مشتری $1', '.cell-sub'],
   [/^Approved request (.+)$/, 'درخواست تأییدشده $1', '.modal-head'],
   [/^Rejected request (.+)$/, 'درخواست ردشده $1', '.modal-head'],
@@ -1077,7 +1083,7 @@ function translateText(value, element){const key=normal(value);if(!key)return va
    whitespace-only nodes matters because those normalise to "" and used to be
    rewritten with their own leading/trailing whitespace on every mutation, which
    grew the node by a third on each pass until the string overflowed. */
-function translateNode(node){const original=node.nodeValue;if(!original||!original.trim())return;const parent=node.parentElement;if(adminPreviewEnabled()&&parent?.closest('[contenteditable],textarea,.preview-article,.blog-prose,.thread .message,.cell-main,.cust-row-main,.detail-item p'))return;const key=normal(original);const translated=translateText(original,parent);if(!translated||translated===key)return;const lead=(original.match(/^\s*/)||[''])[0],tail=(original.match(/\s*$/)||[''])[0];node.nodeValue=lead+translated+tail}
+function translateNode(node){const original=node.nodeValue;if(!original||!original.trim())return;const parent=node.parentElement;if(adminPreviewEnabled()&&parent?.closest('[contenteditable],textarea,.preview-article,.blog-prose,.thread .message,.cell-main,.cust-row-main,.detail-item p,.sidebar-foot .user-min,.top-user .user-min-top strong'))return;const key=normal(original);const translated=translateText(original,parent);if(!translated||translated===key)return;const lead=(original.match(/^\s*/)||[''])[0],tail=(original.match(/\s*$/)||[''])[0];node.nodeValue=lead+translated+tail}
 function apply(root){if(!root)return;const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=walker.nextNode())){if(n.parentElement?.closest('script,style,noscript'))continue;translateNode(n)}const translateAttrs=el=>{for(const attr of ['placeholder','aria-label','title']){const v=el.getAttribute?.(attr);if(v){const translated=translateText(v,el);if(translated)el.setAttribute(attr,translated)}}};if(root.nodeType===Node.ELEMENT_NODE)translateAttrs(root);if(root.querySelectorAll)root.querySelectorAll('[placeholder],[aria-label],[title]').forEach(translateAttrs)}
 /* Is this a server-rendered article page rather than the storefront?
    It is asked while the document is still parsing, when <body> does not exist
