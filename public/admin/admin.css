@@ -1005,3 +1005,7 @@ button.spark-bar:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .rte-preserved-media iframe,.rte-preserved-media video{pointer-events:none}
 .rte-layout-input{display:inline-flex;align-items:center;gap:3px;font-size:10px;white-space:nowrap;color:var(--muted)}
 .rte-layout-input input{width:48px;height:30px;padding:2px 3px;border:1px solid var(--line);border-radius:7px;background:var(--bg2);color:var(--text);font:inherit}
+
+/* Role menus are portalled outside scrolling tables and glass panels. */
+.role-picker-portal{position:fixed;z-index:110;inset:auto;min-width:0;box-sizing:border-box}
+.role-picker-portal .picker-option{white-space:normal;overflow-wrap:anywhere;line-height:1.6}
